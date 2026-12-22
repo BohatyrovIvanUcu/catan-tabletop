@@ -1,0 +1,13 @@
+[Desktop Entry]
+Categories=Game;BoardGame;StrategyGame;
+Comment=Cozy 3D-diorama desktop Catan tabletop game
+Comment[uk]=Затишна 3D настільна гра Catan проти ШІ-ботів
+Keywords=catan;board;tabletop;strategy;3d;dice;offline;
+Exec={{exec}}{{exec_arg}}
+StartupWMClass={{exec}}
+Icon={{icon}}
+Name={{name}}
+GenericName=3D Board Game
+GenericName[uk]=Настільна 3D-гра
+Terminal=false
+Type=Application

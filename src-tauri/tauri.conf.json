@@ -28,11 +28,35 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "Ivan Bohatyrov",
+    "homepage": "https://github.com/BohatyrovIvanUcu/catan-tabletop",
+    "copyright": "Copyright (c) 2026 Ivan Bohatyrov",
+    "license": "MIT",
+    "licenseFile": "../LICENSE",
+    "category": "BoardGame",
+    "shortDescription": "Cozy 3D-diorama desktop Catan tabletop game",
+    "longDescription": "Play classic Catan offline against fair AI bots on a stylized 3D wooden tabletop diorama with a warm Cozy Artisan interface. Includes 3-4 players, Classic and Balanced-Random maps, opening dice roll for turn order, maritime & domestic trading, all 5 Development Cards, Longest Road & Largest Army awards, bilingual UA/EN UI with Compact/Large scaling, and ambient music.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.png"
-    ]
+    ],
+    "linux": {
+      "deb": {
+        "section": "games",
+        "priority": "optional",
+        "desktopTemplate": "linux/catan-tabletop.desktop",
+        "files": {
+          "/usr/share/metainfo/com.catan.tabletop.metainfo.xml": "linux/com.catan.tabletop.metainfo.xml"
+        }
+      },
+      "rpm": {
+        "desktopTemplate": "linux/catan-tabletop.desktop",
+        "files": {
+          "/usr/share/metainfo/com.catan.tabletop.metainfo.xml": "linux/com.catan.tabletop.metainfo.xml"
+        }
+      }
+    }
   }
 }

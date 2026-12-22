@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.catan.tabletop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Catan Tabletop</name>
+  <summary>Cozy 3D-diorama desktop Catan tabletop game</summary>
+  <summary xml:lang="uk">Затишна 3D настільна гра Catan проти ШІ-ботів</summary>
+
+  <developer id="com.catan.tabletop">
+    <name>Ivan Bohatyrov</name>
+  </developer>
+
+  <description>
+    <p>
+      Play classic Catan offline against fair AI bots on a stylized 3D wooden
+      tabletop diorama with a warm Cozy Artisan parchment-and-gold interface.
+    </p>
+    <ul>
+      <li>3–4 players with Classic and Balanced-Random island maps</li>
+      <li>Opening 2d6 dice roll for turn order with automatic tie-break re-rolls</li>
+      <li>Complete classic rules: robber, discard &gt;7, steal reveal, bank scarcity, maritime &amp; domestic trading, Longest Road, Largest Army, and all 5 Development Cards</li>
+      <li>45° and Top-Down camera presets, adjustable bot turn speed (1× / 2×), and ambient soundtrack with volume controls</li>
+      <li>Bilingual Ukrainian / English interface with Compact and Large UI scaling</li>
+      <li>100% offline local play with automatic save/resume</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">Catan Tabletop.desktop</launchable>
+
+  <url type="homepage">https://github.com/BohatyrovIvanUcu/catan-tabletop</url>
+  <url type="bugtracker">https://github.com/BohatyrovIvanUcu/catan-tabletop/issues</url>
+  <url type="vcs-browser">https://github.com/BohatyrovIvanUcu/catan-tabletop</url>
+
+  <categories>
+    <category>Game</category>
+    <category>BoardGame</category>
+    <category>StrategyGame</category>
+  </categories>
+
+  <content_rating type="oars-1.1" />
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Cozy Artisan HUD and 3D island board</caption>
+      <image>https://raw.githubusercontent.com/BohatyrovIvanUcu/catan-tabletop/feat/catan-tabletop/docs/assets/screenshot-board.png</image>
+    </screenshot>
+  </screenshots>
+
+  <releases>
+    <release version="0.3.0" date="2026-12-22">
+      <description>
+        <p>Full Cozy Artisan UI redesign, redesigned port plaques, +10% larger 3D pieces, Large UI scale default, 2+1 corner opponent layout, and card fan hover flicker fix.</p>
+      </description>
+    </release>
+    <release version="0.2.0" date="2026-12-22">
+      <description>
+        <p>Ambient music with volume controls, UI scale toggle, unified Settings menu, and HUD alignment improvements.</p>
+      </description>
+    </release>
+  </releases>
+
+  <provides>
+    <binary>catan-tabletop</binary>
+  </provides>
+</component>

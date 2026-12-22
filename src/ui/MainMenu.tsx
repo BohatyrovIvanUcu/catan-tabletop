@@ -129,12 +129,12 @@ export function MainMenu({
   };
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center p-4 md:justify-start md:pl-12 lg:pl-16">
+    <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center p-3 md:justify-start md:pl-12 lg:pl-16">
       <ArtisanPanel
         as="section"
         aria-label={settingsOpen ? t('controls.settings') : t('app.title')}
         outerClassName="pointer-events-auto animate-soft-in w-full max-w-[23.5rem]"
-        innerClassName="artisan-scroll max-h-[calc(100vh-2.6rem)] overflow-y-auto p-5 sm:p-6"
+        innerClassName="artisan-scroll max-h-[calc(100vh-1.6rem)] overflow-y-auto px-5 py-3.5"
       >
         {settingsOpen ? (
           <div className="animate-soft-in">
@@ -163,19 +163,19 @@ export function MainMenu({
           <>
             {/* Editorial Cozy Artisan Book Header */}
             <div className="text-center">
-              <h1 className="font-headline text-[2.15rem] font-bold leading-none tracking-[0.12em] text-ink uppercase">
+              <h1 className="font-headline text-[1.95rem] font-bold leading-none tracking-[0.12em] text-ink uppercase">
                 {t('app.title')}
               </h1>
-              <GoldDivider className="mt-3" />
+              <GoldDivider className="mt-2" />
             </div>
 
             {/* Continue Saved Match */}
             {hasSavedMatch && (
-              <div className="mt-4">
+              <div className="mt-2.5">
                 <button
                   type="button"
                   onClick={() => void continueSavedGame()}
-                  className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-between gap-3 rounded-sm border-2 border-gold px-3.5 py-2.5 text-left"
+                  className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-between gap-3 rounded-sm border-2 border-gold px-3 py-2 text-left"
                 >
                   <div className="min-w-0">
                     <div className="font-headline text-title-md font-bold text-ink">
@@ -193,7 +193,7 @@ export function MainMenu({
             )}
 
             {/* New Game Settings */}
-            <div className="mt-4 space-y-3.5">
+            <div className="mt-3 space-y-2.5">
               <div className="flex items-center gap-1.5 font-headline text-[0.75rem] font-bold tracking-[0.08em] text-crimson uppercase">
                 <Sparkles className="h-3.5 w-3.5 text-gold" />
                 <span>{t('menu.newGame')}</span>
@@ -201,7 +201,7 @@ export function MainMenu({
 
               {/* Player Count */}
               <div>
-                <div className="mb-1.5 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
+                <div className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
                   <Users className="h-3.5 w-3.5 text-ink-soft" />
                   <span>{t('menu.playerCount')}</span>
                 </div>
@@ -214,13 +214,13 @@ export function MainMenu({
                     value: count,
                     label: t('menu.playerCountOption', { count }),
                   }))}
-                  buttonClassName="py-1.5"
+                  buttonClassName="py-1"
                 />
               </div>
 
               {/* Bot Difficulty */}
               <div>
-                <div className="mb-1.5 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
+                <div className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
                   <Gauge className="h-3.5 w-3.5 text-ink-soft" />
                   <span>{t('menu.botDifficulty')}</span>
                 </div>
@@ -233,13 +233,13 @@ export function MainMenu({
                     value: lvl,
                     label: t(`difficulty.${lvl}`),
                   }))}
-                  buttonClassName="py-1.5"
+                  buttonClassName="py-1"
                 />
               </div>
 
               {/* Map Preset */}
               <div>
-                <div className="mb-1.5 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
+                <div className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
                   <MapIcon className="h-3.5 w-3.5 text-ink-soft" />
                   <span>{t('menu.mapPreset')}</span>
                 </div>
@@ -252,13 +252,13 @@ export function MainMenu({
                     value: preset,
                     label: t(preset === 'classic' ? 'map.classic' : 'map.randomBalanced'),
                   }))}
-                  buttonClassName="py-1.5"
+                  buttonClassName="py-1"
                 />
               </div>
 
               {/* Player House Color — 4 Heraldic Shields */}
               <div>
-                <div className="mb-1.5 font-body text-label-sm font-bold text-ink-soft">
+                <div className="mb-1 font-body text-label-sm font-bold text-ink-soft">
                   {t('menu.playerColor')}
                 </div>
                 <div className="grid grid-cols-4 gap-2">
@@ -274,13 +274,13 @@ export function MainMenu({
                         aria-pressed={selected}
                         title={label}
                         onClick={() => setPlayerColor(c)}
-                        className={`relative flex cursor-pointer flex-col items-center justify-center rounded-sm border-2 py-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson ${
+                        className={`relative flex cursor-pointer flex-col items-center justify-center rounded-sm border-2 py-1.5 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson ${
                           selected
                             ? 'bg-forest-tapestry bevel-gold border-gold-bright'
                             : 'border-gold/50 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'
                         }`}
                       >
-                        <HeraldicShield color={c} className="h-7 w-6" />
+                        <HeraldicShield color={c} className="h-6.5 w-5.5" />
                         {selected && (
                           <span className="absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-[2px] bg-gold text-gold-ink">
                             <Check className="h-2.5 w-2.5 stroke-[3]" />
@@ -296,14 +296,14 @@ export function MainMenu({
               <button
                 type="button"
                 onClick={handleStart}
-                className="artisan-btn-crimson mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm px-5 py-3 font-headline text-[1.05rem] font-bold tracking-wide"
+                className="artisan-btn-crimson mt-1 flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm px-5 py-2.5 font-headline text-[1.05rem] font-bold tracking-wide"
               >
                 <Play className="h-4 w-4 fill-current" />
                 <span>{t('menu.startGame')}</span>
               </button>
 
               {/* Footer Controls: Settings + Exit Game */}
-              <div className="flex items-center justify-between gap-2 border-t border-gold/40 pt-3">
+              <div className="flex items-center justify-between gap-2 border-t border-gold/40 pt-2.5">
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(true)}

@@ -2,7 +2,10 @@
 name = "catan-tabletop"
 version = "0.3.0"
 description = "Cozy 3D-diorama desktop Catan tabletop game"
-authors = ["Catan Tabletop"]
+authors = ["Ivan Bohatyrov"]
+license = "MIT"
+homepage = "https://github.com/BohatyrovIvanUcu/catan-tabletop"
+repository = "https://github.com/BohatyrovIvanUcu/catan-tabletop"
 edition = "2021"
 
 [lib]
