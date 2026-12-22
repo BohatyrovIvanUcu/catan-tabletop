@@ -137,6 +137,7 @@ export const en: I18nDictionary = {
   'hud.harborResource': '2:1 Harbor ({resource})',
   'hud.blockedNumber': 'Blocked: {number}',
   'hud.devCardsTitle': 'Development Cards',
+  'hud.devCardsShort': 'Dev Cards',
   'hud.devCardBoughtThisTurn': 'Bought this turn — playable next turn',
   'hud.devCardAlreadyPlayed': 'Already played a development card this turn',
   'hud.activeTurn': 'Active turn',

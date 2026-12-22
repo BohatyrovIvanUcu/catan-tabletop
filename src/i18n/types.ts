@@ -139,6 +139,7 @@ export type I18nKey =
   | 'hud.harborResource'
   | 'hud.blockedNumber'
   | 'hud.devCardsTitle'
+  | 'hud.devCardsShort'
   | 'hud.devCardBoughtThisTurn'
   | 'hud.devCardAlreadyPlayed'
   | 'hud.activeTurn'

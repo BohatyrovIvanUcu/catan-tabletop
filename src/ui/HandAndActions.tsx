@@ -349,12 +349,12 @@ export function HandAndActions({
             return (
               <div
                 key={res}
-                className={`group relative h-22 w-15 origin-bottom overflow-hidden rounded-xl border bg-[#FCF8F0] shadow-md transition-all duration-200 hover:z-20 hover:-translate-y-3 hover:scale-105 hover:rotate-0 sm:h-28 sm:w-20 ${
+                className={`group relative h-20 w-14 origin-bottom overflow-hidden rounded-xl border bg-[#FCF8F0] shadow-md transition-all duration-200 hover:z-20 hover:-translate-y-3 hover:scale-105 hover:rotate-0 sm:h-24 sm:w-18 ${
                   FAN_TRANSFORMS[index]
                 } ${
                   hasCards
                     ? 'border-[#D8CBB8] opacity-100'
-                    : 'border-[#D8CBB8]/60 opacity-60 grayscale-[35%]'
+                    : 'border-[#D8CBB8]/80 opacity-80 saturate-75'
                 }`}
                 style={{
                   boxShadow: hasCards
@@ -453,7 +453,7 @@ export function HandAndActions({
                             </span>
                             {isVp ? (
                               <span className="shrink-0 rounded-md bg-[#C8922E]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#8A5D10]">
-                                +1 VP
+                                +{t('hud.vpShort', { count: 1 })}
                               </span>
                             ) : (
                               <button
@@ -496,11 +496,11 @@ export function HandAndActions({
             onClick={() => setDevPopoverOpen((v) => !v)}
             aria-expanded={devPopoverOpen}
             title={t('hud.devCardsTitle')}
-            className={`group relative h-22 w-15 cursor-pointer overflow-hidden rounded-xl border transition-all duration-200 hover:-translate-y-1.5 sm:h-28 sm:w-20 ${
+            className={`group relative h-20 w-14 cursor-pointer overflow-hidden rounded-xl border transition-all duration-200 hover:-translate-y-1.5 sm:h-24 sm:w-18 ${
               devPopoverOpen
                 ? 'border-[#C8922E] ring-2 ring-[#C8922E]/50'
                 : 'border-[#D8CBB8]'
-            } ${human.devCards.length === 0 ? 'opacity-75' : ''}`}
+            } ${human.devCards.length === 0 ? 'opacity-85' : ''}`}
             style={{
               boxShadow: '0 8px 18px -6px rgba(44, 36, 30, 0.28)',
             }}
@@ -516,7 +516,7 @@ export function HandAndActions({
             </span>
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#2C241E]/90 via-[#2C241E]/74 to-transparent px-1 pb-1 pt-3 text-center">
               <span className="block truncate text-[10px] font-bold text-[#FCF8F0] sm:text-[11px]">
-                {t('piece.devCard')}
+                {t('hud.devCardsShort')}
               </span>
             </div>
           </button>

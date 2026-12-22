@@ -10,21 +10,24 @@ const PRESET_TARGETS: Record<
   { position: THREE.Vector3; target: THREE.Vector3 }
 > = {
   table45: {
-    position: new THREE.Vector3(0.4, 8.7, 9.8),
-    target: new THREE.Vector3(0.2, 0.2, 0.15),
+    position: new THREE.Vector3(0.4, 9.4, 10.8),
+    target: new THREE.Vector3(0.2, 0.2, 0.55),
   },
   top: {
-    position: new THREE.Vector3(0.2, 12.8, 4.15),
-    target: new THREE.Vector3(0.2, 0.2, 0.0),
+    position: new THREE.Vector3(0.2, 15.2, 5.15),
+    target: new THREE.Vector3(0.2, 0.2, 0.8),
   },
 };
 
 const MIN_POLAR_ANGLE = THREE.MathUtils.degToRad(15);
 const MAX_POLAR_ANGLE = THREE.MathUtils.degToRad(68);
 const MIN_DISTANCE = 6.5;
-const MAX_DISTANCE = 17.5;
+const MAX_DISTANCE = 18.5;
 const PAN_CLAMP_X = 4.5;
 const PAN_CLAMP_Z = 4.2;
+
+const MENU_SCRATCH_POS = new THREE.Vector3();
+const MENU_TARGET = new THREE.Vector3(0, 0.25, 0);
 
 export function CameraRig(): React.JSX.Element {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
@@ -70,8 +73,9 @@ export function CameraRig(): React.JSX.Element {
       const desiredY = 7.35 + Math.sin(menuAngleRef.current * 0.7) * 0.35;
 
       const lerpAlpha = 1 - Math.exp(-3.5 * dt);
-      camera.position.lerp(new THREE.Vector3(desiredX, desiredY, desiredZ), lerpAlpha);
-      controls.target.lerp(new THREE.Vector3(0, 0.25, 0), lerpAlpha);
+      MENU_SCRATCH_POS.set(desiredX, desiredY, desiredZ);
+      camera.position.lerp(MENU_SCRATCH_POS, lerpAlpha);
+      controls.target.lerp(MENU_TARGET, lerpAlpha);
       controls.update();
       return;
     }
