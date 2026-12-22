@@ -254,6 +254,8 @@ interface BuildingPieceProps {
   dropKey: number | null;
 }
 
+const BUILDING_BASE_SCALE = 1.18;
+
 const BuildingPiece = React.memo(function BuildingPiece({
   vertex,
   kind,
@@ -286,6 +288,7 @@ const BuildingPiece = React.memo(function BuildingPiece({
       grp.position.set(vertex.x, TILE_HEIGHT + 0.56, vertex.z);
     } else if (!animRef.current.active) {
       grp.position.set(vertex.x, TILE_HEIGHT, vertex.z);
+      grp.scale.setScalar(BUILDING_BASE_SCALE);
     }
     grp.rotation.set(0, facingY, 0);
   }, [dropKey, vertex.x, vertex.z, facingY]);
@@ -299,7 +302,7 @@ const BuildingPiece = React.memo(function BuildingPiece({
     const spring = 1 - Math.exp(-10 * t) * Math.cos(12 * t);
     const yOffset = Math.max(0, (1 - spring) * 0.56);
     grp.position.y = TILE_HEIGHT + yOffset;
-    const scaleBoost = 1 + (1 - t) * 0.1 * Math.sin(t * Math.PI);
+    const scaleBoost = BUILDING_BASE_SCALE * (1 + (1 - t) * 0.1 * Math.sin(t * Math.PI));
     grp.scale.setScalar(scaleBoost);
 
     if (puffRef.current) {
@@ -312,15 +315,26 @@ const BuildingPiece = React.memo(function BuildingPiece({
 
     if (t >= 1) {
       grp.position.y = TILE_HEIGHT;
-      grp.scale.setScalar(1);
+      grp.scale.setScalar(BUILDING_BASE_SCALE);
       animRef.current.active = false;
       if (puffRef.current) puffRef.current.visible = false;
     }
   });
 
+  const basePadRadius = kind === 'city' ? 0.25 : 0.205;
+
   return (
     <group>
-      <group ref={groupRef}>
+      {/* Grounded dark contact pad so settlements & cities pop cleanly off every biome */}
+      <mesh
+        position={[vertex.x, TILE_HEIGHT + 0.004, vertex.z]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        receiveShadow
+      >
+        <circleGeometry args={[basePadRadius, 24]} />
+        <meshBasicMaterial color="#1C140E" transparent opacity={0.58} depthWrite={false} />
+      </mesh>
+      <group ref={groupRef} scale={BUILDING_BASE_SCALE}>
         <primitive object={model} />
       </group>
       <mesh

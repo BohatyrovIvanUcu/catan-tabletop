@@ -257,7 +257,7 @@ export function InteractiveLayer(): React.JSX.Element | null {
 
               {/* Translucent 3D ghost preview */}
               {isHovered && (
-                <group rotation={[0, facingY, 0]}>
+                <group rotation={[0, facingY, 0]} scale={1.18}>
                   <primitive object={ghostObj} />
                 </group>
               )}

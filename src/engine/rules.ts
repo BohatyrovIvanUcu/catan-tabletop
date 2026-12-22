@@ -15,6 +15,7 @@ import {
   type PlayerState,
   type ResourceBundle,
   type ResourceType,
+  type TurnOrderRoll,
 } from './types.ts';
 
 function createEmptyBundle(): ResourceBundle {
@@ -83,14 +84,52 @@ function cloneState(state: GameState): GameState {
     longestRoadLengths: [...state.longestRoadLengths],
     pendingDiscardPlayerIds: [...state.pendingDiscardPlayerIds],
     eventHistory: [...state.eventHistory],
+    turnOrder: state.turnOrder ? [...state.turnOrder] : undefined,
+    turnOrderRolls: state.turnOrderRolls,
   };
 }
 
-function getSetupPlayerIndex(setupStepIndex: number, playerCount: number): number {
-  if (setupStepIndex < playerCount) {
-    return setupStepIndex;
+export function getTurnOrder(state: Pick<GameState, 'players' | 'turnOrder'>): number[] {
+  if (state.turnOrder && state.turnOrder.length === state.players.length) {
+    return state.turnOrder;
   }
-  return 2 * playerCount - 1 - setupStepIndex;
+  return state.players.map((p) => p.id);
+}
+
+/**
+ * Every player rolls 2d6; higher sums go first. Tied players re-roll among themselves
+ * (recursively) until the order is strict. Returns the order and every roll made.
+ */
+export function rollForTurnOrder(
+  playerIds: number[],
+  rng: ReturnType<typeof createRng>,
+): { order: number[]; rolls: TurnOrderRoll[] } {
+  const rolls: TurnOrderRoll[] = [];
+
+  function resolve(ids: number[], round: number): number[] {
+    const sums = new Map<number, number>();
+    for (const id of ids) {
+      const d1 = rng.nextInt(6) + 1;
+      const d2 = rng.nextInt(6) + 1;
+      rolls.push({ playerId: id, d1, d2, round });
+      sums.set(id, d1 + d2);
+    }
+    const distinct = Array.from(new Set(sums.values())).sort((a, b) => b - a);
+    const out: number[] = [];
+    for (const sum of distinct) {
+      const group = ids.filter((id) => sums.get(id) === sum);
+      out.push(...(group.length === 1 ? group : resolve(group, round + 1)));
+    }
+    return out;
+  }
+
+  return { order: resolve(playerIds, 0), rolls };
+}
+
+function getSetupPlayerIndex(setupStepIndex: number, order: number[]): number {
+  const n = order.length;
+  const pos = setupStepIndex < n ? setupStepIndex : 2 * n - 1 - setupStepIndex;
+  return order[pos];
 }
 
 export function getPlayerHarborRate(
@@ -246,6 +285,17 @@ export function createInitialState(config: GameConfig): GameState {
   const board = generateBoard(config.mapPreset, config.seed);
   const { deck, nextRngState } = createShuffledDevDeck(config.seed);
 
+  let rngState = nextRngState;
+  let turnOrder: number[] = config.players.map((_, id) => id);
+  let turnOrderRolls: TurnOrderRoll[] = [];
+  if (config.rollForTurnOrder) {
+    const rng = createRng(rngState);
+    const rolled = rollForTurnOrder(turnOrder, rng);
+    turnOrder = rolled.order;
+    turnOrderRolls = rolled.rolls;
+    rngState = rng.getState();
+  }
+
   const players: PlayerState[] = config.players.map((p, id) => ({
     id,
     name: p.name,
@@ -267,7 +317,7 @@ export function createInitialState(config: GameConfig): GameState {
     board,
     players,
     phase: 'SETUP_SETTLEMENT',
-    currentPlayerIndex: 0,
+    currentPlayerIndex: turnOrder[0],
     turnNumber: 0,
     setupStepIndex: 0,
     lastSetupSettlementVertexId: null,
@@ -285,7 +335,9 @@ export function createInitialState(config: GameConfig): GameState {
     pendingDiscardPlayerIds: [],
     roadBuildingRemaining: 0,
     devCardPlayedThisTurn: false,
-    rngState: nextRngState,
+    rngState,
+    turnOrder,
+    turnOrderRolls,
     eventHistory: [
       {
         type: 'GAME_STARTED',
@@ -408,9 +460,6 @@ export function getLegalActions(state: GameState): GameAction[] {
             .filter((c) => c.type !== 'victory_point' && c.boughtTurn < state.turnNumber)
             .map((c) => c.type),
         );
-        if (playable.has('knight')) {
-          actions.push({ type: 'PLAY_DEV_CARD', card: 'knight' });
-        }
         if (playable.has('road_building')) {
           actions.push({ type: 'PLAY_DEV_CARD', card: 'road_building' });
         }
@@ -673,10 +722,10 @@ export function applyAction(
       next.lastSetupSettlementVertexId = null;
 
       if (next.setupStepIndex < next.players.length * 2) {
-        next.currentPlayerIndex = getSetupPlayerIndex(next.setupStepIndex, next.players.length);
+        next.currentPlayerIndex = getSetupPlayerIndex(next.setupStepIndex, getTurnOrder(next));
         next.phase = 'SETUP_SETTLEMENT';
       } else {
-        next.currentPlayerIndex = 0;
+        next.currentPlayerIndex = getTurnOrder(next)[0];
         next.turnNumber = 1;
         next.phase = 'PRE_ROLL';
       }
@@ -705,8 +754,10 @@ export function applyAction(
 
       if (sum === 7) {
         const pending: number[] = [];
-        for (let offset = 0; offset < next.players.length; offset++) {
-          const idx = (next.currentPlayerIndex + offset) % next.players.length;
+        const order = getTurnOrder(next);
+        const startPos = Math.max(0, order.indexOf(next.currentPlayerIndex));
+        for (let offset = 0; offset < order.length; offset++) {
+          const idx = order[(startPos + offset) % order.length];
           const p = next.players[idx];
           if (getTotalResourceCount(p.resources) > 7) {
             pending.push(p.id);
@@ -1032,8 +1083,10 @@ export function applyAction(
 
     case 'PLAY_DEV_CARD': {
       if (action.card === 'knight') {
-        if (next.phase !== 'PRE_ROLL' && next.phase !== 'MAIN') {
-          throw new Error(`Cannot play knight in phase ${next.phase}`);
+        if (next.phase !== 'PRE_ROLL') {
+          throw new Error(
+            `Cannot play knight in phase ${next.phase}; knight may only be played before rolling dice`,
+          );
         }
       } else if (next.phase !== 'MAIN') {
         throw new Error(`Cannot play ${action.card} in phase ${next.phase}`);
@@ -1067,7 +1120,7 @@ export function applyAction(
 
         const won = checkActivePlayerVictory(next, events);
         if (!won) {
-          next.robberReturnPhase = next.phase === 'PRE_ROLL' ? 'PRE_ROLL' : 'MAIN';
+          next.robberReturnPhase = 'PRE_ROLL';
           next.phase = 'MOVE_ROBBER';
         }
       } else if (action.card === 'road_building') {
@@ -1234,7 +1287,9 @@ export function applyAction(
         throw new Error(`Cannot end turn in phase ${next.phase}`);
       }
       const prevPlayerId = player.id;
-      const nextIndex = (next.currentPlayerIndex + 1) % next.players.length;
+      const order = getTurnOrder(next);
+      const pos = order.indexOf(next.currentPlayerIndex);
+      const nextIndex = order[(pos + 1) % order.length];
       next.currentPlayerIndex = nextIndex;
       next.turnNumber += 1;
       next.diceRoll = null;

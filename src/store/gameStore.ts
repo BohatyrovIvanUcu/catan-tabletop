@@ -95,6 +95,7 @@ export interface GameStoreState {
   incomingBotTrade: IncomingBotTrade | null;
   lastPlacedEntity: LastPlacedEntity | null;
   stealNotice: StealNotice | null;
+  turnOrderIntroOpen: boolean;
 }
 
 export interface GameStoreActions {
@@ -113,6 +114,7 @@ export interface GameStoreActions {
   setBotSpeed: (speed: BotSpeed) => void;
   toggleMute: () => void;
   stepBotOnce: () => void;
+  dismissTurnOrderIntro: () => void;
 }
 
 export type GameStore = GameStoreState & GameStoreActions;
@@ -124,10 +126,10 @@ export interface GameStoreDeps {
 
 const LOCALE_STORAGE_KEY = 'catan.locale.v1';
 const EVENT_FEED_LIMIT = 30;
-const BOT_DELAY_1X_MS = 1300;
-const BOT_DELAY_2X_MS = 250;
-const DICE_SETTLE_1X_MS = 450;
-const DICE_SETTLE_2X_MS = 220;
+const BOT_DELAY_1X_MS = 2600;
+const BOT_DELAY_2X_MS = 1300;
+const DICE_SETTLE_1X_MS = 540;
+const DICE_SETTLE_2X_MS = 300;
 const FLOATING_GAIN_TTL_MS = 1600;
 const STEAL_NOTICE_TTL_MS = 3000;
 
@@ -326,6 +328,7 @@ function shouldScheduleBotTimer(store: GameStoreState): boolean {
   const gs = store.gameState;
   if (!gs || gs.phase === 'GAME_OVER') return false;
   if (store.incomingBotTrade !== null) return false;
+  if (store.turnOrderIntroOpen) return false;
 
   if (gs.phase === 'DISCARD') {
     const humanPending = gs.pendingDiscardPlayerIds.some((id) => gs.players[id]?.isHuman);
@@ -517,6 +520,7 @@ function createInitialStoreState(): GameStoreState {
     incomingBotTrade: null,
     lastPlacedEntity: null,
     stealNotice: null,
+    turnOrderIntroOpen: false,
   };
 }
 
@@ -562,8 +566,15 @@ export const useGameStore = create<GameStore>((set, get) => ({
       lastPlacedEntity: null,
       stealNotice: null,
       hasSavedMatch: true,
+      turnOrderIntroOpen: (initialState.turnOrderRolls?.length ?? 0) > 0,
     });
 
+    syncBotTimer();
+  },
+
+  dismissTurnOrderIntro(): void {
+    if (!get().turnOrderIntroOpen) return;
+    set({ turnOrderIntroOpen: false });
     syncBotTimer();
   },
 
@@ -598,6 +609,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       lastPlacedEntity: null,
       stealNotice: null,
       hasSavedMatch: true,
+      turnOrderIntroOpen: false,
     });
 
     syncBotTimer();
@@ -617,6 +629,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       botResponses: {},
       incomingBotTrade: null,
       stealNotice: null,
+      turnOrderIntroOpen: false,
     });
   },
 

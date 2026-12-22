@@ -20,6 +20,13 @@ export type I18nKey =
   | 'menu.language'
   | 'menu.pauseTitle'
   | 'menu.savedGameFound'
+  | 'menu.exitGame'
+  | 'turnOrder.title'
+  | 'turnOrder.subtitle'
+  | 'turnOrder.tieBreak'
+  | 'turnOrder.resultTitle'
+  | 'turnOrder.start'
+  | 'turnOrder.skip'
 
   // Difficulties
   | 'difficulty.easy'
@@ -143,6 +150,9 @@ export type I18nKey =
   | 'hud.devCardsShort'
   | 'hud.devCardBoughtThisTurn'
   | 'hud.devCardAlreadyPlayed'
+  | 'hud.devCardKnightOnlyPreRoll'
+  | 'hud.devCardOnlyAfterRoll'
+  | 'hud.devCardOnlyYourTurn'
   | 'hud.activeTurn'
 
   // Trade modal & incoming offer

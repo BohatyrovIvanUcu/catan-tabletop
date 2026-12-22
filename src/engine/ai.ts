@@ -695,7 +695,7 @@ function choosePreRollAction(
       view.largestArmyHolder !== view.viewerId &&
       nextKnights >= 3 &&
       nextKnights > view.largestArmySize;
-    if (takesArmy && getSelfTotalVP(view) + 2 >= VP_TO_WIN) {
+    if (takesArmy && (getSelfTotalVP(view) + 2 >= VP_TO_WIN || difficulty !== 'easy')) {
       return { type: 'PLAY_DEV_CARD', card: 'knight' };
     }
 
@@ -1062,25 +1062,19 @@ function chooseMainAction(
     return { type: 'BUILD_ROAD', edgeId: winningRoadEdge };
   }
 
-  // Check playable dev cards
+  // Check playable dev cards (Knight is PRE_ROLL-only, so exclude it in MAIN)
   const playableCards = new Set(
     !view.devCardPlayedThisTurn
       ? view.self.devCards
-          .filter((c) => c.type !== 'victory_point' && c.boughtTurn < view.turnNumber)
+          .filter(
+            (c) =>
+              c.type !== 'victory_point' &&
+              c.type !== 'knight' &&
+              c.boughtTurn < view.turnNumber,
+          )
           .map((c) => c.type)
       : [],
   );
-
-  // Immediate Knight win check
-  if (
-    playableCards.has('knight') &&
-    view.largestArmyHolder !== view.viewerId &&
-    view.self.playedKnights + 1 >= 3 &&
-    view.self.playedKnights + 1 > view.largestArmySize &&
-    currentVP + 2 >= VP_TO_WIN
-  ) {
-    return { type: 'PLAY_DEV_CARD', card: 'knight' };
-  }
 
   // 2. Build City / Settlement (top VP & production upgrades)
   if (bestCityVid !== null && bestSettlementVid !== null) {
@@ -1187,19 +1181,6 @@ function chooseMainAction(
     getValidRoadEdges(view, null).length > 0
   ) {
     return { type: 'PLAY_DEV_CARD', card: 'road_building' };
-  }
-
-  if (playableCards.has('knight')) {
-    const robberOnSelf = view.board.hexes[view.robberHexId].vertexIds.some(
-      (vid) => view.board.vertices[vid].building?.playerId === view.viewerId,
-    );
-    const claimsArmy =
-      view.largestArmyHolder !== view.viewerId &&
-      view.self.playedKnights + 1 >= 3 &&
-      view.self.playedKnights + 1 > view.largestArmySize;
-    if (robberOnSelf || claimsArmy) {
-      return { type: 'PLAY_DEV_CARD', card: 'knight' };
-    }
   }
 
   // 4. Build strategic Road

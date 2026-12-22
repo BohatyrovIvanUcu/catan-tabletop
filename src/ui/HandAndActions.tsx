@@ -29,7 +29,6 @@ import { BuildRadialMenu } from './BuildRadialMenu.tsx';
 import { getPlayerDisplayName, PLAYER_COLOR_STYLES } from './MainMenu.tsx';
 import {
   DevCardFace,
-  DevCardStackFace,
   ResourceBadgeIcon,
   ResourceCardFace,
 } from './ResourceCardArt.tsx';
@@ -161,6 +160,14 @@ const FAN_LAYOUTS: Record<number, readonly string[]> = {
   ],
 };
 
+const DEV_CARD_ORDER: readonly DevCardType[] = [
+  'knight',
+  'road_building',
+  'year_of_plenty',
+  'monopoly',
+  'victory_point',
+];
+
 function getFanTransform(index: number, total: number): string {
   const layout = FAN_LAYOUTS[total] ?? FAN_LAYOUTS[5];
   return layout[index] ?? 'rotate-0 translate-y-0';
@@ -179,7 +186,7 @@ export function HandAndActions({
   const setInteractionMode = useGameStore((s) => s.setInteractionMode);
   const setTradeModalOpen = useGameStore((s) => s.setTradeModalOpen);
 
-  const [devPopoverOpen, setDevPopoverOpen] = useState(false);
+  const [selectedDevCard, setSelectedDevCard] = useState<DevCardType | null>(null);
   const [buildMenuOpen, setBuildMenuOpen] = useState(false);
 
   const human = gameState?.players.find((p) => p.isHuman) ?? null;
@@ -198,12 +205,20 @@ export function HandAndActions({
     return getLegalActions(gameState);
   }, [gameState, isHumanTurn]);
 
-  const humanDevCardCount = human?.devCards.length ?? 0;
+  const selectedDevCardStillOwned = Boolean(
+    selectedDevCard && human?.devCards.some((c) => c.type === selectedDevCard),
+  );
   useEffect(() => {
-    if (humanDevCardCount === 0) {
-      setDevPopoverOpen(false);
+    if (selectedDevCard && !selectedDevCardStillOwned) {
+      setSelectedDevCard(null);
     }
-  }, [humanDevCardCount]);
+  }, [selectedDevCard, selectedDevCardStillOwned]);
+
+  useEffect(() => {
+    if (gameState?.phase === 'MOVE_ROBBER' || gameState?.phase === 'ROAD_BUILDING') {
+      setSelectedDevCard(null);
+    }
+  }, [gameState?.phase]);
 
   if (!gameState || !human) return null;
 
@@ -234,7 +249,7 @@ export function HandAndActions({
   };
 
   const handlePlayDevCard = (cardType: Exclude<DevCardType, 'victory_point'>) => {
-    setDevPopoverOpen(false);
+    setSelectedDevCard(null);
     if (cardType === 'year_of_plenty') {
       onOpenYearOfPlenty();
       return;
@@ -433,18 +448,51 @@ export function HandAndActions({
         )}
       </div>
 
-      {/* Bottom-Center: Fanned Illustrated Resource Cards + Dev Card Stack (owned only) */}
+      {/* Bottom-Center: Fanned Illustrated Resource Cards + Dev Cards Fan (owned only) */}
       {(() => {
         const ownedResources = RESOURCE_TYPES.filter((res) => human.resources[res] > 0);
-        const hasDevCards = human.devCards.length > 0;
-        if (ownedResources.length === 0 && !hasDevCards) {
+        const ownedDevGroups = DEV_CARD_ORDER.map((type) => {
+          const cards = human.devCards.filter((c) => c.type === type);
+          const hasMature = cards.some((c) => c.boughtTurn < gameState.turnNumber);
+          const isVp = type === 'victory_point';
+          const legal = !isVp && hasMature && canPlayCardType(type);
+          return { type, count: cards.length, hasMature, isVp, legal };
+        }).filter((g) => g.count > 0);
+
+        if (ownedResources.length === 0 && ownedDevGroups.length === 0) {
           return null;
         }
+
+        const totalCardsShown = ownedResources.length + ownedDevGroups.length;
+        const fanOverlapClass =
+          totalCardsShown >= 7
+            ? '-space-x-3 sm:-space-x-2'
+            : '-space-x-2 sm:-space-x-1';
+        const activeDevGroup =
+          selectedDevCard !== null
+            ? ownedDevGroups.find((g) => g.type === selectedDevCard) ?? null
+            : null;
+
+        let activeDevHint: string | null = null;
+        if (activeDevGroup && !activeDevGroup.isVp && !activeDevGroup.legal) {
+          if (!activeDevGroup.hasMature) {
+            activeDevHint = t('hud.devCardBoughtThisTurn');
+          } else if (!isHumanTurn) {
+            activeDevHint = t('hud.devCardOnlyYourTurn');
+          } else if (gameState.devCardPlayedThisTurn) {
+            activeDevHint = t('hud.devCardAlreadyPlayed');
+          } else if (activeDevGroup.type === 'knight' && gameState.phase !== 'PRE_ROLL') {
+            activeDevHint = t('hud.devCardKnightOnlyPreRoll');
+          } else if (activeDevGroup.type !== 'knight' && gameState.phase === 'PRE_ROLL') {
+            activeDevHint = t('hud.devCardOnlyAfterRoll');
+          }
+        }
+
         return (
-          <div className="pointer-events-auto relative mx-auto flex items-end gap-3 sm:gap-4">
-            {/* Resource Fan */}
+          <div className="pointer-events-auto relative mx-auto flex items-end gap-2.5 sm:gap-3.5">
+            {/* Main Resource Cards Fan */}
             {ownedResources.length > 0 && (
-              <div className="flex items-end -space-x-2 sm:-space-x-1">
+              <div className={`flex items-end ${fanOverlapClass}`}>
                 {ownedResources.map((res, index) => {
                   const count = human.resources[res];
                   const meta = RESOURCE_CARD_META[res];
@@ -487,118 +535,127 @@ export function HandAndActions({
               </div>
             )}
 
-            {/* Development Card Stack + Popover */}
-            {hasDevCards && (
-              <div className="relative">
-                {devPopoverOpen && (
-                  <div className="paper-modal animate-soft-in absolute bottom-full right-0 z-30 mb-3 w-72 rounded-2xl p-3.5 sm:w-80">
-                    <div className="mb-2.5 flex items-center justify-between border-b border-[#D8CBB8]/60 pb-2">
-                      <h3 className="text-xs font-bold text-[#2C241E]">
-                        {t('hud.devCardsTitle')}
-                      </h3>
-                      <button
-                        type="button"
-                        onClick={() => setDevPopoverOpen(false)}
-                        aria-label={t('action.close')}
-                        className="cursor-pointer rounded-lg p-1 text-[#6E6155] hover:bg-[#EDE2CF] hover:text-[#2C241E]"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
+            {/* Subtle visual separator between resources and development cards */}
+            {ownedResources.length > 0 && ownedDevGroups.length > 0 && (
+              <div
+                aria-hidden="true"
+                className="mb-3 h-14 w-px shrink-0 rounded-full bg-[#FFF9EE]/45 shadow-xs"
+              />
+            )}
+
+            {/* Development Cards Fan (matching deck right beside resources) */}
+            {ownedDevGroups.length > 0 && (
+              <div className="relative flex items-end">
+                {/* Compact single-card inspector / play popover above dev fan */}
+                {activeDevGroup && (
+                  <div className="paper-modal animate-soft-in absolute bottom-full left-1/2 z-30 mb-3 w-64 -translate-x-1/2 rounded-2xl p-3">
+                    <div className="flex items-start gap-2.5">
+                      <div className="h-14 w-11 shrink-0 overflow-hidden rounded-lg border border-[#D8CBB8] shadow-xs">
+                        <DevCardFace type={activeDevGroup.type} className="h-full w-full" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-1.5">
+                          <h3 className="text-xs font-extrabold leading-tight text-[#2C241E]">
+                            {t(DEV_CARD_META[activeDevGroup.type].nameKey)}
+                            {activeDevGroup.count > 1 && (
+                              <span className="ml-1 text-[11px] font-bold text-[#6E6155]">
+                                ×{activeDevGroup.count}
+                              </span>
+                            )}
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedDevCard(null)}
+                            aria-label={t('action.close')}
+                            className="-mr-1 -mt-1 cursor-pointer rounded-lg p-1 text-[#6E6155] hover:bg-[#EDE2CF] hover:text-[#2C241E]"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <p className="mt-1 text-[10.5px] leading-snug text-[#5A4E44]">
+                          {t(DEV_CARD_META[activeDevGroup.type].descKey)}
+                        </p>
+                      </div>
                     </div>
 
-                    <ul className="paper-scroll max-h-64 space-y-2 overflow-y-auto pr-1">
-                      {human.devCards.map((card, idx) => {
-                        const meta = DEV_CARD_META[card.type];
-                        const isVp = card.type === 'victory_point';
-                        const boughtThisTurn = card.boughtTurn >= gameState.turnNumber;
-                        const legal =
-                          !isVp && !boughtThisTurn && canPlayCardType(card.type);
-
-                        let hintText: string | null = null;
-                        if (!isVp) {
-                          if (boughtThisTurn) {
-                            hintText = t('hud.devCardBoughtThisTurn');
-                          } else if (gameState.devCardPlayedThisTurn && isHumanTurn) {
-                            hintText = t('hud.devCardAlreadyPlayed');
+                    <div className="mt-2.5 flex items-center justify-end gap-2">
+                      {activeDevGroup.isVp ? (
+                        <span className="rounded-lg bg-[#C8922E]/20 px-2 py-1 text-[11px] font-extrabold text-[#7C520C]">
+                          +{t('hud.vpShort', { count: activeDevGroup.count })}
+                        </span>
+                      ) : activeDevGroup.legal ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handlePlayDevCard(
+                              activeDevGroup.type as Exclude<DevCardType, 'victory_point'>,
+                            )
                           }
-                        }
-
-                        return (
-                          <li
-                            key={`${card.type}-${card.boughtTurn}-${idx}`}
-                            className="flex items-start gap-2.5 rounded-xl border border-[#D8CBB8]/65 bg-[#F8F1E4]/85 p-2"
-                          >
-                            <div className="h-14 w-11 shrink-0 overflow-hidden rounded-lg border border-[#D8CBB8] shadow-xs">
-                              <DevCardFace type={card.type} className="h-full w-full" />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="truncate text-xs font-bold text-[#2C241E]">
-                                  {t(meta.nameKey)}
-                                </span>
-                                {isVp ? (
-                                  <span className="shrink-0 rounded-md bg-[#C8922E]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#8A5D10]">
-                                    +{t('hud.vpShort', { count: 1 })}
-                                  </span>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    disabled={!legal}
-                                    onClick={() =>
-                                      handlePlayDevCard(
-                                        card.type as Exclude<DevCardType, 'victory_point'>,
-                                      )
-                                    }
-                                    className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all ${
-                                      legal
-                                        ? 'paper-btn-forest cursor-pointer'
-                                        : 'cursor-not-allowed border border-[#D8CBB8] bg-[#ECE3D3] text-[#8E8173]'
-                                    }`}
-                                  >
-                                    {t('action.play')}
-                                  </button>
-                                )}
-                              </div>
-                              <p className="mt-0.5 text-[10px] leading-snug text-[#6E6155]">
-                                {t(meta.descKey)}
-                              </p>
-                              {hintText && (
-                                <p className="mt-1 text-[10px] font-semibold text-[#B95F3C]">
-                                  {hintText}
-                                </p>
-                              )}
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                          className="paper-btn-forest w-full cursor-pointer rounded-xl py-1.5 text-xs font-extrabold"
+                        >
+                          {t('action.play')}
+                        </button>
+                      ) : (
+                        activeDevHint && (
+                          <p className="w-full rounded-lg bg-[#B95F3C]/10 px-2 py-1 text-center text-[10.5px] font-bold text-[#A54A28]">
+                            {activeDevHint}
+                          </p>
+                        )
+                      )}
+                    </div>
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  onClick={() => setDevPopoverOpen((v) => !v)}
-                  aria-expanded={devPopoverOpen}
-                  title={t('hud.devCardsTitle')}
-                  className={`group relative h-20 w-14 cursor-pointer overflow-hidden rounded-xl border-2 transition-all duration-200 hover:-translate-y-1.5 sm:h-24 sm:w-18 ${
-                    devPopoverOpen
-                      ? 'border-[#E5B749] ring-2 ring-[#E5B749]/50'
-                      : 'border-[#FFF9EE]'
-                  }`}
-                  style={{
-                    boxShadow: '0 10px 20px -6px rgba(44, 36, 30, 0.34)',
-                  }}
-                >
-                  <DevCardStackFace className="h-full w-full" />
-                  <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E5B749] px-1 text-[11px] font-extrabold text-[#2C241E] shadow-xs">
-                    {human.devCards.length}
-                  </span>
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#161F30]/92 via-[#161F30]/72 to-transparent px-1 pb-1 pt-2.5 text-center">
-                    <span className="block truncate text-[10px] font-bold text-[#FFFBF4] sm:text-[11px]">
-                      {t('hud.devCardsShort')}
-                    </span>
-                  </div>
-                </button>
+                <div className={`flex items-end ${fanOverlapClass}`}>
+                  {ownedDevGroups.map((group, index) => {
+                    const meta = DEV_CARD_META[group.type];
+                    const isSelected = selectedDevCard === group.type;
+                    return (
+                      <button
+                        key={group.type}
+                        type="button"
+                        onClick={() => {
+                          setBuildMenuOpen(false);
+                          setSelectedDevCard((curr) =>
+                            curr === group.type ? null : group.type,
+                          );
+                        }}
+                        aria-expanded={isSelected}
+                        title={t(meta.nameKey)}
+                        className={`group relative h-20 w-14 origin-bottom cursor-pointer overflow-hidden rounded-xl border-2 text-left shadow-md transition-all duration-200 hover:z-20 hover:-translate-y-3 hover:scale-105 hover:rotate-0 sm:h-24 sm:w-18 ${getFanTransform(
+                          index,
+                          ownedDevGroups.length,
+                        )} ${
+                          isSelected
+                            ? 'z-20 -translate-y-2.5 rotate-0 border-[#F4C74E] ring-3 ring-[#F4C74E]/65'
+                            : group.legal
+                              ? 'border-[#F4C74E] ring-2 ring-[#F4C74E]/55'
+                              : 'border-[#FFF9EE]/90'
+                        }`}
+                        style={{
+                          boxShadow:
+                            group.legal || isSelected
+                              ? '0 12px 24px -5px rgba(200, 146, 46, 0.50)'
+                              : '0 10px 20px -6px rgba(44, 36, 30, 0.36)',
+                        }}
+                      >
+                        <DevCardFace type={group.type} className="h-full w-full" />
+
+                        {/* Top-right golden quantity badge */}
+                        <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E5B749] px-1 text-[11px] font-extrabold text-[#2C241E] shadow-xs">
+                          {group.count}
+                        </span>
+
+                        {/* Bottom localized label strip */}
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1A1412]/92 via-[#1A1412]/70 to-transparent px-1 pb-1 pt-2.5 text-center">
+                          <span className="block truncate text-[9.5px] font-bold tracking-tight text-[#FFFBF4] sm:text-[10.5px]">
+                            {t(meta.nameKey)}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
@@ -700,7 +757,13 @@ export function HandAndActions({
                   active: false,
                   onSelect: () => {
                     dispatchHumanAction({ type: 'BUY_DEV_CARD' });
-                    setDevPopoverOpen(true);
+                    const updatedHuman = useGameStore
+                      .getState()
+                      .gameState?.players.find((p) => p.isHuman);
+                    const lastDrawn = updatedHuman?.devCards[updatedHuman.devCards.length - 1];
+                    if (lastDrawn) {
+                      setSelectedDevCard(lastDrawn.type);
+                    }
                   },
                 },
               }}
@@ -710,7 +773,7 @@ export function HandAndActions({
             <button
               type="button"
               onClick={() => {
-                setDevPopoverOpen(false);
+                setSelectedDevCard(null);
                 setBuildMenuOpen((v) => !v);
               }}
               aria-expanded={buildMenuOpen}

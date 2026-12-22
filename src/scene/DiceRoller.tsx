@@ -172,9 +172,9 @@ export function DiceRoller(): React.JSX.Element {
       animStateRef.current = {
         rollId: diceAnimation.rollId,
         elapsed: 0,
-        rollDuration: fast ? 0.28 : 0.54,
-        holdDuration: fast ? 0.58 : 1.25,
-        exitDuration: fast ? 0.26 : 0.48,
+        rollDuration: fast ? 0.30 : 0.56,
+        holdDuration: fast ? 0.65 : 1.35,
+        exitDuration: fast ? 0.28 : 0.50,
         active: true,
         d1,
         d2,

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Play, Sparkles, Users, Map as MapIcon, Gauge } from 'lucide-react';
+import { Check, LogOut, Play, Sparkles, Users, Map as MapIcon, Gauge } from 'lucide-react';
 import type {
   Difficulty,
   GameConfig,
@@ -10,6 +10,7 @@ import type {
 } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
+import { exitApp } from './fullscreen.ts';
 
 export interface PlayerColorStyle {
   hex: string;
@@ -27,27 +28,27 @@ export const PLAYER_COLOR_ORDER: readonly PlayerColor[] = [
 
 export const PLAYER_COLOR_STYLES: Record<PlayerColor, PlayerColorStyle> = {
   red: {
-    hex: '#C8433A',
-    border: '#9A2F27',
-    softBg: 'rgba(200, 67, 58, 0.13)',
+    hex: '#DF262B',
+    border: '#9E181C',
+    softBg: 'rgba(223, 38, 43, 0.14)',
     labelKey: 'color.red',
   },
   blue: {
-    hex: '#2E6DA8',
-    border: '#1F5180',
-    softBg: 'rgba(46, 109, 168, 0.13)',
+    hex: '#1668EB',
+    border: '#0E48A8',
+    softBg: 'rgba(22, 104, 235, 0.14)',
     labelKey: 'color.blue',
   },
   orange: {
-    hex: '#E0862B',
-    border: '#B26318',
-    softBg: 'rgba(224, 134, 43, 0.15)',
+    hex: '#F57A08',
+    border: '#B85400',
+    softBg: 'rgba(245, 122, 8, 0.16)',
     labelKey: 'color.orange',
   },
   white: {
-    hex: '#EAE2D3',
-    border: '#9D8F7B',
-    softBg: 'rgba(234, 226, 211, 0.45)',
+    hex: '#F7F4EE',
+    border: '#7A6E61',
+    softBg: 'rgba(247, 244, 238, 0.52)',
     labelKey: 'color.white',
   },
 };
@@ -101,6 +102,7 @@ export function buildGameConfig(options: {
     players,
     mapPreset,
     seed: createMatchSeed(),
+    rollForTurnOrder: true,
   };
 }
 
@@ -137,106 +139,86 @@ export function MainMenu(): React.JSX.Element {
         aria-label={t('app.title')}
         className="paper-modal pointer-events-auto animate-soft-in w-full max-w-[410px] rounded-3xl p-6 sm:p-7"
       >
-        {/* Header + Language switcher */}
-        <div className="flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="sr-only">{t('app.title')}</h1>
-            <svg
-              viewBox="0 0 210 56"
-              className="h-11 w-auto select-none sm:h-12"
-              role="img"
-              aria-label="CATAN"
-            >
-              <defs>
-                <linearGradient id="catan-logo-gold" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#F8DC78" />
-                  <stop offset="48%" stopColor="#E1A32F" />
-                  <stop offset="100%" stopColor="#B86B14" />
-                </linearGradient>
-                <linearGradient id="catan-logo-crimson" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#C8433A" />
-                  <stop offset="100%" stopColor="#8E241D" />
-                </linearGradient>
-                <filter id="catan-logo-shadow" x="-8%" y="-10%" width="116%" height="130%">
-                  <feDropShadow dx="0" dy="1.8" stdDeviation="1.1" floodColor="#3A1D14" floodOpacity="0.26" />
-                </filter>
-              </defs>
-              {/* Warm sunlit crest banner behind lettering */}
-              <rect
-                x="2"
-                y="4"
-                width="206"
-                height="44"
-                rx="11"
-                fill="url(#catan-logo-crimson)"
-                stroke="#D4962A"
-                strokeWidth="2"
-              />
-              <rect
-                x="6"
-                y="8"
-                width="198"
-                height="36"
-                rx="7.5"
-                fill="none"
-                stroke="#F7D977"
-                strokeOpacity="0.48"
-                strokeWidth="1"
-              />
-              {/* Subtle sunburst arc glow behind center */}
-              <path
-                d="M 54 43 A 54 28 0 0 1 156 43 Z"
-                fill="#F7D874"
-                fillOpacity="0.16"
-              />
-              {/* Classic engraved CATAN serif wordmark */}
-              <text
-                x="105"
-                y="36"
-                textAnchor="middle"
-                fill="url(#catan-logo-gold)"
-                stroke="#5A1811"
-                strokeWidth="1.2"
-                paintOrder="stroke fill"
-                filter="url(#catan-logo-shadow)"
-                style={{
-                  fontFamily:
-                    '"Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Times New Roman", serif',
-                  fontSize: '31px',
-                  fontWeight: 900,
-                  letterSpacing: '0.16em',
-                }}
-              >
-                CATAN
-              </text>
-              {/* Small gold compass diamond underneath */}
-              <polygon points="105,46 110,50 105,54 100,50" fill="#D4962A" stroke="#7A241C" strokeWidth="1" />
-            </svg>
-          </div>
-
-          <div
-            role="group"
-            aria-label={t('menu.language')}
-            className="inline-flex shrink-0 rounded-full border border-[#D8CBB8] bg-[#F3EAD8]/90 p-0.5 text-xs font-semibold"
+        {/* Hero CATAN Crest Plaque */}
+        <div className="flex justify-center">
+          <h1 className="sr-only">{t('app.title')}</h1>
+          <svg
+            viewBox="0 0 280 76"
+            className="h-16 w-full max-w-[320px] select-none sm:h-[76px]"
+            role="img"
+            aria-label="CATAN"
           >
-            {(['ua', 'en'] as const).map((lang) => {
-              const active = locale === lang;
-              return (
-                <button
-                  key={lang}
-                  type="button"
-                  onClick={() => setLocale(lang)}
-                  className={`cursor-pointer rounded-full px-2.5 py-1 uppercase transition-colors ${
-                    active
-                      ? 'bg-[#2C241E] text-[#FCF8F0] shadow-xs'
-                      : 'text-[#6E6155] hover:text-[#2C241E]'
-                  }`}
-                >
-                  {lang}
-                </button>
-              );
-            })}
-          </div>
+            <defs>
+              <linearGradient id="catan-logo-gold" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#FCE48A" />
+                <stop offset="48%" stopColor="#E6A932" />
+                <stop offset="100%" stopColor="#B86B14" />
+              </linearGradient>
+              <linearGradient id="catan-logo-crimson" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#CF4137" />
+                <stop offset="55%" stopColor="#A92C23" />
+                <stop offset="100%" stopColor="#7E1E17" />
+              </linearGradient>
+              <filter id="catan-logo-shadow" x="-8%" y="-10%" width="116%" height="130%">
+                <feDropShadow dx="0" dy="2.2" stdDeviation="1.3" floodColor="#3A1D14" floodOpacity="0.32" />
+              </filter>
+            </defs>
+            {/* Warm sunlit crest banner behind lettering */}
+            <rect
+              x="3"
+              y="4"
+              width="274"
+              height="60"
+              rx="14"
+              fill="url(#catan-logo-crimson)"
+              stroke="#D89A2C"
+              strokeWidth="2.6"
+            />
+            <rect
+              x="9"
+              y="10"
+              width="262"
+              height="48"
+              rx="9.5"
+              fill="none"
+              stroke="#F9DE82"
+              strokeOpacity="0.52"
+              strokeWidth="1.2"
+            />
+            {/* Corner gold rivets */}
+            <circle cx="17" cy="18" r="2.2" fill="#F2C95D" opacity="0.72" />
+            <circle cx="263" cy="18" r="2.2" fill="#F2C95D" opacity="0.72" />
+            <circle cx="17" cy="50" r="2.2" fill="#F2C95D" opacity="0.72" />
+            <circle cx="263" cy="50" r="2.2" fill="#F2C95D" opacity="0.72" />
+            {/* Subtle sunburst arc glow behind center */}
+            <path
+              d="M 68 58 A 72 38 0 0 1 212 58 Z"
+              fill="#F8DC7A"
+              fillOpacity="0.18"
+            />
+            {/* Classic engraved CATAN serif wordmark */}
+            <text
+              x="140"
+              y="47.5"
+              textAnchor="middle"
+              fill="url(#catan-logo-gold)"
+              stroke="#5A1811"
+              strokeWidth="1.6"
+              paintOrder="stroke fill"
+              filter="url(#catan-logo-shadow)"
+              style={{
+                fontFamily:
+                  '"Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Times New Roman", serif',
+                fontSize: '42px',
+                fontWeight: 900,
+                letterSpacing: '0.17em',
+              }}
+            >
+              CATAN
+            </text>
+            {/* Small gold compass diamond underneath */}
+            <polygon points="140,61 147,67 140,73 133,67" fill="#E0A12E" stroke="#6E1F18" strokeWidth="1.2" />
+          </svg>
         </div>
 
         {/* Continue Saved Match */}
@@ -395,6 +377,42 @@ export function MainMenu(): React.JSX.Element {
             <Play className="h-4 w-4 fill-current" />
             <span>{t('menu.startGame')}</span>
           </button>
+
+          {/* Footer Controls: Language Switcher + Exit Game */}
+          <div className="flex items-center justify-between gap-3 border-t border-[#D8CBB8]/65 pt-3.5">
+            <div
+              role="group"
+              aria-label={t('menu.language')}
+              className="inline-flex shrink-0 rounded-full border border-[#D8CBB8] bg-[#F3EAD8]/90 p-0.5 text-xs font-semibold"
+            >
+              {(['ua', 'en'] as const).map((lang) => {
+                const active = locale === lang;
+                return (
+                  <button
+                    key={lang}
+                    type="button"
+                    onClick={() => setLocale(lang)}
+                    className={`cursor-pointer rounded-full px-3 py-1 uppercase transition-colors ${
+                      active
+                        ? 'bg-[#2C241E] text-[#FCF8F0] shadow-xs'
+                        : 'text-[#6E6155] hover:text-[#2C241E]'
+                    }`}
+                  >
+                    {lang}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void exitApp()}
+              className="paper-btn-secondary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-[#6E4738] hover:border-[#C8433A]/50 hover:text-[#B92B27]"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>{t('menu.exitGame')}</span>
+            </button>
+          </div>
         </div>
       </section>
     </div>

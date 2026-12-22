@@ -120,6 +120,7 @@ export function GameOverlays({
       ...gameState.config,
       players: gameState.config.players.map((p) => ({ ...p })),
       seed: createMatchSeed(),
+      rollForTurnOrder: true,
     });
   };
 

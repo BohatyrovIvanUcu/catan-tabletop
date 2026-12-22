@@ -9,6 +9,7 @@ import { HandAndActions } from './ui/HandAndActions.tsx';
 import { MainMenu } from './ui/MainMenu.tsx';
 import { TopBar } from './ui/TopBar.tsx';
 import { TradeModal } from './ui/TradeModal.tsx';
+import { TurnOrderIntro } from './ui/TurnOrderIntro.tsx';
 
 export function App(): React.JSX.Element {
   const screen = useGameStore((s) => s.screen);
@@ -145,6 +146,7 @@ export function App(): React.JSX.Element {
             pauseMenuOpen={pauseMenuOpen}
             onClosePauseMenu={() => setPauseMenuOpen(false)}
           />
+          <TurnOrderIntro />
         </>
       )}
     </main>

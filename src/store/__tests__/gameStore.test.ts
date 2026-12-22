@@ -453,7 +453,7 @@ describe('useGameStore', () => {
     expect(later.turnNumber).toBeGreaterThan(2);
   });
 
-  it('handles bot DISCARD steps via stepBotOnce and timer at 650ms (1x) / 250ms (2x)', () => {
+  it('handles bot DISCARD steps via stepBotOnce and timer at 2600ms (1x) / 1300ms (2x)', () => {
     const base = advanceThroughSetup(makeConfig({ seed: 404 }));
     const discardState: GameState = {
       ...base,
@@ -472,12 +472,12 @@ describe('useGameStore', () => {
     // Trigger timer sync by toggling speed or setting speed
     useGameStore.getState().setBotSpeed(2);
 
-    // At 2x (250ms), advancing 250ms runs Bot 1's discard
-    vi.advanceTimersByTime(250);
+    // At 2x (1300ms), advancing 1300ms runs Bot 1's discard
+    vi.advanceTimersByTime(1300);
     expect(useGameStore.getState().gameState?.pendingDiscardPlayerIds).toEqual([2]);
 
-    // Advancing another 250ms runs Bot 2's discard and moves to MOVE_ROBBER
-    vi.advanceTimersByTime(250);
+    // Advancing another 1300ms runs Bot 2's discard and moves to MOVE_ROBBER
+    vi.advanceTimersByTime(1300);
     expect(useGameStore.getState().gameState?.pendingDiscardPlayerIds).toEqual([]);
     expect(useGameStore.getState().gameState?.phase).toBe('MOVE_ROBBER');
     expect(useGameStore.getState().interactionMode).toBe('move_robber');
@@ -584,7 +584,7 @@ describe('useGameStore', () => {
     expect(spySound.played).toContain('diceRoll');
 
     // Dice settles after timeout
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(600);
     expect(useGameStore.getState().diceAnimation?.rolling).toBe(false);
 
     // If dice was 7, move robber first so we reach MAIN
@@ -638,7 +638,7 @@ describe('useGameStore', () => {
     expect(useGameStore.getState().interactionMode).toBe('road_building');
   });
 
-  it('populates floatingGains on RESOURCES_DISTRIBUTED (and clears after TTL) and schedules 1x bot timer at 1300ms', () => {
+  it('populates floatingGains on RESOURCES_DISTRIBUTED (and clears after TTL) and schedules 1x bot timer at 2600ms', () => {
     const config = makeConfig({ seed: 707 });
     useGameStore.getState().startNewGame(config);
 
@@ -649,9 +649,9 @@ describe('useGameStore', () => {
     legal = getLegalActions(useGameStore.getState().gameState!);
     useGameStore.getState().dispatchHumanAction(legal[0]);
 
-    // At 1x speed (1300ms), bot 1 should NOT act at 1250ms, and SHOULD act at 1300ms
+    // At 1x speed (2600ms), bot 1 should NOT act at 2550ms, and SHOULD act at 2600ms
     expect(useGameStore.getState().gameState?.currentPlayerIndex).toBe(1);
-    vi.advanceTimersByTime(1250);
+    vi.advanceTimersByTime(2550);
     expect(useGameStore.getState().gameState?.currentPlayerIndex).toBe(1);
     expect(useGameStore.getState().gameState?.phase).toBe('SETUP_SETTLEMENT');
 
@@ -711,5 +711,36 @@ describe('useGameStore', () => {
 
     vi.advanceTimersByTime(3000);
     expect(useGameStore.getState().stealNotice).toBeNull();
+  });
+
+  it('pauses bot timers while turnOrderIntroOpen is true and resumes once dismissed', () => {
+    // Pick a seed where a bot (not human 0) wins the opening turn-order roll
+    let botFirstSeed = 1;
+    for (let s = 1; s < 50; s++) {
+      const probe = createInitialState(makeConfig({ seed: s, rollForTurnOrder: true }));
+      if (probe.currentPlayerIndex !== 0) {
+        botFirstSeed = s;
+        break;
+      }
+    }
+
+    useGameStore.getState().startNewGame(
+      makeConfig({ seed: botFirstSeed, rollForTurnOrder: true }),
+    );
+    const opened = useGameStore.getState();
+    expect(opened.turnOrderIntroOpen).toBe(true);
+    expect(opened.gameState?.currentPlayerIndex).not.toBe(0);
+    const firstBotId = opened.gameState!.currentPlayerIndex;
+
+    // Bots must NOT act while the opening dice-roll modal is visible
+    vi.advanceTimersByTime(10000);
+    expect(useGameStore.getState().gameState?.phase).toBe('SETUP_SETTLEMENT');
+    expect(useGameStore.getState().gameState?.currentPlayerIndex).toBe(firstBotId);
+
+    // Dismissing the intro immediately schedules the first bot's turn (2600ms at 1x)
+    useGameStore.getState().dismissTurnOrderIntro();
+    expect(useGameStore.getState().turnOrderIntroOpen).toBe(false);
+    vi.advanceTimersByTime(2600);
+    expect(useGameStore.getState().gameState?.phase).toBe('SETUP_ROAD');
   });
 });

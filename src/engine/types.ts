@@ -60,6 +60,16 @@ export interface GameConfig {
   players: PlayerConfig[];
   mapPreset: MapPreset;
   seed: number;
+  /** When true, players roll 2d6 for seat order (highest first, ties re-roll). Defaults to seat order 0..n-1. */
+  rollForTurnOrder?: boolean;
+}
+
+export interface TurnOrderRoll {
+  playerId: number;
+  d1: number;
+  d2: number;
+  /** 0 = opening roll; 1+ = tie-break re-rolls */
+  round: number;
 }
 
 export interface Building {
@@ -273,6 +283,10 @@ export interface GameState {
   devCardPlayedThisTurn: boolean;
   rngState: number;
   eventHistory: GameEvent[];
+  /** Player ids in turn order (optional for backward-compatible saves; defaults to 0..n-1). */
+  turnOrder?: number[];
+  /** Opening dice rolls that determined `turnOrder` (empty/undefined when not rolled). */
+  turnOrderRolls?: TurnOrderRoll[];
 }
 
 export interface PublicOpponentView {

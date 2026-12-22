@@ -467,15 +467,22 @@ describe('Catan rules engine', () => {
     expect(totalCards(state.players[2].resources)).toBe(p2Before - 1);
     expect(state.phase).toBe('MAIN');
 
-    // Also test skipping STEAL when no opponent with >=1 card is on destination hex
+    // Verify Knight CANNOT be played in MAIN (only before rolling dice in PRE_ROLL)
+    state.players[0].devCards.push({ type: 'knight', boughtTurn: 0 });
+    expect(
+      getLegalActions(state).some((a) => a.type === 'PLAY_DEV_CARD' && a.card === 'knight'),
+    ).toBe(false);
+    expect(() => applyAction(state, { type: 'PLAY_DEV_CARD', card: 'knight' })).toThrow();
+
+    // Also test skipping STEAL when no opponent with >=1 card is on destination hex (in PRE_ROLL)
     const emptyHex = state.board.hexes.find(
       (h) => h.id !== state.robberHexId && h.vertexIds.every((vid) => state.board.vertices[vid].building === null),
     )!;
-    state.players[0].devCards.push({ type: 'knight', boughtTurn: 0 });
+    state.phase = 'PRE_ROLL';
     state = applyAction(state, { type: 'PLAY_DEV_CARD', card: 'knight' }).state;
     expect(state.phase).toBe('MOVE_ROBBER');
     state = applyAction(state, { type: 'MOVE_ROBBER', hexId: emptyHex.id }).state;
-    expect(state.phase).toBe('MAIN');
+    expect(state.phase).toBe('PRE_ROLL');
   });
 
   it('supports maritime trades (4:1, 3:1, 2:1) and validates domestic EXECUTE_TRADE', () => {
@@ -663,10 +670,11 @@ describe('Catan rules engine', () => {
     const legalRoads = getLegalActions(state).filter((a) => a.type === 'BUILD_ROAD');
     expect(legalRoads.some((a) => a.type === 'BUILD_ROAD' && a.edgeId === blockedEdge1)).toBe(false);
 
-    // Test auto-steal when 1 opponent with cards is on target robber hex + immutability
+    // Test auto-steal when 1 opponent with cards is on target robber hex + immutability (Knight in PRE_ROLL)
     const targetHex = state.board.hexes.find(
       (h) => h.id !== state.robberHexId && h.vertexIds.includes(vMid.id),
     )!;
+    state.phase = 'PRE_ROLL';
     state.players[1].resources = emptyBundle({ ore: 2 });
     state.players[0].devCards.push({ type: 'knight', boughtTurn: 1 });
 
@@ -675,9 +683,48 @@ describe('Catan rules engine', () => {
     expect(JSON.stringify(state)).toBe(snapshot); // input state untouched
 
     const afterMove = applyAction(afterKnight, { type: 'MOVE_ROBBER', hexId: targetHex.id });
-    expect(afterMove.state.phase).toBe('MAIN');
+    expect(afterMove.state.phase).toBe('PRE_ROLL');
     expect(afterMove.state.players[1].resources.ore).toBe(1);
     expect(afterMove.state.players[0].resources.ore).toBe(1);
     expect(afterMove.events.some((e) => e.type === 'CARD_STOLEN')).toBe(true);
+  });
+
+  it('rolls dice for turn order: highest first, ties re-roll, snake setup and turns follow that order', () => {
+    const orders = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const config = { ...makeConfig(4, seed), rollForTurnOrder: true };
+      const initial = createInitialState(config);
+      const order = initial.turnOrder!;
+      const rolls = initial.turnOrderRolls!;
+      orders.add(order.join(','));
+
+      expect([...order].sort()).toEqual([0, 1, 2, 3]);
+      expect(initial.currentPlayerIndex).toBe(order[0]);
+
+      // Opening round: every player rolls exactly once, and order respects opening sums
+      const opening = rolls.filter((r) => r.round === 0);
+      expect(opening.map((r) => r.playerId).sort()).toEqual([0, 1, 2, 3]);
+      const openingSum = new Map(opening.map((r) => [r.playerId, r.d1 + r.d2]));
+      for (let i = 0; i + 1 < order.length; i++) {
+        expect(openingSum.get(order[i])!).toBeGreaterThanOrEqual(openingSum.get(order[i + 1])!);
+      }
+
+      // Snake setup follows rolled order, then first turn goes to order[0]
+      let state = initial;
+      const seen: number[] = [];
+      while (state.phase === 'SETUP_SETTLEMENT' || state.phase === 'SETUP_ROAD') {
+        if (state.phase === 'SETUP_SETTLEMENT') seen.push(state.currentPlayerIndex);
+        state = applyAction(state, getLegalActions(state)[0]).state;
+      }
+      expect(seen).toEqual([...order, ...[...order].reverse()]);
+      expect(state.currentPlayerIndex).toBe(order[0]);
+
+      state.rngState = findSeedForRoll((d1, d2) => d1 + d2 !== 7);
+      state = applyAction(state, { type: 'ROLL_DICE' }).state;
+      state = applyAction(state, { type: 'END_TURN' }).state;
+      expect(state.currentPlayerIndex).toBe(order[1]);
+    }
+    // Order genuinely varies between matches
+    expect(orders.size).toBeGreaterThan(5);
   });
 });

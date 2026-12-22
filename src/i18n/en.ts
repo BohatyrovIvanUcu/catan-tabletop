@@ -18,6 +18,13 @@ export const en: I18nDictionary = {
   'menu.language': 'Language',
   'menu.pauseTitle': 'Paused',
   'menu.savedGameFound': 'Unfinished match found',
+  'menu.exitGame': 'Exit Game',
+  'turnOrder.title': 'Who goes first?',
+  'turnOrder.subtitle': 'Everyone rolls the dice in turn — the highest roll places first.',
+  'turnOrder.tieBreak': 'Tie — re-roll',
+  'turnOrder.resultTitle': 'Turn Order',
+  'turnOrder.start': 'Start Placement',
+  'turnOrder.skip': 'Skip',
 
   // Difficulties
   'difficulty.easy': 'Easy',
@@ -57,7 +64,7 @@ export const en: I18nDictionary = {
 
   // Development cards
   'devCard.knight.name': 'Knight',
-  'devCard.knight.desc': 'Move the Robber and steal 1 random resource card from an adjacent opponent.',
+  'devCard.knight.desc': 'Played before rolling dice: move the Robber and steal 1 random card from an adjacent opponent.',
   'devCard.victoryPoint.name': 'Victory Point',
   'devCard.victoryPoint.desc': '+1 hidden Victory Point (automatically counts toward winning at 10 VP).',
   'devCard.roadBuilding.name': 'Road Building',
@@ -141,6 +148,9 @@ export const en: I18nDictionary = {
   'hud.devCardsShort': 'Dev Cards',
   'hud.devCardBoughtThisTurn': 'Bought this turn — playable next turn',
   'hud.devCardAlreadyPlayed': 'Already played a development card this turn',
+  'hud.devCardKnightOnlyPreRoll': 'Knight can only be played before rolling dice',
+  'hud.devCardOnlyAfterRoll': 'Playable after rolling dice',
+  'hud.devCardOnlyYourTurn': 'Playable on your turn',
   'hud.activeTurn': 'Active turn',
 
   // Trade modal & incoming offer

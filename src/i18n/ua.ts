@@ -18,6 +18,13 @@ export const ua: I18nDictionary = {
   'menu.language': 'Мова',
   'menu.pauseTitle': 'Пауза',
   'menu.savedGameFound': 'Знайдено незавершену партію',
+  'menu.exitGame': 'Вийти з гри',
+  'turnOrder.title': 'Хто ходить першим?',
+  'turnOrder.subtitle': 'Кожен по черзі кидає кубики — найбільше число розставляється першим.',
+  'turnOrder.tieBreak': 'Нічия — перекидання',
+  'turnOrder.resultTitle': 'Порядок ходів',
+  'turnOrder.start': 'Почати розстановку',
+  'turnOrder.skip': 'Пропустити',
 
   // Difficulties
   'difficulty.easy': 'Легкий',
@@ -57,7 +64,7 @@ export const ua: I18nDictionary = {
 
   // Development cards
   'devCard.knight.name': 'Лицар',
-  'devCard.knight.desc': 'Перемістіть Розбійника та заберіть 1 випадкову карту в сусіднього суперника.',
+  'devCard.knight.desc': 'Грається до кидка кубиків: перемістіть Розбійника та заберіть 1 випадкову карту в сусіднього суперника.',
   'devCard.victoryPoint.name': 'Переможний бал',
   'devCard.victoryPoint.desc': '+1 приховане переможне очко (враховується автоматично при досягненні 10 очок).',
   'devCard.roadBuilding.name': 'Будівництво доріг',
@@ -141,6 +148,9 @@ export const ua: I18nDictionary = {
   'hud.devCardsShort': 'Розвиток',
   'hud.devCardBoughtThisTurn': 'Куплено цього ходу — доступно з наступного',
   'hud.devCardAlreadyPlayed': 'У цьому ході вже зіграно карту розвитку',
+  'hud.devCardKnightOnlyPreRoll': 'Лицаря можна зіграти лише до кидка кубиків',
+  'hud.devCardOnlyAfterRoll': 'Доступно після кидка кубиків',
+  'hud.devCardOnlyYourTurn': 'Доступно у ваш хід',
   'hud.activeTurn': 'Зараз ходить',
 
   // Trade modal & incoming offer

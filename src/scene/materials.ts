@@ -2,10 +2,17 @@ import * as THREE from 'three';
 import type { PlayerColor, ResourceType } from '../engine/types.ts';
 
 export const PLAYER_COLOR_HEX: Record<PlayerColor, string> = {
-  red: '#C8433A',
-  blue: '#2E6DA8',
-  orange: '#E0862B',
-  white: '#EAE2D3',
+  red: '#E62429',
+  blue: '#1668EB',
+  orange: '#FF7A00',
+  white: '#FFFFFF',
+};
+
+const PLAYER_EMISSIVE_INTENSITY: Record<PlayerColor, number> = {
+  red: 0.16,
+  blue: 0.16,
+  orange: 0.15,
+  white: 0.12,
 };
 
 export const RESOURCE_COLOR_HEX: Record<ResourceType, string> = {
@@ -27,11 +34,14 @@ export function getPlayerPrimaryMaterial(color: PlayerColor): THREE.MeshStandard
   if (existing) {
     return existing;
   }
+  const baseColor = new THREE.Color(PLAYER_COLOR_HEX[color]);
   const mat = new THREE.MeshStandardMaterial({
     name: `player_primary_${color}`,
-    color: new THREE.Color(PLAYER_COLOR_HEX[color]),
-    roughness: 0.62,
-    metalness: 0.0,
+    color: baseColor,
+    emissive: baseColor,
+    emissiveIntensity: PLAYER_EMISSIVE_INTENSITY[color],
+    roughness: 0.36,
+    metalness: 0.04,
   });
   playerPrimaryCache.set(color, mat);
   return mat;
@@ -42,12 +52,13 @@ export function getPlayerTrimMaterial(color: PlayerColor): THREE.MeshStandardMat
   if (existing) {
     return existing;
   }
-  // White pieces get a warm stone-taupe base (#C7BCAA) so they stay crisp on snow & sand
-  const hex = color === 'white' ? '#C7BCAA' : '#C6BBA9';
+  // White pieces get a bold dark charcoal-espresso trim so doors, roofs & plinths pop against sand/snow;
+  // colored pieces get crisp warm porcelain trim for high contrast against vivid walls & roofs.
+  const hex = color === 'white' ? '#36302B' : '#FFF7E8';
   const mat = new THREE.MeshStandardMaterial({
     name: `player_trim_${color}`,
     color: new THREE.Color(hex),
-    roughness: 0.68,
+    roughness: 0.52,
     metalness: 0.02,
   });
   playerTrimCache.set(color, mat);
