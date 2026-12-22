@@ -1,13 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { soundEngine } from './audio/soundEngine.ts';
 import { translate } from './i18n/index.ts';
+import {
+  clearRoomCodeFromSearch,
+  readRoomCodeFromSearch,
+} from './multiplayer/config.ts';
 import { TabletopCanvas } from './scene/TabletopCanvas';
 import { useGameStore } from './store/gameStore.ts';
 import { EventFeedAndCostCard } from './ui/EventFeedAndCostCard.tsx';
 import { getFullscreenState, toggleFullscreen } from './ui/fullscreen.ts';
 import { GameOverlays } from './ui/GameOverlays.tsx';
 import { HandAndActions } from './ui/HandAndActions.tsx';
+import { IncomingTradeBar } from './ui/IncomingTradeBar.tsx';
 import { MainMenu } from './ui/MainMenu.tsx';
+import { OnlineLobby } from './ui/OnlineLobby.tsx';
 import { TopBar } from './ui/TopBar.tsx';
 import { TradeModal } from './ui/TradeModal.tsx';
 import { TurnOrderIntro } from './ui/TurnOrderIntro.tsx';
@@ -28,6 +34,14 @@ export function App(): React.JSX.Element {
   >(null);
   const [pauseMenuOpen, setPauseMenuOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [initialRoomCode, setInitialRoomCode] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? readRoomCodeFromSearch(window.location.search) : null,
+  );
+
+  const handleConsumeInitialRoomCode = useCallback(() => {
+    setInitialRoomCode(null);
+    clearRoomCodeFromSearch();
+  }, []);
 
   const handleToggleFullscreen = useCallback(() => {
     void toggleFullscreen().then(setIsFullscreen);
@@ -148,7 +162,11 @@ export function App(): React.JSX.Element {
         <MainMenu
           isFullscreen={isFullscreen}
           onToggleFullscreen={handleToggleFullscreen}
+          initialRoomCode={initialRoomCode}
+          onConsumeInitialRoomCode={handleConsumeInitialRoomCode}
         />
+      ) : screen === 'lobby' ? (
+        <OnlineLobby />
       ) : (
         <>
           <TopBar
@@ -159,6 +177,7 @@ export function App(): React.JSX.Element {
             onOpenYearOfPlenty={() => setActiveDevModal('year_of_plenty')}
             onOpenMonopoly={() => setActiveDevModal('monopoly')}
           />
+          <IncomingTradeBar hidden={pauseMenuOpen} />
           <TradeModal />
           <GameOverlays
             activeDevModal={activeDevModal}

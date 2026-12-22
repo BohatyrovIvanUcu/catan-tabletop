@@ -167,4 +167,28 @@ describe('Cozy Artisan offline typography & CSS design tokens', () => {
     expect(boardScene).toContain('export const BUILDING_BASE_SCALE = 1.3');
     expect(boardScene).not.toContain('rounded-full border border-red-300/80');
   });
+
+  it('styles multiplayer OnlineLobby and IncomingTradeBar with Cozy Artisan rules and removes single-human assumptions', () => {
+    const lobby = fs.readFileSync(path.join(ROOT, 'src/ui/OnlineLobby.tsx'), 'utf8');
+    expect(lobby).toContain('ArtisanPanel');
+    expect(lobby).not.toMatch(/\brounded-full\b/);
+
+    const tradeBar = fs.readFileSync(path.join(ROOT, 'src/ui/IncomingTradeBar.tsx'), 'utf8');
+    expect(tradeBar).toContain('ArtisanPanel');
+    expect(tradeBar).not.toMatch(/\brounded-full\b/);
+
+    const mainMenu = fs.readFileSync(path.join(ROOT, 'src/ui/MainMenu.tsx'), 'utf8');
+    expect(mainMenu).toContain('py-3.5');
+
+    for (const dir of ['src/ui', 'src/scene']) {
+      const fullDir = path.join(ROOT, dir);
+      for (const file of fs.readdirSync(fullDir).filter((f) => f.endsWith('.tsx'))) {
+        const content = fs.readFileSync(path.join(fullDir, file), 'utf8');
+        expect(
+          content,
+          `${dir}/${file} should use localPlayerId instead of players.find((p) => p.isHuman)`,
+        ).not.toMatch(/players\.find\(\(p\)\s*=>\s*p\.isHuman\)/);
+      }
+    }
+  });
 });
