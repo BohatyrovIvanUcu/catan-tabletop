@@ -211,6 +211,8 @@ export const en: I18nDictionary = {
   'controls.muteTooltip': 'Mute audio',
   'controls.unmuteTooltip': 'Unmute audio',
   'controls.languageTooltip': 'Switch language (UA / EN)',
+  'controls.fullscreenEnter': 'Fullscreen (F11)',
+  'controls.fullscreenExit': 'Exit Fullscreen (F11)',
   'controls.menuTooltip': 'Menu & pause',
 
   // Victory screen

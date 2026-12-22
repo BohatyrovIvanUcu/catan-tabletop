@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { translate } from './i18n/index.ts';
 import { TabletopCanvas } from './scene/TabletopCanvas';
 import { useGameStore } from './store/gameStore.ts';
 import { EventFeedAndCostCard } from './ui/EventFeedAndCostCard.tsx';
+import { getFullscreenState, toggleFullscreen } from './ui/fullscreen.ts';
 import { GameOverlays } from './ui/GameOverlays.tsx';
 import { HandAndActions } from './ui/HandAndActions.tsx';
 import { MainMenu } from './ui/MainMenu.tsx';
@@ -23,10 +24,32 @@ export function App(): React.JSX.Element {
     'year_of_plenty' | 'monopoly' | null
   >(null);
   const [pauseMenuOpen, setPauseMenuOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  const handleToggleFullscreen = useCallback(() => {
+    void toggleFullscreen().then(setIsFullscreen);
+  }, []);
 
   useEffect(() => {
     void initApp();
   }, [initApp]);
+
+  useEffect(() => {
+    let active = true;
+    void getFullscreenState().then((fs) => {
+      if (active) setIsFullscreen(fs);
+    });
+    const onFullscreenChange = () => {
+      void getFullscreenState().then((fs) => {
+        if (active) setIsFullscreen(fs);
+      });
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => {
+      active = false;
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = locale === 'ua' ? 'uk' : 'en';
@@ -42,6 +65,12 @@ export function App(): React.JSX.Element {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'F11') {
+        event.preventDefault();
+        handleToggleFullscreen();
+        return;
+      }
+
       if (event.key !== 'Escape') return;
 
       if (activeDevModal !== null) {
@@ -85,6 +114,7 @@ export function App(): React.JSX.Element {
     screen,
     setInteractionMode,
     setTradeModalOpen,
+    handleToggleFullscreen,
   ]);
 
   return (
@@ -98,7 +128,11 @@ export function App(): React.JSX.Element {
         <MainMenu />
       ) : (
         <>
-          <TopBar onOpenPauseMenu={() => setPauseMenuOpen(true)} />
+          <TopBar
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={handleToggleFullscreen}
+            onOpenPauseMenu={() => setPauseMenuOpen(true)}
+          />
           <EventFeedAndCostCard />
           <HandAndActions
             onOpenYearOfPlenty={() => setActiveDevModal('year_of_plenty')}

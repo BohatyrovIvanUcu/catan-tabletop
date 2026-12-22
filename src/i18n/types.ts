@@ -213,6 +213,8 @@ export type I18nKey =
   | 'controls.muteTooltip'
   | 'controls.unmuteTooltip'
   | 'controls.languageTooltip'
+  | 'controls.fullscreenEnter'
+  | 'controls.fullscreenExit'
   | 'controls.menuTooltip'
 
   // Victory screen

@@ -3,7 +3,9 @@ import {
   Camera,
   Gauge,
   Layers,
+  Maximize2,
   Menu,
+  Minimize2,
   Route,
   Shield,
   Volume2,
@@ -17,6 +19,8 @@ import { useGameStore } from '../store/gameStore.ts';
 import { getPlayerDisplayName, PLAYER_COLOR_STYLES } from './MainMenu.tsx';
 
 interface TopBarProps {
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
   onOpenPauseMenu: () => void;
 }
 
@@ -88,7 +92,11 @@ function getPhaseText(
   }
 }
 
-export function TopBar({ onOpenPauseMenu }: TopBarProps): React.JSX.Element | null {
+export function TopBar({
+  isFullscreen,
+  onToggleFullscreen,
+  onOpenPauseMenu,
+}: TopBarProps): React.JSX.Element | null {
   const gameState = useGameStore((s) => s.gameState);
   const locale = useGameStore((s) => s.locale);
   const cameraPreset = useGameStore((s) => s.cameraPreset);
@@ -343,6 +351,25 @@ export function TopBar({ onOpenPauseMenu }: TopBarProps): React.JSX.Element | nu
           className="h-7 cursor-pointer rounded-xl px-2 text-xs font-bold uppercase text-[#2C241E] transition-colors hover:bg-[#EFE5D2]/80"
         >
           {locale}
+        </button>
+
+        {/* Fullscreen */}
+        <button
+          type="button"
+          onClick={onToggleFullscreen}
+          aria-label={
+            isFullscreen ? t('controls.fullscreenExit') : t('controls.fullscreenEnter')
+          }
+          title={
+            isFullscreen ? t('controls.fullscreenExit') : t('controls.fullscreenEnter')
+          }
+          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl text-[#2C241E] transition-colors hover:bg-[#EFE5D2]/80"
+        >
+          {isFullscreen ? (
+            <Minimize2 className="h-3.5 w-3.5" />
+          ) : (
+            <Maximize2 className="h-3.5 w-3.5" />
+          )}
         </button>
 
         {/* Pause / Menu */}

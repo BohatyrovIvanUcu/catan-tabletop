@@ -211,6 +211,8 @@ export const ua: I18nDictionary = {
   'controls.muteTooltip': 'Вимкнути звук',
   'controls.unmuteTooltip': 'Увімкнути звук',
   'controls.languageTooltip': 'Змінити мову (UA / EN)',
+  'controls.fullscreenEnter': 'Повний екран (F11)',
+  'controls.fullscreenExit': 'Вийти з повного екрана (F11)',
   'controls.menuTooltip': 'Меню та пауза',
 
   // Victory screen
