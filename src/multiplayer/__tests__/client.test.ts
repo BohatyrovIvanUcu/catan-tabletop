@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildInviteUrl,
+  DEFAULT_PRODUCTION_MP_SERVER_URL,
   readRoomCodeFromSearch,
   resolveMpServerHttpUrl,
   toWebSocketUrl,
@@ -24,6 +25,12 @@ describe('multiplayer config', () => {
         isDev: true,
       }),
     ).toBe('http://localhost:8787');
+    expect(
+      resolveMpServerHttpUrl({
+        isTauri: true,
+        isDev: false,
+      }),
+    ).toBe(DEFAULT_PRODUCTION_MP_SERVER_URL);
     expect(
       resolveMpServerHttpUrl({
         isTauri: true,

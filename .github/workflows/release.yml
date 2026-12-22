@@ -51,6 +51,7 @@ jobs:
       - name: Run typecheck and tests
         run: |
           npm run typecheck
+          npm run typecheck:worker
           npm test
 
       - name: Build Tauri Linux bundles & publish GitHub Release
@@ -62,11 +63,14 @@ jobs:
           tagName: v__VERSION__
           releaseName: 'Catan Tabletop v__VERSION__'
           releaseBody: |
-            ## Catan Tabletop (Linux)
+            ## Catan Tabletop (Linux & Online Web)
 
-            Download and play offline against bots on a cozy 3D stylized tabletop board.
+            Play classic Catan **online with friends** (room codes & shareable invite links, desktop + browser cross-play, zero port forwarding) or **offline against AI bots** on a cozy 3D stylized tabletop board.
 
-            ### Downloads
+            ### Play in Browser (Friends without installing)
+            - **Web App**: https://catan-tabletop.catan-tabletop.workers.dev
+
+            ### Linux Desktop Downloads
             - **`.AppImage`** — portable universal Linux app (chmod +x & run on any distro)
             - **`.deb`** — Debian / Ubuntu / Linux Mint / Pop!_OS package
             - **`.rpm`** — Fedora / RHEL / openSUSE package

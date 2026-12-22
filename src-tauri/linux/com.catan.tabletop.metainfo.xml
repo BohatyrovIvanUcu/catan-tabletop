@@ -5,7 +5,7 @@
   <project_license>MIT</project_license>
   <name>Catan Tabletop</name>
   <summary>Cozy 3D-diorama desktop Catan tabletop game</summary>
-  <summary xml:lang="uk">Затишна 3D настільна гра Catan проти ШІ-ботів</summary>
+  <summary xml:lang="uk">Затишна 3D настільна гра Catan онлайн із друзями та офлайн проти ШІ-ботів</summary>
 
   <developer id="com.catan.tabletop">
     <name>Ivan Bohatyrov</name>
@@ -13,10 +13,11 @@
 
   <description>
     <p>
-      Play classic Catan offline against fair AI bots on a stylized 3D wooden
+      Play classic Catan online with friends or offline against fair AI bots on a stylized 3D wooden
       tabletop diorama with a warm Cozy Artisan parchment-and-gold interface.
     </p>
     <ul>
+      <li>Online multiplayer rooms with 6-character codes &amp; shareable browser invite links (zero port forwarding, desktop &amp; browser cross-play, optional AI bots in empty seats, seamless reconnect &amp; bot takeover)</li>
       <li>3–4 players with Classic and Balanced-Random island maps</li>
       <li>Opening 2d6 dice roll for turn order with automatic tie-break re-rolls</li>
       <li>Complete classic rules: robber, discard &gt;7, steal reveal, bank scarcity, maritime &amp; domestic trading, Longest Road, Largest Army, and all 5 Development Cards</li>
@@ -43,11 +44,16 @@
   <screenshots>
     <screenshot type="default">
       <caption>Cozy Artisan HUD and 3D island board</caption>
-      <image>https://raw.githubusercontent.com/BohatyrovIvanUcu/catan-tabletop/feat/catan-tabletop/docs/assets/screenshot-board.png</image>
+      <image>https://raw.githubusercontent.com/BohatyrovIvanUcu/catan-tabletop/main/docs/assets/screenshot-board.png</image>
     </screenshot>
   </screenshots>
 
   <releases>
+    <release version="0.5.0" date="2026-12-22">
+      <description>
+        <p>Online multiplayer with 6-character room codes, shareable web invite links, browser/desktop cross-play, authoritative server state with hidden-information sanitization, live player-to-player &amp; bot trading, disconnect reconnect &amp; bot takeover, plus scrollbar-free Main Menu &amp; Lobby.</p>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-12-22">
       <description>
         <p>Full Cozy Artisan UI redesign, redesigned port plaques, +10% larger 3D pieces, Large UI scale default, 2+1 corner opponent layout, and card fan hover flicker fix.</p>

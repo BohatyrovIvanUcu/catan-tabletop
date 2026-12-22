@@ -2,6 +2,8 @@ import { isTauriRuntime } from '../ui/fullscreen.ts';
 import { isValidRoomCode, normalizeRoomCode } from './protocol.ts';
 
 const LOCAL_DEV_WORKER_URL = 'http://localhost:8787';
+export const DEFAULT_PRODUCTION_MP_SERVER_URL =
+  'https://catan-tabletop.catan-tabletop.workers.dev';
 
 function trimTrailingSlashes(url: string): string {
   return url.replace(/\/+$/, '');
@@ -31,7 +33,7 @@ export function resolveMpServerHttpUrl(opts: ResolveServerUrlOptions = {}): stri
   }
 
   if (isTauri) {
-    return isDev ? LOCAL_DEV_WORKER_URL : '';
+    return isDev ? LOCAL_DEV_WORKER_URL : DEFAULT_PRODUCTION_MP_SERVER_URL;
   }
 
   if (isDev) {

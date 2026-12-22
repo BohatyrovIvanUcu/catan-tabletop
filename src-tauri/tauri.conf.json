@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Catan Tabletop",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "identifier": "com.catan.tabletop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -35,7 +35,7 @@
     "licenseFile": "../LICENSE",
     "category": "BoardGame",
     "shortDescription": "Cozy 3D-diorama desktop Catan tabletop game",
-    "longDescription": "Play classic Catan offline against fair AI bots on a stylized 3D wooden tabletop diorama with a warm Cozy Artisan interface. Includes 3-4 players, Classic and Balanced-Random maps, opening dice roll for turn order, maritime & domestic trading, all 5 Development Cards, Longest Road & Largest Army awards, bilingual UA/EN UI with Compact/Large scaling, and ambient music.",
+    "longDescription": "Play classic Catan online with friends (zero port forwarding via room codes & invite links, with AI bots filling empty seats and browser/desktop cross-play) or offline against fair AI bots on a stylized 3D wooden tabletop diorama with a warm Cozy Artisan interface. Includes 3-4 players, Classic and Balanced-Random maps, opening dice roll for turn order, maritime & domestic trading, all 5 Development Cards, Longest Road & Largest Army awards, bilingual UA/EN UI with Compact/Large scaling, and ambient music.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
