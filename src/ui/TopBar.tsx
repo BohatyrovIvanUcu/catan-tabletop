@@ -127,7 +127,7 @@ export function TopBar({
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-20 grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-start gap-2 p-3 sm:gap-3 sm:p-4">
       {/* Top-Left: Separate Double-Framed Opponent Cards */}
-      <div className="pointer-events-auto flex flex-wrap items-start gap-1.5 justify-self-start sm:gap-2">
+      <div className="pointer-events-auto flex flex-wrap items-start gap-1.5 justify-self-start">
         {opponents.map((bot) => {
           const colorStyle = PLAYER_COLOR_STYLES[bot.color];
           const isActive =
@@ -146,7 +146,7 @@ export function TopBar({
               key={bot.id}
               activeRing={isActive}
               outerClassName="shrink-0"
-              innerClassName={`relative flex flex-col gap-1 px-2 py-1.5 transition-colors ${
+              innerClassName={`relative flex flex-col gap-1 px-[0.42rem] py-[0.34rem] transition-colors ${
                 isActive ? 'ring-1 ring-gold-bright/70' : ''
               }`}
             >
@@ -159,13 +159,13 @@ export function TopBar({
               )}
 
               {/* Row 1: Heraldic Shield + Name + Forest/Gold VP Badge */}
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5">
+              <div className="flex items-center justify-between gap-1.5">
+                <div className="flex min-w-0 items-center gap-1">
                   <HeraldicShield
                     color={bot.color}
-                    className="h-[1.05rem] w-[0.9rem]"
+                    className="h-[1rem] w-[0.85rem]"
                   />
-                  <span className="truncate font-headline text-[0.833rem] font-bold leading-tight text-ink">
+                  <span className="truncate font-headline text-[0.8rem] font-bold leading-tight text-ink">
                     {getPlayerDisplayName(bot, locale)}
                   </span>
                 </div>
@@ -173,15 +173,16 @@ export function TopBar({
                 <VpBadge
                   value={visibleVp}
                   title={t('hud.vpShort', { count: visibleVp })}
+                  className="px-1.25 py-[0.15rem] text-[0.611rem]"
                 />
               </div>
 
               <div className="h-px w-full bg-gold/35" aria-hidden="true" />
 
               {/* Row 2: 4 Tactical Counters (Hand / Unrevealed Dev Cards / Knights / Road) */}
-              <div className="flex items-center gap-1 font-mono text-[0.611rem] font-bold tabular-nums">
+              <div className="flex items-center gap-[0.2rem] font-mono text-[0.583rem] font-bold tabular-nums">
                 <span
-                  className={`inline-flex items-center gap-0.5 rounded-sm border px-1 py-0.5 ${
+                  className={`inline-flex items-center gap-[0.15rem] rounded-sm border px-[0.22rem] py-[0.1rem] ${
                     isDiscardRisk
                       ? 'border-crimson/65 bg-crimson/15 text-crimson'
                       : 'border-gold/45 bg-vellum-deep/70 text-ink'
@@ -193,7 +194,7 @@ export function TopBar({
                 </span>
 
                 <span
-                  className={`inline-flex items-center gap-0.5 rounded-sm border px-1 py-0.5 ${
+                  className={`inline-flex items-center gap-[0.15rem] rounded-sm border px-[0.22rem] py-[0.1rem] ${
                     devCardCount > 0
                       ? 'border-forest-mid/55 bg-forest-mid/12 text-forest'
                       : 'border-gold/35 bg-vellum-deep/50 text-ink-soft'
@@ -205,7 +206,7 @@ export function TopBar({
                 </span>
 
                 <span
-                  className={`inline-flex items-center gap-0.5 rounded-sm border px-1 py-0.5 ${
+                  className={`inline-flex items-center gap-[0.15rem] rounded-sm border px-[0.22rem] py-[0.1rem] ${
                     hasLargestArmy
                       ? 'border-gold bg-gold/30 text-gold-ink'
                       : 'border-gold/35 bg-vellum-deep/50 text-ink-soft'
@@ -222,7 +223,7 @@ export function TopBar({
                 </span>
 
                 <span
-                  className={`inline-flex items-center gap-0.5 rounded-sm border px-1 py-0.5 ${
+                  className={`inline-flex items-center gap-[0.15rem] rounded-sm border px-[0.22rem] py-[0.1rem] ${
                     hasLongestRoad
                       ? 'border-gold bg-gold/30 text-gold-ink'
                       : 'border-gold/35 bg-vellum-deep/50 text-ink-soft'

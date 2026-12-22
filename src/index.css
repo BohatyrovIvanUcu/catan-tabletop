@@ -327,44 +327,6 @@ body,
   background: #8C231D;
 }
 
-/* --- Temporary legacy aliases removed in Task 6 --- */
-
-.paper-glass,
-.paper-modal,
-.paper-pill {
-  background: rgba(250, 241, 222, 0.94);
-  border: 1px solid rgba(200, 150, 62, 0.6);
-  box-shadow: 0 8px 20px rgba(18, 12, 8, 0.34);
-  color: #241912;
-}
-
-.paper-btn-secondary {
-  background: #FAF1DE;
-  border: 1px solid #C8963E;
-  color: #241912;
-}
-
-.paper-btn-primary {
-  background: #8C231D;
-  border: 2px solid #E8BE6B;
-  color: #FAF1DE;
-}
-
-.paper-btn-forest {
-  background: #263F32;
-  border: 1px solid #C8963E;
-  color: #FAF1DE;
-}
-
-.paper-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: #9A7538 #EFE0C4;
-}
-
-.paper-range {
-  accent-color: #C8963E;
-}
-
 /* --- Animations --- */
 
 @keyframes activeTurnPulse {

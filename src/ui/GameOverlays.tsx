@@ -29,12 +29,18 @@ import {
 } from '../engine/types.ts';
 import { translate, type I18nKey } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
+import {
+  ArtisanPanel,
+  GoldDivider,
+  HeraldicShield,
+  PLAYER_COLOR_STYLES,
+  RESOURCE_SQUARE_COLORS,
+} from './ArtisanPrimitives.tsx';
 import { RESOURCE_CARD_META, ResourceBundlePills } from './HandAndActions.tsx';
 import { ResourceBadgeIcon, ResourceCardFace } from './ResourceCardArt.tsx';
 import {
   createMatchSeed,
   getPlayerDisplayName,
-  PLAYER_COLOR_STYLES,
 } from './MainMenu.tsx';
 import { SettingsPanel } from './SettingsPanel.tsx';
 
@@ -160,115 +166,111 @@ export function GameOverlays({
     });
 
     return (
-      <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#2C241E]/35 p-4 backdrop-blur-[3px]">
-        <section
+      <div className="fixed inset-0 z-40 flex items-center justify-center bg-walnut/65 p-4 backdrop-blur-[2px]">
+        <ArtisanPanel
+          as="section"
           aria-label={t('victory.title')}
-          className="paper-modal animate-soft-in w-full max-w-2xl rounded-3xl p-6 sm:p-7"
+          outerClassName="animate-soft-in w-full max-w-2xl"
+          innerClassName="artisan-scroll max-h-[90vh] overflow-y-auto p-6 sm:p-7"
         >
           <div className="flex flex-col items-center text-center">
             <div
-              className="flex h-14 w-14 items-center justify-center rounded-2xl border-2 shadow-md"
+              className="flex h-14 w-14 items-center justify-center rounded-sm border-2 border-gold bg-forest shadow-md"
               style={{
-                backgroundColor: winnerStyle.softBg,
-                borderColor: winnerStyle.border,
+                boxShadow: `inset 0 0 0 2px ${winnerStyle.softBg}, 0 6px 14px rgba(18,12,8,0.34)`,
               }}
             >
-              <Trophy className="h-7 w-7 text-[#C8922E]" />
+              <Trophy className="h-7 w-7 text-gold-bright" />
             </div>
-            <h2 className="mt-3 text-2xl font-extrabold text-[#2C241E]">
+            <h2 className="mt-3 font-headline text-headline-lg font-bold text-ink">
               {t('victory.title')}
             </h2>
-            <p className="mt-1 text-sm font-semibold text-[#5A4E44]">
+            <p className="mt-1 font-body text-body-md font-bold text-ink-soft">
               {t('victory.winnerBanner', {
                 player: getPlayerDisplayName(winner, locale),
                 count: winnerTotalVp,
               })}
             </p>
-            <div className="mt-2 rounded-full bg-[#EFE5D2] px-3 py-1 text-xs font-semibold text-[#6E6155] tabular-nums">
+            <div className="mt-2 rounded-sm border border-gold/60 bg-forest px-3 py-1 font-mono text-label-sm font-bold text-gold-bright tabular-nums">
               {t('victory.statTurns')}: {gameState.turnNumber}
             </div>
           </div>
 
-          <div className="mt-5">
-            <h3 className="mb-2 text-xs font-bold tracking-wider text-[#6E6155] uppercase">
+          <GoldDivider className="my-4" />
+
+          <div>
+            <h3 className="mb-2 font-headline text-[0.75rem] font-bold tracking-[0.06em] text-crimson uppercase">
               {t('victory.statsTitle')}
             </h3>
-            <div className="paper-scroll overflow-x-auto rounded-2xl border border-[#D8CBB8]/75 bg-[#FAF4E8]/85">
-              <table className="w-full text-left text-xs">
+            <div className="artisan-scroll overflow-x-auto rounded-sm border border-gold/60 bg-vellum-deep/65">
+              <table className="w-full text-left font-body text-label-sm">
                 <thead>
-                  <tr className="border-b border-[#D8CBB8]/70 text-[#6E6155]">
-                    <th className="px-3 py-2.5 font-bold" />
-                    <th className="px-2 py-2.5 text-center font-bold">
+                  <tr className="border-b border-gold/50 bg-forest text-vellum">
+                    <th className="px-3 py-2 font-headline font-bold" />
+                    <th className="px-2 py-2 text-center font-bold">
                       {t('victory.statSettlements')}
                     </th>
-                    <th className="px-2 py-2.5 text-center font-bold">
+                    <th className="px-2 py-2 text-center font-bold">
                       {t('victory.statCities')}
                     </th>
-                    <th className="px-2 py-2.5 text-center font-bold">
+                    <th className="px-2 py-2 text-center font-bold">
                       {t('victory.statRoads')}
                     </th>
-                    <th className="px-2 py-2.5 text-center font-bold">
+                    <th className="px-2 py-2 text-center font-bold">
                       {t('victory.statKnights')}
                     </th>
-                    <th className="px-2 py-2.5 text-center font-bold">
+                    <th className="px-2 py-2 text-center font-bold">
                       {t('victory.statVpCards')}
                     </th>
-                    <th className="px-2 py-2.5 text-center font-bold">
+                    <th className="px-2 py-2 text-center font-bold">
                       {t('victory.statLongestRoad')}
                     </th>
-                    <th className="px-2 py-2.5 text-center font-bold">
+                    <th className="px-2 py-2 text-center font-bold">
                       {t('victory.statLargestArmy')}
                     </th>
-                    <th className="px-3 py-2.5 text-right font-bold">
+                    <th className="px-3 py-2 text-right font-bold text-gold-bright">
                       {t('victory.statTotalVp')}
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#D8CBB8]/50">
+                <tbody className="divide-y divide-gold/35">
                   {playerStats.map((row) => {
-                    const st = PLAYER_COLOR_STYLES[row.player.color];
                     const isWinner = row.player.id === winner.id;
                     return (
                       <tr
                         key={row.player.id}
-                        className={isWinner ? 'bg-[#DFB448]/15 font-semibold' : ''}
+                        className={isWinner ? 'bg-gold/20 font-bold' : ''}
                       >
                         <td className="px-3 py-2.5">
                           <div className="flex items-center gap-2">
-                            <span
-                              className="h-3 w-3 shrink-0 rounded-full border"
-                              style={{
-                                backgroundColor: st.hex,
-                                borderColor: st.border,
-                              }}
-                            />
-                            <span className="font-bold text-[#2C241E]">
+                            <HeraldicShield color={row.player.color} className="h-4.5 w-4" />
+                            <span className="font-headline text-title-md font-bold text-ink">
                               {getPlayerDisplayName(row.player, locale)}
                             </span>
                           </div>
                         </td>
-                        <td className="px-2 py-2.5 text-center tabular-nums">
+                        <td className="px-2 py-2.5 text-center font-mono tabular-nums">
                           {row.settlements}
                         </td>
-                        <td className="px-2 py-2.5 text-center tabular-nums">
+                        <td className="px-2 py-2.5 text-center font-mono tabular-nums">
                           {row.cities}
                         </td>
-                        <td className="px-2 py-2.5 text-center tabular-nums">
+                        <td className="px-2 py-2.5 text-center font-mono tabular-nums">
                           {row.roadLength}
                         </td>
-                        <td className="px-2 py-2.5 text-center tabular-nums">
+                        <td className="px-2 py-2.5 text-center font-mono tabular-nums">
                           {row.knights}
                         </td>
-                        <td className="px-2 py-2.5 text-center tabular-nums">
+                        <td className="px-2 py-2.5 text-center font-mono tabular-nums">
                           {row.vpCards}
                         </td>
-                        <td className="px-2 py-2.5 text-center tabular-nums">
+                        <td className="px-2 py-2.5 text-center font-mono tabular-nums">
                           {row.hasLongestRoad ? '+2' : '—'}
                         </td>
-                        <td className="px-2 py-2.5 text-center tabular-nums">
+                        <td className="px-2 py-2.5 text-center font-mono tabular-nums">
                           {row.hasLargestArmy ? '+2' : '—'}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-extrabold text-[#2C241E] tabular-nums">
+                        <td className="px-3 py-2.5 text-right font-mono text-mono-num font-bold text-ink tabular-nums">
                           {row.totalVp}
                         </td>
                       </tr>
@@ -279,11 +281,11 @@ export function GameOverlays({
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap justify-end gap-3">
+          <div className="mt-5 flex flex-wrap justify-end gap-3">
             <button
               type="button"
               onClick={returnToMenu}
-              className="paper-btn-secondary inline-flex cursor-pointer items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold"
+              className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-2 rounded-sm px-4 py-2 font-headline text-title-md font-bold"
             >
               <Home className="h-4 w-4" />
               <span>{t('victory.mainMenu')}</span>
@@ -291,13 +293,13 @@ export function GameOverlays({
             <button
               type="button"
               onClick={handleRestartSameConfig}
-              className="paper-btn-primary inline-flex cursor-pointer items-center gap-2 rounded-2xl px-5 py-2.5 text-xs font-bold"
+              className="artisan-btn-crimson inline-flex cursor-pointer items-center gap-2 rounded-sm px-5 py-2 font-headline text-title-md font-bold"
             >
               <RotateCcw className="h-4 w-4" />
               <span>{t('victory.playAgain')}</span>
             </button>
           </div>
-        </section>
+        </ArtisanPanel>
       </div>
     );
   }
@@ -320,7 +322,6 @@ export function GameOverlays({
           ? stealNotice.victimId
           : stealNotice.thiefId;
         const otherPlayer = gameState.players[otherPlayerId];
-        const otherStyle = otherPlayer ? PLAYER_COLOR_STYLES[otherPlayer.color] : null;
         const otherName = otherPlayer ? getPlayerDisplayName(otherPlayer, locale) : '';
         const resLabel = t(`resource.${stealNotice.resource}`);
 
@@ -331,40 +332,32 @@ export function GameOverlays({
             aria-live="polite"
             className="pointer-events-none fixed left-1/2 top-24 z-30 -translate-x-1/2"
           >
-            <div
-              className={`paper-modal animate-steal-ping flex items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 ${
-                stealNotice.isHumanThief
-                  ? 'border-[#C8922E]/85'
-                  : 'border-[#C8433A]/75'
-              }`}
+            <ArtisanPanel
+              activeRing={stealNotice.isHumanThief}
+              outerClassName="animate-steal-ping"
+              innerClassName="flex items-center gap-3 px-3.5 py-2.5"
             >
-              <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-xl border-2 border-[#FFF9EE] shadow-md">
+              <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-sm border-2 border-gold shadow-md">
                 <ResourceCardFace resource={stealNotice.resource} className="h-full w-full" />
               </div>
               <div className="min-w-0 pr-1">
                 <div className="flex items-center gap-1.5">
                   <span
-                    className={`rounded-md px-1.5 py-0.5 text-xs font-black tabular-nums ${
+                    className={`rounded-sm border px-1.5 py-0.5 font-mono text-label-sm font-bold tabular-nums ${
                       stealNotice.isHumanThief
-                        ? 'bg-[#2F6343] text-[#FCF8F0]'
-                        : 'bg-[#C8433A] text-[#FCF8F0]'
+                        ? 'border-gold/60 bg-forest text-gold-bright'
+                        : 'border-gold-bright/70 bg-crimson text-vellum'
                     }`}
                   >
                     {stealNotice.isHumanThief ? '+1' : '−1'}
                   </span>
-                  <span className="text-sm font-extrabold text-[#2C241E]">
+                  <span className="font-headline text-title-md font-bold text-ink">
                     {resLabel}
                   </span>
                 </div>
-                <div className="mt-1 flex items-center gap-1.5 text-[0.611rem] font-semibold text-[#5A4E44]">
-                  {otherStyle && (
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full border"
-                      style={{
-                        backgroundColor: otherStyle.hex,
-                        borderColor: otherStyle.border,
-                      }}
-                    />
+                <div className="mt-1 flex items-center gap-1.5 font-body text-[0.611rem] font-bold text-ink-soft">
+                  {otherPlayer && (
+                    <HeraldicShield color={otherPlayer.color} className="h-3.5 w-3" />
                   )}
                   <span>
                     {stealNotice.isHumanThief
@@ -373,52 +366,47 @@ export function GameOverlays({
                   </span>
                 </div>
               </div>
-            </div>
+            </ArtisanPanel>
           </div>
         );
       })()}
 
       {/* Compact Incoming Bot Trade Card (bottom-right above actions) */}
       {incomingBotTrade !== null && !pauseMenuOpen && (
-        <aside
+        <ArtisanPanel
+          as="aside"
           aria-label={t('trade.incomingTitle')}
-          className="paper-modal animate-soft-in pointer-events-auto fixed bottom-22 right-3 z-30 w-64 rounded-2xl p-3 sm:bottom-24 sm:right-4"
+          outerClassName="animate-soft-in pointer-events-auto fixed bottom-22 right-3 z-30 w-68 sm:bottom-24 sm:right-4"
+          innerClassName="p-3"
         >
           {(() => {
             const bot = gameState.players[incomingBotTrade.botId];
             if (!bot) return null;
-            const style = PLAYER_COLOR_STYLES[bot.color];
             const humanCanAccept = canAfford(human.resources, incomingBotTrade.want);
             return (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
-                    <ArrowLeftRight className="h-3.5 w-3.5 text-[#C8922E]" />
-                    <span className="text-xs font-extrabold text-[#2C241E]">
+                    <ArrowLeftRight className="h-3.5 w-3.5 text-crimson" />
+                    <span className="font-headline text-title-md font-bold text-ink">
                       {t('trade.incomingTitle')}
                     </span>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8CBB8]/70 bg-[#F4ECDC]/85 px-2 py-0.5 text-[0.611rem] font-bold text-[#2C241E]">
-                    <span
-                      className="h-2.5 w-2.5 rounded-full border"
-                      style={{
-                        backgroundColor: style.hex,
-                        borderColor: style.border,
-                      }}
-                    />
+                  <span className="inline-flex items-center gap-1.5 rounded-sm border border-gold/55 bg-vellum-deep/85 px-2 py-0.5 font-headline text-[0.722rem] font-bold text-ink">
+                    <HeraldicShield color={bot.color} className="h-3.5 w-3" />
                     {getPlayerDisplayName(bot, locale)}
                   </span>
                 </div>
 
-                <div className="space-y-1.5 rounded-xl border border-[#D8CBB8]/65 bg-[#F8F1E4]/85 p-2 text-xs">
+                <div className="space-y-1.5 rounded-sm border border-gold/55 bg-vellum-deep/75 p-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="text-[0.611rem] font-bold text-[#C8433A]">
+                    <span className="font-body text-[0.611rem] font-bold text-crimson">
                       {t('trade.youGive')}:
                     </span>
                     <ResourceBundlePills bundle={incomingBotTrade.want} locale={locale} />
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="text-[0.611rem] font-bold text-[#2F6343]">
+                    <span className="font-body text-[0.611rem] font-bold text-forest">
                       {t('trade.youWant')}:
                     </span>
                     <ResourceBundlePills bundle={incomingBotTrade.give} locale={locale} />
@@ -429,7 +417,7 @@ export function GameOverlays({
                   <button
                     type="button"
                     onClick={() => respondToIncomingBotTrade(false)}
-                    className="paper-btn-secondary cursor-pointer rounded-xl px-2.5 py-1.5 text-xs font-bold"
+                    className="artisan-btn-vellum cursor-pointer rounded-sm px-2.5 py-1.5 font-headline text-title-md font-bold"
                   >
                     {t('trade.rejectOffer')}
                   </button>
@@ -437,7 +425,7 @@ export function GameOverlays({
                     type="button"
                     disabled={!humanCanAccept}
                     onClick={() => respondToIncomingBotTrade(true)}
-                    className="paper-btn-forest cursor-pointer rounded-xl px-2.5 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                    className="artisan-btn-forest cursor-pointer rounded-sm px-2.5 py-1.5 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {t('trade.acceptOffer')}
                   </button>
@@ -445,38 +433,50 @@ export function GameOverlays({
               </div>
             );
           })()}
-        </aside>
+        </ArtisanPanel>
       )}
 
       {/* DISCARD Modal */}
       {humanPendingDiscard && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#2C241E]/30 p-4 backdrop-blur-[2px]">
-          <section
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-walnut/65 p-4 backdrop-blur-[2px]">
+          <ArtisanPanel
+            as="section"
             aria-label={t('discard.title')}
-            className="paper-modal animate-soft-in w-full max-w-md rounded-3xl p-5 sm:p-6"
+            outerClassName="animate-soft-in w-full max-w-md"
+            innerClassName="p-5 sm:p-6"
           >
-            <h2 className="text-lg font-bold text-[#2C241E]">{t('discard.title')}</h2>
-            <p className="mt-1 text-xs text-[#6E6155]">
+            <h2 className="font-headline text-headline-md font-bold text-ink">
+              {t('discard.title')}
+            </h2>
+            <p className="mt-1 font-body text-label-sm text-ink-soft">
               {t('discard.prompt', { count: requiredDiscard })}
             </p>
 
-            <div className="mt-4 space-y-2.5">
+            <GoldDivider className="my-3.5" />
+
+            <div className="space-y-2">
               {RESOURCE_TYPES.filter((res) => human.resources[res] > 0).map((res) => {
                 const meta = RESOURCE_CARD_META[res];
+                const sq = RESOURCE_SQUARE_COLORS[res];
                 const maxOwned = human.resources[res];
                 const current = discardBundle[res];
                 return (
                   <div
                     key={res}
-                    className="flex items-center justify-between rounded-2xl border border-[#D8CBB8]/70 bg-[#F8F1E4]/80 px-3 py-2"
+                    className="flex items-center justify-between rounded-sm border border-gold/55 bg-vellum-deep/75 px-3 py-2"
                   >
                     <div className="flex items-center gap-2.5">
-                      <ResourceBadgeIcon resource={res} className="h-8 w-8 rounded-lg" />
+                      <span
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-ink/75 p-0.5"
+                        style={{ backgroundColor: sq.bg }}
+                      >
+                        <ResourceBadgeIcon resource={res} className="h-7 w-7 rounded-[2px]" />
+                      </span>
                       <div>
-                        <div className="text-xs font-bold text-[#2C241E]">
+                        <div className="font-headline text-title-md font-bold text-ink">
                           {t(meta.labelKey)}
                         </div>
-                        <div className="tabular-nums text-[0.611rem] text-[#6E6155]">
+                        <div className="font-mono text-[0.611rem] font-bold text-ink-soft tabular-nums">
                           {maxOwned}
                         </div>
                       </div>
@@ -492,11 +492,11 @@ export function GameOverlays({
                             [res]: Math.max(0, prev[res] - 1),
                           }))
                         }
-                        className="paper-btn-secondary flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-40"
+                        className="artisan-btn-vellum flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
-                      <span className="tabular-nums w-6 text-center text-sm font-bold">
+                      <span className="w-6 text-center font-mono text-mono-num font-bold tabular-nums">
                         {current}
                       </span>
                       <button
@@ -510,7 +510,7 @@ export function GameOverlays({
                             [res]: Math.min(maxOwned, prev[res] + 1),
                           }))
                         }
-                        className="paper-btn-secondary flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-40"
+                        className="artisan-btn-vellum flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
@@ -520,8 +520,8 @@ export function GameOverlays({
               })}
             </div>
 
-            <div className="mt-4 flex items-center justify-between">
-              <span className="tabular-nums text-xs font-bold text-[#5A4E44]">
+            <div className="mt-4 flex items-center justify-between gap-2">
+              <span className="font-mono text-label-sm font-bold text-ink-soft tabular-nums">
                 {t('discard.progress', {
                   selected: selectedDiscard,
                   required: requiredDiscard,
@@ -537,29 +537,36 @@ export function GameOverlays({
                     resources: discardBundle,
                   })
                 }
-                className="paper-btn-primary cursor-pointer rounded-xl px-4 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                className="artisan-btn-crimson cursor-pointer rounded-sm px-4 py-2 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {t('discard.confirm')}
               </button>
             </div>
-          </section>
+          </ArtisanPanel>
         </div>
       )}
 
       {/* STEAL Victim Modal */}
       {humanStealActive && stealVictims.length > 0 && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#2C241E]/30 p-4 backdrop-blur-[2px]">
-          <section
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-walnut/65 p-4 backdrop-blur-[2px]">
+          <ArtisanPanel
+            as="section"
             aria-label={t('steal.title')}
-            className="paper-modal animate-soft-in w-full max-w-sm rounded-3xl p-5 sm:p-6"
+            outerClassName="animate-soft-in w-full max-w-sm"
+            innerClassName="p-5 sm:p-6"
           >
-            <h2 className="text-lg font-bold text-[#2C241E]">{t('steal.title')}</h2>
-            <p className="mt-1 text-xs text-[#6E6155]">{t('steal.prompt')}</p>
+            <h2 className="font-headline text-headline-md font-bold text-ink">
+              {t('steal.title')}
+            </h2>
+            <p className="mt-1 font-body text-label-sm text-ink-soft">
+              {t('steal.prompt')}
+            </p>
 
-            <div className="mt-4 space-y-2">
+            <GoldDivider className="my-3.5" />
+
+            <div className="space-y-2">
               {stealVictims.map((vid) => {
                 const victim = gameState.players[vid];
-                const style = PLAYER_COLOR_STYLES[victim.color];
                 const cardsCount = getTotalResourceCount(victim.resources);
                 return (
                   <button
@@ -568,58 +575,58 @@ export function GameOverlays({
                     onClick={() =>
                       dispatchHumanAction({ type: 'STEAL_CARD', victimId: vid })
                     }
-                    className="paper-btn-secondary flex w-full cursor-pointer items-center justify-between rounded-2xl px-4 py-3 text-left"
+                    className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-between rounded-sm px-3.5 py-2.5 text-left"
                   >
                     <div className="flex items-center gap-2.5">
-                      <span
-                        className="h-3.5 w-3.5 rounded-full border"
-                        style={{
-                          backgroundColor: style.hex,
-                          borderColor: style.border,
-                        }}
-                      />
-                      <span className="text-sm font-bold text-[#2C241E]">
+                      <HeraldicShield color={victim.color} className="h-5 w-4.5" />
+                      <span className="font-headline text-title-md font-bold text-ink">
                         {getPlayerDisplayName(victim, locale)}
                       </span>
                     </div>
-                    <span className="tabular-nums text-xs font-semibold text-[#6E6155]">
+                    <span className="font-mono text-label-sm font-bold text-ink-soft tabular-nums">
                       {t('steal.cardsInHand', { count: cardsCount })}
                     </span>
                   </button>
                 );
               })}
             </div>
-          </section>
+          </ArtisanPanel>
         </div>
       )}
 
       {/* Year of Plenty Modal */}
       {activeDevModal === 'year_of_plenty' && gameState.phase === 'MAIN' && (
         <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-[#2C241E]/30 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-walnut/65 p-4 backdrop-blur-[2px]"
           onClick={onCloseDevModal}
         >
-          <section
+          <ArtisanPanel
+            as="section"
             aria-label={t('yearOfPlenty.title')}
             onClick={(e) => e.stopPropagation()}
-            className="paper-modal animate-soft-in w-full max-w-md rounded-3xl p-5 sm:p-6"
+            outerClassName="animate-soft-in w-full max-w-md"
+            innerClassName="p-5 sm:p-6"
           >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-[#2C241E]">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-headline text-headline-md font-bold text-ink">
                 {t('yearOfPlenty.title')}
               </h2>
               <button
                 type="button"
                 onClick={onCloseDevModal}
                 aria-label={t('action.close')}
-                className="cursor-pointer rounded-xl p-1.5 text-[#6E6155] hover:bg-[#EFE5D2]"
+                className="artisan-btn-vellum cursor-pointer rounded-sm p-1.5 text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-1 text-xs text-[#6E6155]">{t('yearOfPlenty.prompt')}</p>
+            <p className="mt-1 font-body text-label-sm text-ink-soft">
+              {t('yearOfPlenty.prompt')}
+            </p>
 
-            <div className="mt-4 grid grid-cols-5 gap-2">
+            <GoldDivider className="my-3.5" />
+
+            <div className="grid grid-cols-5 gap-2">
               {RESOURCE_TYPES.map((res) => {
                 const meta = RESOURCE_CARD_META[res];
                 const picked = yopPickedCountFor(res);
@@ -630,10 +637,10 @@ export function GameOverlays({
                 return (
                   <div
                     key={res}
-                    className={`flex flex-col items-center rounded-2xl border p-2 ${
+                    className={`flex flex-col items-center rounded-sm border-2 p-2 ${
                       picked > 0
-                        ? 'border-[#2F6343] bg-[#F1F8F3]'
-                        : 'border-[#D8CBB8] bg-[#F8F1E4]/80'
+                        ? 'bevel-vellum border-forest bg-vellum'
+                        : 'border-gold/55 bg-vellum-deep/75'
                     }`}
                   >
                     <button
@@ -642,14 +649,14 @@ export function GameOverlays({
                       onClick={() => setYopSelected((prev) => [...prev, res])}
                       className="flex w-full cursor-pointer flex-col items-center disabled:cursor-not-allowed disabled:opacity-45"
                     >
-                      <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
+                      <div className="h-12 w-10 overflow-hidden rounded-sm border border-ink/50 shadow-xs">
                         <ResourceCardFace resource={res} className="h-full w-full" />
                       </div>
-                      <span className="mt-1 truncate text-[0.611rem] font-bold text-[#2C241E]">
+                      <span className="mt-1 truncate font-headline text-[0.722rem] font-bold text-ink">
                         {t(meta.labelKey)}
                       </span>
                     </button>
-                    <span className="tabular-nums text-[0.556rem] text-[#6E6155]">
+                    <span className="font-mono text-[0.556rem] font-bold text-ink-soft tabular-nums">
                       {gameState.bank[res]}
                     </span>
                     {picked > 0 && (
@@ -661,7 +668,7 @@ export function GameOverlays({
                             setYopSelected((prev) => prev.filter((_, i) => i !== idx));
                           }
                         }}
-                        className="mt-1 cursor-pointer rounded-md bg-[#2F6343] px-2 py-0.5 text-[0.556rem] font-bold text-white"
+                        className="mt-1 cursor-pointer rounded-sm border border-gold/60 bg-forest px-2 py-0.5 font-mono text-[0.556rem] font-bold text-gold-bright tabular-nums"
                       >
                         ×{picked}
                       </button>
@@ -671,15 +678,15 @@ export function GameOverlays({
               })}
             </div>
 
-            <div className="mt-4 flex items-center justify-between">
-              <span className="tabular-nums text-xs font-bold text-[#5A4E44]">
+            <div className="mt-4 flex items-center justify-between gap-2">
+              <span className="font-mono text-label-sm font-bold text-ink-soft tabular-nums">
                 {t('yearOfPlenty.selected', { selected: yopSelected.length })}
               </span>
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={onCloseDevModal}
-                  className="paper-btn-secondary cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold"
+                  className="artisan-btn-vellum cursor-pointer rounded-sm px-3.5 py-2 font-headline text-title-md font-bold"
                 >
                   {t('action.cancel')}
                 </button>
@@ -697,41 +704,49 @@ export function GameOverlays({
                     });
                     onCloseDevModal();
                   }}
-                  className="paper-btn-forest cursor-pointer rounded-xl px-4 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                  className="artisan-btn-forest cursor-pointer rounded-sm px-4 py-2 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {t('action.confirm')}
                 </button>
               </div>
             </div>
-          </section>
+          </ArtisanPanel>
         </div>
       )}
 
       {/* Monopoly Modal */}
       {activeDevModal === 'monopoly' && gameState.phase === 'MAIN' && (
         <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-[#2C241E]/30 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-walnut/65 p-4 backdrop-blur-[2px]"
           onClick={onCloseDevModal}
         >
-          <section
+          <ArtisanPanel
+            as="section"
             aria-label={t('monopoly.title')}
             onClick={(e) => e.stopPropagation()}
-            className="paper-modal animate-soft-in w-full max-w-md rounded-3xl p-5 sm:p-6"
+            outerClassName="animate-soft-in w-full max-w-md"
+            innerClassName="p-5 sm:p-6"
           >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-[#2C241E]">{t('monopoly.title')}</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-headline text-headline-md font-bold text-ink">
+                {t('monopoly.title')}
+              </h2>
               <button
                 type="button"
                 onClick={onCloseDevModal}
                 aria-label={t('action.close')}
-                className="cursor-pointer rounded-xl p-1.5 text-[#6E6155] hover:bg-[#EFE5D2]"
+                className="artisan-btn-vellum cursor-pointer rounded-sm p-1.5 text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-1 text-xs text-[#6E6155]">{t('monopoly.prompt')}</p>
+            <p className="mt-1 font-body text-label-sm text-ink-soft">
+              {t('monopoly.prompt')}
+            </p>
 
-            <div className="mt-4 grid grid-cols-5 gap-2">
+            <GoldDivider className="my-3.5" />
+
+            <div className="grid grid-cols-5 gap-2">
               {RESOURCE_TYPES.map((res) => {
                 const meta = RESOURCE_CARD_META[res];
                 const selected = monopolyResource === res;
@@ -740,21 +755,21 @@ export function GameOverlays({
                     key={res}
                     type="button"
                     onClick={() => setMonopolyResource(res)}
-                    className={`relative flex cursor-pointer flex-col items-center rounded-2xl border p-2 transition-all ${
+                    className={`relative flex cursor-pointer flex-col items-center rounded-sm border-2 p-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gold ${
                       selected
-                        ? 'border-[#C8433A] bg-[#FCF4EC] ring-2 ring-[#C8433A]/35'
-                        : 'border-[#D8CBB8] bg-[#F8F1E4]/80 hover:bg-[#F2E9D6]'
+                        ? 'bevel-vellum border-crimson bg-vellum ring-1 ring-crimson/35'
+                        : 'border-gold/55 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'
                     }`}
                   >
                     {selected && (
-                      <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#C8433A] text-white">
+                      <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-[2px] border border-gold-bright bg-crimson text-vellum">
                         <Check className="h-2.5 w-2.5 stroke-[3]" />
                       </span>
                     )}
-                    <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
+                    <div className="h-12 w-10 overflow-hidden rounded-sm border border-ink/50 shadow-xs">
                       <ResourceCardFace resource={res} className="h-full w-full" />
                     </div>
-                    <span className="mt-1.5 truncate text-[0.611rem] font-bold text-[#2C241E]">
+                    <span className="mt-1.5 truncate font-headline text-[0.722rem] font-bold text-ink">
                       {t(meta.labelKey)}
                     </span>
                   </button>
@@ -766,7 +781,7 @@ export function GameOverlays({
               <button
                 type="button"
                 onClick={onCloseDevModal}
-                className="paper-btn-secondary cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold"
+                className="artisan-btn-vellum cursor-pointer rounded-sm px-3.5 py-2 font-headline text-title-md font-bold"
               >
                 {t('action.cancel')}
               </button>
@@ -780,27 +795,29 @@ export function GameOverlays({
                   });
                   onCloseDevModal();
                 }}
-                className="paper-btn-primary cursor-pointer rounded-xl px-4 py-2 text-xs font-bold"
+                className="artisan-btn-crimson cursor-pointer rounded-sm px-4 py-2 font-headline text-title-md font-bold"
               >
                 {t('action.confirm')}
               </button>
             </div>
-          </section>
+          </ArtisanPanel>
         </div>
       )}
 
       {/* Pause / In-Game Menu Modal */}
       {pauseMenuOpen && (
         <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-[#2C241E]/35 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-walnut/65 p-4 backdrop-blur-[2px]"
           onClick={onClosePauseMenu}
         >
-          <section
+          <ArtisanPanel
+            as="section"
             aria-label={
               pauseView === 'settings' ? t('controls.settings') : t('menu.pauseTitle')
             }
             onClick={(e) => e.stopPropagation()}
-            className="paper-modal paper-scroll animate-soft-in max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-3xl p-6"
+            outerClassName="animate-soft-in w-full max-w-[22.5rem]"
+            innerClassName="artisan-scroll max-h-[88vh] overflow-y-auto p-5 sm:p-6"
           >
             <div className="flex items-center justify-between gap-2">
               {pauseView === 'settings' ? (
@@ -809,16 +826,16 @@ export function GameOverlays({
                     type="button"
                     onClick={() => setPauseView('main')}
                     aria-label={t('controls.back')}
-                    className="cursor-pointer rounded-xl p-1.5 text-[#6E6155] transition-colors hover:bg-[#EFE5D2] hover:text-[#2C241E]"
+                    className="artisan-btn-vellum cursor-pointer rounded-sm p-1.5 text-ink"
                   >
                     <ArrowLeft className="h-4 w-4" />
                   </button>
-                  <h2 className="text-lg font-bold text-[#2C241E]">
+                  <h2 className="font-headline text-headline-md font-bold text-ink">
                     {t('controls.settings')}
                   </h2>
                 </div>
               ) : (
-                <h2 className="text-lg font-bold text-[#2C241E]">
+                <h2 className="font-headline text-headline-md font-bold tracking-[0.04em] text-crimson uppercase">
                   {t('menu.pauseTitle')}
                 </h2>
               )}
@@ -826,25 +843,27 @@ export function GameOverlays({
                 type="button"
                 onClick={onClosePauseMenu}
                 aria-label={t('action.close')}
-                className="cursor-pointer rounded-xl p-1.5 text-[#6E6155] hover:bg-[#EFE5D2]"
+                className="artisan-btn-vellum cursor-pointer rounded-sm p-1.5 text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
+            <GoldDivider className="my-3.5" />
+
             {pauseView === 'settings' ? (
-              <div className="animate-soft-in mt-4">
+              <div className="animate-soft-in">
                 <SettingsPanel
                   isFullscreen={isFullscreen}
                   onToggleFullscreen={onToggleFullscreen}
                 />
               </div>
             ) : (
-              <div className="mt-4 space-y-2.5">
+              <div className="space-y-2.5">
                 <button
                   type="button"
                   onClick={onClosePauseMenu}
-                  className="paper-btn-forest w-full cursor-pointer rounded-2xl px-4 py-2.5 text-sm font-bold"
+                  className="artisan-btn-crimson w-full cursor-pointer rounded-sm px-4 py-2.5 font-headline text-title-md font-bold"
                 >
                   {t('menu.resumeGame')}
                 </button>
@@ -855,21 +874,21 @@ export function GameOverlays({
                     type="button"
                     onClick={() => setPauseCostsOpen((v) => !v)}
                     aria-expanded={pauseCostsOpen}
-                    className="paper-btn-secondary flex w-full cursor-pointer items-center justify-between rounded-2xl px-4 py-2.5 text-sm font-bold"
+                    className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-between rounded-sm px-4 py-2.5 font-headline text-title-md font-bold"
                   >
                     <span className="inline-flex items-center gap-2">
-                      <BookOpen className="h-4 w-4 text-[#C8922E]" />
+                      <BookOpen className="h-4 w-4 text-gold" />
                       <span>{t('costs.title')}</span>
                     </span>
                     {pauseCostsOpen ? (
-                      <ChevronUp className="h-4 w-4 text-[#6E6155]" />
+                      <ChevronUp className="h-4 w-4 text-ink-soft" />
                     ) : (
-                      <ChevronDown className="h-4 w-4 text-[#6E6155]" />
+                      <ChevronDown className="h-4 w-4 text-ink-soft" />
                     )}
                   </button>
 
                   {pauseCostsOpen && (
-                    <div className="animate-soft-in mt-2 rounded-2xl border border-[#D8CBB8]/75 bg-[#FAF4E8]/90 p-3">
+                    <div className="animate-soft-in mt-2 rounded-sm border border-gold/60 bg-vellum-deep/80 p-3">
                       <ul className="space-y-2.5">
                         {(
                           [
@@ -895,12 +914,12 @@ export function GameOverlays({
                         ).map((item) => (
                           <li
                             key={item.id}
-                            className="border-b border-[#D8CBB8]/45 pb-2 last:border-b-0 last:pb-0"
+                            className="border-b border-gold/35 pb-2 last:border-b-0 last:pb-0"
                           >
-                            <div className="flex items-center justify-between text-xs font-bold text-[#2C241E]">
+                            <div className="flex items-center justify-between font-headline text-title-md font-bold text-ink">
                               <span>{t(item.titleKey)}</span>
                               {'vpCount' in item && item.vpCount && (
-                                <span className="rounded-md bg-[#2F6343]/12 px-1.5 py-0.5 text-[0.556rem] font-bold text-[#2F6343]">
+                                <span className="rounded-sm border border-gold/60 bg-forest px-1.5 py-0.5 font-mono text-[0.556rem] font-bold text-gold-bright tabular-nums">
                                   +{t('hud.vpShort', { count: item.vpCount })}
                                 </span>
                               )}
@@ -921,19 +940,19 @@ export function GameOverlays({
                 <button
                   type="button"
                   onClick={() => setPauseView('settings')}
-                  className="paper-btn-secondary flex w-full cursor-pointer items-center justify-between rounded-2xl px-4 py-2.5 text-sm font-bold"
+                  className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-between rounded-sm px-4 py-2.5 font-headline text-title-md font-bold"
                 >
                   <span className="inline-flex items-center gap-2">
-                    <Settings className="h-4 w-4 text-[#6E6155]" />
+                    <Settings className="h-4 w-4 text-ink-soft" />
                     <span>{t('controls.settings')}</span>
                   </span>
-                  <ChevronRight className="h-4 w-4 text-[#6E6155]" />
+                  <ChevronRight className="h-4 w-4 text-ink-soft" />
                 </button>
 
                 <button
                   type="button"
                   onClick={handleRestartSameConfig}
-                  className="paper-btn-secondary flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold"
+                  className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm px-4 py-2.5 font-headline text-title-md font-bold"
                 >
                   <RotateCcw className="h-4 w-4" />
                   <span>{t('menu.restartGame')}</span>
@@ -945,14 +964,14 @@ export function GameOverlays({
                     onClosePauseMenu();
                     returnToMenu();
                   }}
-                  className="paper-btn-secondary flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold"
+                  className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm px-4 py-2.5 font-headline text-title-md font-bold"
                 >
                   <Home className="h-4 w-4" />
                   <span>{t('menu.backToMenu')}</span>
                 </button>
               </div>
             )}
-          </section>
+          </ArtisanPanel>
         </div>
       )}
     </>

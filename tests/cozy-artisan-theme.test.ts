@@ -66,4 +66,33 @@ describe('Cozy Artisan offline typography & CSS design tokens', () => {
       expect(css, `src/index.css missing ${token}`).toContain(token);
     }
   });
+
+  it('removes all legacy .paper-* styles and avoids white #FFFFFF backgrounds across redesigned UI files', () => {
+    const css = fs.readFileSync(path.join(ROOT, 'src/index.css'), 'utf8');
+    const legacyTokens = [
+      'paper-glass',
+      'paper-modal',
+      'paper-pill',
+      'paper-btn-',
+      'paper-scroll',
+      'paper-range',
+    ];
+    for (const token of legacyTokens) {
+      expect(css, `src/index.css still defines legacy ${token}`).not.toContain(token);
+    }
+
+    const uiDir = path.join(ROOT, 'src/ui');
+    const uiFiles = fs
+      .readdirSync(uiDir)
+      .filter((f) => f.endsWith('.tsx') && f !== 'ResourceCardArt.tsx');
+
+    for (const file of uiFiles) {
+      const content = fs.readFileSync(path.join(uiDir, file), 'utf8');
+      for (const token of legacyTokens) {
+        expect(content, `${file} still references legacy ${token}`).not.toContain(token);
+      }
+      expect(content, `${file} should not use bg-white`).not.toMatch(/\bbg-white\b/);
+      expect(content, `${file} should not use #FFFFFF`).not.toMatch(/#ffffff/i);
+    }
+  });
 });

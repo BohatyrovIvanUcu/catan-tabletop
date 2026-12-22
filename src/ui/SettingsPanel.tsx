@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Camera,
   Gauge,
+  Globe,
   Maximize2,
   Minimize2,
   Scaling,
@@ -110,8 +111,9 @@ export function SettingsPanel({
 
       {/* Language */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-        <span className="font-body text-label-sm font-bold text-ink">
-          {t('menu.language')}
+        <span className="inline-flex items-center gap-2 font-body text-label-sm font-bold text-ink">
+          <Globe className="h-3.5 w-3.5 shrink-0 text-ink-soft" />
+          <span>{t('menu.language')}</span>
         </span>
         <BrassSegmentedControl
           ariaLabel={t('controls.languageTooltip')}

@@ -12,9 +12,15 @@ import {
 } from '../engine/types.ts';
 import { translate, type I18nKey } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
+import {
+  ArtisanPanel,
+  BrassSegmentedControl,
+  GoldDivider,
+  HeraldicShield,
+} from './ArtisanPrimitives.tsx';
 import { RESOURCE_CARD_META, ResourceBundlePills } from './HandAndActions.tsx';
 import { ResourceCardFace } from './ResourceCardArt.tsx';
-import { getPlayerDisplayName, PLAYER_COLOR_STYLES } from './MainMenu.tsx';
+import { getPlayerDisplayName } from './MainMenu.tsx';
 
 function createZeroBundle(): ResourceBundle {
   return { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 };
@@ -106,67 +112,72 @@ export function TradeModal(): React.JSX.Element | null {
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center bg-[#2C241E]/25 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-30 flex items-center justify-center bg-walnut/65 p-4 backdrop-blur-[2px]"
       onClick={() => setTradeModalOpen(false)}
     >
-      <section
+      <ArtisanPanel
+        as="section"
         aria-label={t('trade.title')}
         onClick={(e) => e.stopPropagation()}
-        className="paper-modal paper-scroll animate-soft-in max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl p-5 sm:p-6"
+        outerClassName="animate-soft-in w-full max-w-xl"
+        innerClassName="artisan-scroll max-h-[88vh] overflow-y-auto p-5 sm:p-6"
       >
         {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#D8CBB8]/65 pb-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <ArrowLeftRight className="h-5 w-5 text-[#C8433A]" />
-            <h2 className="text-lg font-bold text-[#2C241E]">{t('trade.title')}</h2>
+            <ArrowLeftRight className="h-5 w-5 text-crimson" />
+            <h2 className="font-headline text-headline-md font-bold text-ink">
+              {t('trade.title')}
+            </h2>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-xl border border-[#D8CBB8] bg-[#F2E9D8] p-0.5 text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => setActiveTab('bank')}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors ${
-                  activeTab === 'bank'
-                    ? 'bg-[#2C241E] text-[#FCF8F0]'
-                    : 'text-[#6E6155] hover:text-[#2C241E]'
-                }`}
-              >
-                <Store className="h-3.5 w-3.5" />
-                <span>{t('trade.tabBank')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('bots')}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors ${
-                  activeTab === 'bots'
-                    ? 'bg-[#2C241E] text-[#FCF8F0]'
-                    : 'text-[#6E6155] hover:text-[#2C241E]'
-                }`}
-              >
-                <Users className="h-3.5 w-3.5" />
-                <span>{t('trade.tabBots')}</span>
-              </button>
-            </div>
+            <BrassSegmentedControl
+              ariaLabel={t('trade.title')}
+              value={activeTab}
+              onChange={setActiveTab}
+              options={[
+                {
+                  value: 'bank' as const,
+                  label: (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Store className="h-3.5 w-3.5" />
+                      <span>{t('trade.tabBank')}</span>
+                    </span>
+                  ),
+                },
+                {
+                  value: 'bots' as const,
+                  label: (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Users className="h-3.5 w-3.5" />
+                      <span>{t('trade.tabBots')}</span>
+                    </span>
+                  ),
+                },
+              ]}
+            />
 
             <button
               type="button"
               onClick={() => setTradeModalOpen(false)}
               aria-label={t('action.close')}
-              className="cursor-pointer rounded-xl p-1.5 text-[#6E6155] hover:bg-[#EFE5D2] hover:text-[#2C241E]"
+              className="artisan-btn-vellum cursor-pointer rounded-sm p-1.5 text-ink"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
+        <GoldDivider className="my-3.5" />
+
         {/* Tab 1: Bank & Harbors */}
         {activeTab === 'bank' ? (
-          <div className="mt-4 space-y-4">
+          <div className="space-y-4">
             <div>
-              <div className="mb-2 flex items-center justify-between text-xs font-bold text-[#5A4E44]">
+              <div className="mb-2 flex items-center justify-between font-body text-label-sm font-bold text-ink-soft">
                 <span>{t('trade.youGive')}</span>
-                <span className="rounded-md bg-[#2F6343]/12 px-2 py-0.5 text-[#2F6343]">
+                <span className="rounded-sm border border-gold/60 bg-forest px-2 py-0.5 font-mono text-[0.611rem] font-bold text-gold-bright tabular-nums">
                   {t('trade.bestRate', { rate: bankRate })}
                 </span>
               </div>
@@ -183,19 +194,19 @@ export function TradeModal(): React.JSX.Element | null {
                       key={res}
                       type="button"
                       onClick={() => handleSelectBankGive(res)}
-                      className={`flex cursor-pointer flex-col items-center rounded-2xl border p-2 transition-all ${
+                      className={`flex cursor-pointer flex-col items-center rounded-sm border-2 p-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gold ${
                         selected
-                          ? 'border-[#C8433A] bg-[#FCF4EC] ring-2 ring-[#C8433A]/35'
-                          : 'border-[#D8CBB8] bg-[#F8F2E6]/80 hover:bg-[#F2E9D6]'
+                          ? 'bevel-vellum border-crimson bg-vellum ring-1 ring-crimson/40'
+                          : 'border-gold/55 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'
                       } ${!affordable ? 'opacity-60' : ''}`}
                     >
-                      <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
+                      <div className="h-12 w-10 overflow-hidden rounded-sm border border-ink/50 shadow-xs">
                         <ResourceCardFace resource={res} className="h-full w-full" />
                       </div>
-                      <span className="mt-1.5 truncate text-[0.611rem] font-bold text-[#2C241E]">
+                      <span className="mt-1.5 truncate font-headline text-[0.722rem] font-bold text-ink">
                         {t(meta.labelKey)}
                       </span>
-                      <span className="tabular-nums text-[0.556rem] font-semibold text-[#6E6155]">
+                      <span className="font-mono text-[0.556rem] font-bold text-ink-soft tabular-nums">
                         {owned} ({rate}:1)
                       </span>
                     </button>
@@ -205,7 +216,7 @@ export function TradeModal(): React.JSX.Element | null {
             </div>
 
             <div>
-              <div className="mb-2 text-xs font-bold text-[#5A4E44]">
+              <div className="mb-2 font-body text-label-sm font-bold text-ink-soft">
                 {t('trade.youWant')}
               </div>
               <div className="grid grid-cols-5 gap-2">
@@ -221,21 +232,21 @@ export function TradeModal(): React.JSX.Element | null {
                       type="button"
                       disabled={disabled}
                       onClick={() => setBankWant(res)}
-                      className={`flex flex-col items-center rounded-2xl border p-2 transition-all ${
+                      className={`flex flex-col items-center rounded-sm border-2 p-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gold ${
                         disabled
-                          ? 'cursor-not-allowed border-[#D8CBB8]/50 bg-[#EFE6D4]/50 opacity-45'
+                          ? 'cursor-not-allowed border-gold/30 bg-vellum-deep/45 opacity-45'
                           : selected
-                            ? 'cursor-pointer border-[#2F6343] bg-[#F2F8F4] ring-2 ring-[#2F6343]/35'
-                            : 'cursor-pointer border-[#D8CBB8] bg-[#F8F2E6]/80 hover:bg-[#F2E9D6]'
+                            ? 'bevel-vellum cursor-pointer border-forest bg-vellum ring-1 ring-forest/45'
+                            : 'cursor-pointer border-gold/55 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'
                       }`}
                     >
-                      <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
+                      <div className="h-12 w-10 overflow-hidden rounded-sm border border-ink/50 shadow-xs">
                         <ResourceCardFace resource={res} className="h-full w-full" />
                       </div>
-                      <span className="mt-1.5 truncate text-[0.611rem] font-bold text-[#2C241E]">
+                      <span className="mt-1.5 truncate font-headline text-[0.722rem] font-bold text-ink">
                         {t(meta.labelKey)}
                       </span>
-                      <span className="tabular-nums text-[0.556rem] font-semibold text-[#6E6155]">
+                      <span className="font-mono text-[0.556rem] font-bold text-ink-soft tabular-nums">
                         {t('hud.bank')}: {stock}
                       </span>
                     </button>
@@ -244,8 +255,8 @@ export function TradeModal(): React.JSX.Element | null {
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#D8CBB8]/70 bg-[#F4ECDC]/80 px-4 py-3">
-              <div className="text-xs font-bold text-[#2C241E] tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-gold/65 bg-vellum-deep/80 px-4 py-3">
+              <div className="font-mono text-label-sm font-bold text-ink tabular-nums">
                 {bankRate} × {t(RESOURCE_CARD_META[bankGive].labelKey)} → 1 ×{' '}
                 {t(RESOURCE_CARD_META[bankWant].labelKey)}
               </div>
@@ -260,18 +271,18 @@ export function TradeModal(): React.JSX.Element | null {
                     receive: bankWant,
                   })
                 }
-                className="paper-btn-forest cursor-pointer rounded-xl px-4 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                className="artisan-btn-forest cursor-pointer rounded-sm px-4 py-2 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {t('trade.executeBank')}
               </button>
             </div>
           </div>
         ) : (
-          /* Tab 2: Bots (matching 5-card visual layout from Bank tab with steppers below) */
-          <div className="mt-4 space-y-4">
-            {/* You Give — 5 illustrated cards + steppers */}
+          /* Tab 2: Bots (matching 5-card layout with square steppers) */
+          <div className="space-y-4">
+            {/* You Give */}
             <div>
-              <div className="mb-2 text-xs font-bold text-[#5A4E44]">
+              <div className="mb-2 font-body text-label-sm font-bold text-ink-soft">
                 {t('trade.youGive')}
               </div>
               <div className="grid grid-cols-5 gap-2">
@@ -285,10 +296,10 @@ export function TradeModal(): React.JSX.Element | null {
                   return (
                     <div
                       key={res}
-                      className={`flex flex-col items-center rounded-2xl border p-2 transition-all ${
+                      className={`flex flex-col items-center rounded-sm border-2 p-2 transition-all ${
                         selected
-                          ? 'border-[#C8433A] bg-[#FCF4EC] ring-2 ring-[#C8433A]/35'
-                          : 'border-[#D8CBB8] bg-[#F8F2E6]/80'
+                          ? 'bevel-vellum border-crimson bg-vellum'
+                          : 'border-gold/55 bg-vellum-deep/75'
                       } ${owned === 0 ? 'opacity-55' : ''}`}
                     >
                       <button
@@ -297,13 +308,13 @@ export function TradeModal(): React.JSX.Element | null {
                         onClick={() => updateGive(res, 1)}
                         className="flex w-full cursor-pointer flex-col items-center disabled:cursor-not-allowed"
                       >
-                        <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
+                        <div className="h-12 w-10 overflow-hidden rounded-sm border border-ink/50 shadow-xs">
                           <ResourceCardFace resource={res} className="h-full w-full" />
                         </div>
-                        <span className="mt-1.5 truncate text-[0.611rem] font-bold text-[#2C241E]">
+                        <span className="mt-1.5 truncate font-headline text-[0.722rem] font-bold text-ink">
                           {t(meta.labelKey)}
                         </span>
-                        <span className="tabular-nums text-[0.556rem] font-semibold text-[#6E6155]">
+                        <span className="font-mono text-[0.556rem] font-bold text-ink-soft tabular-nums">
                           ({owned})
                         </span>
                       </button>
@@ -314,11 +325,11 @@ export function TradeModal(): React.JSX.Element | null {
                           disabled={val <= 0}
                           onClick={() => updateGive(res, -1)}
                           aria-label={`- ${t(meta.labelKey)}`}
-                          className="paper-btn-secondary flex h-5 w-5 cursor-pointer items-center justify-center rounded-md disabled:cursor-not-allowed disabled:opacity-35"
+                          className="artisan-btn-vellum flex h-5 w-5 cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-35"
                         >
                           <Minus className="h-3 w-3" />
                         </button>
-                        <span className="tabular-nums w-4 text-center text-xs font-extrabold text-[#2C241E]">
+                        <span className="w-4 text-center font-mono text-label-sm font-bold text-ink tabular-nums">
                           {val}
                         </span>
                         <button
@@ -326,7 +337,7 @@ export function TradeModal(): React.JSX.Element | null {
                           disabled={!canInc}
                           onClick={() => updateGive(res, 1)}
                           aria-label={`+ ${t(meta.labelKey)}`}
-                          className="paper-btn-secondary flex h-5 w-5 cursor-pointer items-center justify-center rounded-md disabled:cursor-not-allowed disabled:opacity-35"
+                          className="artisan-btn-vellum flex h-5 w-5 cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-35"
                         >
                           <Plus className="h-3 w-3" />
                         </button>
@@ -337,9 +348,9 @@ export function TradeModal(): React.JSX.Element | null {
               </div>
             </div>
 
-            {/* You Want — 5 illustrated cards + steppers */}
+            {/* You Want */}
             <div>
-              <div className="mb-2 text-xs font-bold text-[#5A4E44]">
+              <div className="mb-2 font-body text-label-sm font-bold text-ink-soft">
                 {t('trade.youWant')}
               </div>
               <div className="grid grid-cols-5 gap-2">
@@ -352,10 +363,10 @@ export function TradeModal(): React.JSX.Element | null {
                   return (
                     <div
                       key={res}
-                      className={`flex flex-col items-center rounded-2xl border p-2 transition-all ${
+                      className={`flex flex-col items-center rounded-sm border-2 p-2 transition-all ${
                         selected
-                          ? 'border-[#2F6343] bg-[#F2F8F4] ring-2 ring-[#2F6343]/35'
-                          : 'border-[#D8CBB8] bg-[#F8F2E6]/80'
+                          ? 'bevel-vellum border-forest bg-vellum'
+                          : 'border-gold/55 bg-vellum-deep/75'
                       }`}
                     >
                       <button
@@ -364,10 +375,10 @@ export function TradeModal(): React.JSX.Element | null {
                         onClick={() => updateWant(res, 1)}
                         className="flex w-full cursor-pointer flex-col items-center disabled:cursor-not-allowed"
                       >
-                        <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
+                        <div className="h-12 w-10 overflow-hidden rounded-sm border border-ink/50 shadow-xs">
                           <ResourceCardFace resource={res} className="h-full w-full" />
                         </div>
-                        <span className="mt-1.5 truncate text-[0.611rem] font-bold text-[#2C241E]">
+                        <span className="mt-1.5 truncate font-headline text-[0.722rem] font-bold text-ink">
                           {t(meta.labelKey)}
                         </span>
                       </button>
@@ -378,11 +389,11 @@ export function TradeModal(): React.JSX.Element | null {
                           disabled={val <= 0}
                           onClick={() => updateWant(res, -1)}
                           aria-label={`- ${t(meta.labelKey)}`}
-                          className="paper-btn-secondary flex h-5 w-5 cursor-pointer items-center justify-center rounded-md disabled:cursor-not-allowed disabled:opacity-35"
+                          className="artisan-btn-vellum flex h-5 w-5 cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-35"
                         >
                           <Minus className="h-3 w-3" />
                         </button>
-                        <span className="tabular-nums w-4 text-center text-xs font-extrabold text-[#2C241E]">
+                        <span className="w-4 text-center font-mono text-label-sm font-bold text-ink tabular-nums">
                           {val}
                         </span>
                         <button
@@ -390,7 +401,7 @@ export function TradeModal(): React.JSX.Element | null {
                           disabled={!canInc}
                           onClick={() => updateWant(res, 1)}
                           aria-label={`+ ${t(meta.labelKey)}`}
-                          className="paper-btn-secondary flex h-5 w-5 cursor-pointer items-center justify-center rounded-md disabled:cursor-not-allowed disabled:opacity-35"
+                          className="artisan-btn-vellum flex h-5 w-5 cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-35"
                         >
                           <Plus className="h-3 w-3" />
                         </button>
@@ -402,14 +413,14 @@ export function TradeModal(): React.JSX.Element | null {
             </div>
 
             <div className="flex items-center justify-between gap-3">
-              <span className="text-xs text-[#6E6155]">
+              <span className="font-body text-label-sm text-ink-soft">
                 {!canProposeBots ? t('trade.noValidOffer') : ''}
               </span>
               <button
                 type="button"
                 disabled={!canProposeBots}
                 onClick={() => proposeHumanTrade(giveBundle, wantBundle)}
-                className="paper-btn-primary cursor-pointer rounded-xl px-4 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                className="artisan-btn-crimson cursor-pointer rounded-sm px-4 py-2 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {t('trade.proposeBots')}
               </button>
@@ -417,11 +428,10 @@ export function TradeModal(): React.JSX.Element | null {
 
             {/* Bot Responses */}
             {pendingHumanOffer && (
-              <div className="space-y-2 border-t border-[#D8CBB8]/65 pt-3">
+              <div className="space-y-2 border-t border-gold/45 pt-3">
                 {bots.map((bot) => {
                   const response = botResponses[bot.id];
                   if (!response) return null;
-                  const style = PLAYER_COLOR_STYLES[bot.color];
 
                   const canAcceptDirect =
                     response.kind === 'ACCEPT' &&
@@ -436,32 +446,26 @@ export function TradeModal(): React.JSX.Element | null {
                   return (
                     <div
                       key={bot.id}
-                      className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 transition-colors ${
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-sm border px-3 py-2.5 transition-colors ${
                         response.kind === 'REJECT'
-                          ? 'border-[#D8CBB8]/55 bg-[#F4ECDC]/65 opacity-75'
+                          ? 'border-gold/40 bg-vellum-deep/65 opacity-75'
                           : response.kind === 'ACCEPT'
-                            ? 'border-[#2F6343]/35 bg-[#F3F9F5]/95'
-                            : 'border-[#E0862B]/40 bg-[#FDF7EC]/95'
+                            ? 'border-forest bg-vellum'
+                            : 'border-gold bg-vellum'
                       }`}
                     >
                       <div className="flex items-center gap-2">
-                        <span
-                          className="h-3 w-3 shrink-0 rounded-full border"
-                          style={{
-                            backgroundColor: style.hex,
-                            borderColor: style.border,
-                          }}
-                        />
-                        <span className="text-xs font-bold text-[#2C241E]">
+                        <HeraldicShield color={bot.color} className="h-4.5 w-4" />
+                        <span className="font-headline text-title-md font-bold text-ink">
                           {getPlayerDisplayName(bot, locale)}
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[0.611rem] font-bold ${
+                          className={`inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 font-body text-[0.611rem] font-bold ${
                             response.kind === 'ACCEPT'
-                              ? 'bg-[#2F6343]/15 text-[#2F6343]'
+                              ? 'border-forest/50 bg-forest/15 text-forest'
                               : response.kind === 'COUNTER'
-                                ? 'bg-[#E0862B]/20 text-[#9B550E]'
-                                : 'bg-[#6E6155]/14 text-[#6E6155]'
+                                ? 'border-gold bg-gold/25 text-gold-ink'
+                                : 'border-gold/40 bg-vellum-deep text-ink-soft'
                           }`}
                         >
                           {response.kind === 'ACCEPT' && <Check className="h-3 w-3 stroke-[3]" />}
@@ -476,7 +480,7 @@ export function TradeModal(): React.JSX.Element | null {
                           type="button"
                           disabled={!canAcceptDirect}
                           onClick={() => acceptBotResponse(bot.id)}
-                          className="paper-btn-forest cursor-pointer rounded-xl px-3 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                          className="artisan-btn-forest cursor-pointer rounded-sm px-3 py-1.5 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
                         >
                           {t('trade.acceptOffer')}
                         </button>
@@ -484,10 +488,10 @@ export function TradeModal(): React.JSX.Element | null {
 
                       {response.kind === 'COUNTER' && (
                         <div className="flex flex-wrap items-center gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5 text-[0.611rem] text-[#5A4E44]">
-                            <span className="font-semibold">{t('trade.youGive')}:</span>
+                          <div className="flex flex-wrap items-center gap-1.5 font-body text-[0.611rem] text-ink-soft">
+                            <span className="font-bold">{t('trade.youGive')}:</span>
                             <ResourceBundlePills bundle={response.give} locale={locale} />
-                            <span className="font-semibold">{t('trade.youWant')}:</span>
+                            <span className="font-bold">{t('trade.youWant')}:</span>
                             <ResourceBundlePills bundle={response.want} locale={locale} />
                           </div>
                           <button
@@ -497,7 +501,7 @@ export function TradeModal(): React.JSX.Element | null {
                               !canAcceptCounter ? t('trade.noValidOffer') : undefined
                             }
                             onClick={() => acceptBotResponse(bot.id)}
-                            className="paper-btn-forest cursor-pointer rounded-xl px-3 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                            className="artisan-btn-forest cursor-pointer rounded-sm px-3 py-1.5 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
                           >
                             {t('trade.acceptCounter')}
                           </button>
@@ -510,7 +514,7 @@ export function TradeModal(): React.JSX.Element | null {
             )}
           </div>
         )}
-      </section>
+      </ArtisanPanel>
     </div>
   );
 }
