@@ -163,7 +163,7 @@ export function MainMenu({
     translate(locale, key, params);
 
   const isTauri = isTauriRuntime();
-  const isConnecting = mpStatus === 'connecting';
+  const isConnecting = mpStatus === 'connecting' || mpStatus === 'reconnecting';
   const normalizedJoin = normalizeRoomCode(joinCode);
   const canJoinCode = isValidRoomCode(normalizedJoin) && !isConnecting;
 
@@ -492,6 +492,22 @@ export function MainMenu({
                     </button>
                   </div>
                 </div>
+
+                {mpStatus === 'reconnecting' && (
+                  <div
+                    role="status"
+                    className="flex items-center justify-between gap-2 rounded-sm border border-gold bg-gold/20 px-3 py-1.5 font-body text-label-sm font-bold text-ink"
+                  >
+                    <span>{t('mp.reconnecting')}</span>
+                    <button
+                      type="button"
+                      onClick={() => useGameStore.getState().leaveOnlineRoom()}
+                      className="artisan-btn-vellum cursor-pointer rounded-sm px-2 py-0.5 font-body text-[0.611rem] font-bold text-crimson"
+                    >
+                      {t('action.cancel')}
+                    </button>
+                  </div>
+                )}
 
                 {translatedMpError && (
                   <div

@@ -136,6 +136,15 @@ export class CatanRoom extends DurableObject<Env> {
           if (ws) {
             this.socketsByConn.delete(effect.connId);
             try {
+              ws.serializeAttachment({
+                connId: effect.connId,
+                seatIndex: null,
+                playerToken: null,
+              } satisfies SocketAttachment);
+            } catch {
+              // Ignore if socket already closed
+            }
+            try {
               ws.close(effect.code, effect.reason);
             } catch {
               // Already closed

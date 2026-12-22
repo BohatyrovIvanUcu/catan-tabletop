@@ -989,4 +989,49 @@ describe('online multiplayer store mode', () => {
     expect(localPlayer?.id).toBe(1);
     expect(localPlayer?.resources.lumber).toBe(3);
   });
+
+  it('preserves savedMpSession when leaving an active playing match (Review Important #5) and clears mpError on ROOM_STATE (Review Important #6)', () => {
+    useGameStore.getState().applyServerMessage({
+      type: 'WELCOME',
+      roomCode: 'K7M4XP',
+      seatIndex: 1,
+      playerToken: 'tok-rejoin-1',
+    });
+
+    const authoritative = createInitialState({
+      mapPreset: 'classic',
+      seed: 105,
+      players: [
+        { name: 'Іван', color: 'red', isHuman: true, difficulty: 'medium' },
+        { name: 'Саша', color: 'blue', isHuman: true, difficulty: 'medium' },
+        { name: 'Bot 1', color: 'orange', isHuman: false, difficulty: 'medium' },
+      ],
+    });
+
+    // ACTION_REJECTED sets mpError, then subsequent ROOM_STATE clears stale mpError
+    useGameStore.getState().applyServerMessage({
+      type: 'ACTION_REJECTED',
+      reason: 'Color already taken',
+    });
+    expect(useGameStore.getState().mpError).toBe('Color already taken');
+
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: makeRoomSnapshot('playing'),
+      gameState: sanitizeGameStateForViewer(authoritative, 1),
+      activeTrade: null,
+      events: [],
+      seq: 2,
+    });
+    expect(useGameStore.getState().mpError).toBeNull();
+
+    // Leaving during active 'playing' match keeps savedMpSession so Rejoin Room works!
+    useGameStore.getState().leaveOnlineRoom();
+    expect(useGameStore.getState().screen).toBe('menu');
+    expect(useGameStore.getState().savedMpSession).toMatchObject({
+      roomCode: 'K7M4XP',
+      playerToken: 'tok-rejoin-1',
+      seatIndex: 1,
+    });
+  });
 });

@@ -425,4 +425,132 @@ describe('RoomController', () => {
     const gcEffects = ctrl.handleAlarm();
     expect(gcEffects).toContainEqual({ kind: 'DELETE_STORAGE' });
   });
+
+  it('clears activeTrade when host enables SET_BOT_TAKEOVER on disconnected trade proposer (Review Critical #1)', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+    ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Іван' });
+    ctrl.handleMessage('c2', { type: 'HELLO', nickname: 'Саша' });
+    ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', playerCount: 3 });
+    ctrl.handleMessage('c1', { type: 'START_GAME' });
+
+    const gs = ctrl.getPersistedState().gameState!;
+    gs.phase = 'MAIN';
+    gs.currentPlayerIndex = 0;
+    gs.players[0].resources = { lumber: 2, brick: 0, wool: 0, grain: 0, ore: 0 };
+
+    ctrl.handleMessage('c1', {
+      type: 'PROPOSE_TRADE',
+      give: { ...zeroBundle(), lumber: 1 },
+      want: { ...zeroBundle(), brick: 1 },
+    });
+    expect(ctrl.getPersistedState().activeTrade).not.toBeNull();
+
+    // Seat 0 disconnects -> seat 1 becomes host and enables bot takeover
+    ctrl.handleDisconnect('c1');
+    ctrl.handleMessage('c2', { type: 'SET_BOT_TAKEOVER', seatIndex: 0, enabled: true });
+
+    expect(ctrl.getPersistedState().activeTrade).toBeNull();
+    expect(ctrl.getNextAlarmTimestamp()).not.toBeNull();
+  });
+
+  it('clears bot-proposed trade when human reclaims botTakeover seat and guards finishRejectedBotTrade (Review Critical #2)', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+    const w1 = findWelcome(ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Іван' }), 'c1');
+    ctrl.handleMessage('c2', { type: 'HELLO', nickname: 'Саша' });
+    ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', playerCount: 3 });
+    ctrl.handleMessage('c1', { type: 'START_GAME' });
+
+    const gs = ctrl.getPersistedState().gameState!;
+    gs.phase = 'MAIN';
+    gs.currentPlayerIndex = 0;
+    gs.players[0].resources = { lumber: 2, brick: 0, wool: 0, grain: 0, ore: 0 };
+    gs.players[2].resources = { lumber: 0, brick: 2, wool: 0, grain: 0, ore: 0 };
+
+    ctrl.handleDisconnect('c1');
+    ctrl.handleMessage('c2', { type: 'SET_BOT_TAKEOVER', seatIndex: 0, enabled: true });
+
+    // Bot takeover opened an expiring bot trade on seat 0
+    ctrl.getPersistedState().activeTrade = {
+      offerId: 'takeover-bot-offer',
+      proposerId: 0,
+      give: { ...zeroBundle(), lumber: 1 },
+      want: { ...zeroBundle(), brick: 1 },
+      responses: { 1: { kind: 'PENDING' } },
+      expiresAt: clock.now() + BOT_TRADE_TIMEOUT_MS,
+    };
+
+    // Original human reconnects -> clears botTakeover AND clears bot-proposed activeTrade
+    ctrl.handleMessage('c1-back', {
+      type: 'HELLO',
+      nickname: 'Іван',
+      playerToken: w1.playerToken,
+    });
+    expect(ctrl.buildPublicRoomSnapshot().seats[0].botTakeover).toBe(false);
+    expect(ctrl.getPersistedState().activeTrade).toBeNull();
+  });
+
+  it('pauses bot alarms when zero humans are connected and resumes when a human reconnects (Review Important #4)', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+    const w1 = findWelcome(ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Іван' }), 'c1');
+    ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', playerCount: 3 });
+    ctrl.handleMessage('c1', { type: 'START_GAME' });
+
+    const gs = ctrl.getPersistedState().gameState!;
+    gs.phase = 'MAIN';
+    gs.currentPlayerIndex = 1; // Bot's turn
+
+    // Only human disconnects -> next alarm must be IDLE_GC_MS, NOT a 2.2s bot step!
+    ctrl.handleDisconnect('c1');
+    expect(ctrl.getNextAlarmTimestamp()).toBe(clock.now() + IDLE_GC_MS);
+
+    // Human reconnects -> bot alarm resumes promptly
+    ctrl.handleMessage('c1-back', {
+      type: 'HELLO',
+      nickname: 'Іван',
+      playerToken: w1.playerToken,
+    });
+    const next = ctrl.getNextAlarmTimestamp();
+    expect(next).not.toBeNull();
+    expect(next!).toBeLessThan(clock.now() + 10_000);
+  });
+
+  it('resolves bot trade early when the last pending human disconnects (Review Important #7)', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+    ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Іван' });
+    ctrl.handleMessage('c2', { type: 'HELLO', nickname: 'Саша' });
+    ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', playerCount: 3 });
+    ctrl.handleMessage('c1', { type: 'START_GAME' });
+
+    const gs = ctrl.getPersistedState().gameState!;
+    gs.phase = 'MAIN';
+    gs.currentPlayerIndex = 2; // Bot seat
+    ctrl.getPersistedState().activeTrade = {
+      offerId: 'bot-offer-early',
+      proposerId: 2,
+      give: { ...zeroBundle(), wool: 1 },
+      want: { ...zeroBundle(), brick: 1 },
+      responses: { 0: { kind: 'REJECT' }, 1: { kind: 'PENDING' } },
+      expiresAt: clock.now() + BOT_TRADE_TIMEOUT_MS,
+    };
+
+    // Seat 1 (last pending human) disconnects -> bot trade immediately clears instead of stalling 15s
+    ctrl.handleDisconnect('c2');
+    expect(ctrl.getPersistedState().activeTrade).toBeNull();
+  });
+
+  it('replaces prior conn mapping cleanly inside restoreConnection (Review Important #3)', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+    const w1 = findWelcome(ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Іван' }), 'c1');
+
+    const restored = new RoomController('K7M4XP', ctrl.getPersistedState(), clock);
+    expect(restored.restoreConnection('old-conn', 0, w1.playerToken)).toBe(true);
+    expect(restored.restoreConnection('new-conn', 0, w1.playerToken)).toBe(true);
+    expect(restored.getSeatForConn('old-conn')).toBeNull();
+    expect(restored.getSeatForConn('new-conn')).toBe(0);
+  });
 });

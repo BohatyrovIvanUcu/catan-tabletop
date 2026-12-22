@@ -50,6 +50,12 @@ export function OnlineLobby(): React.JSX.Element | null {
   const t = (key: I18nKey, params?: Record<string, string | number>) =>
     translate(locale, key, params);
 
+  const translatedError = mpError
+    ? mpError.startsWith('mp.err.')
+      ? t(mpError as I18nKey)
+      : mpError
+    : null;
+
   if (!mpRoom) {
     return (
       <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center p-3 md:justify-start md:pl-12 lg:pl-16">
@@ -60,8 +66,16 @@ export function OnlineLobby(): React.JSX.Element | null {
           innerClassName="p-5 text-center"
         >
           <p className="font-headline text-headline-md font-bold text-ink">
-            {t('mp.connecting')}
+            {mpStatus === 'reconnecting' ? t('mp.reconnecting') : t('mp.connecting')}
           </p>
+          {translatedError && (
+            <div
+              role="alert"
+              className="mt-3 rounded-sm border border-crimson/70 bg-crimson/12 px-3 py-1.5 font-body text-label-sm font-bold text-crimson"
+            >
+              {translatedError}
+            </div>
+          )}
           <button
             type="button"
             onClick={leaveOnlineRoom}
@@ -89,12 +103,6 @@ export function OnlineLobby(): React.JSX.Element | null {
       void navigator.clipboard.writeText(text).then(() => setCopiedTarget(target));
     }
   };
-
-  const translatedError = mpError
-    ? mpError.startsWith('mp.err.')
-      ? t(mpError as I18nKey)
-      : mpError
-    : null;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center p-3 md:justify-start md:pl-10 lg:pl-14">

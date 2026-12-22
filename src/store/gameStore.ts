@@ -1312,10 +1312,16 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   leaveOnlineRoom(): void {
+    const keepSessionForRejoin = get().mpRoom?.status === 'playing';
+    const retainedSession = keepSessionForRejoin
+      ? (get().savedMpSession ?? loadMpSession())
+      : null;
     clearTransientTimers();
     resetTurnContext();
     activeMpClient?.disconnect(true);
-    clearMpSession();
+    if (!keepSessionForRejoin) {
+      clearMpSession();
+    }
     set({
       screen: 'menu',
       gameMode: 'offline',
@@ -1324,7 +1330,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       mpStatus: 'disconnected',
       mpError: null,
       activeOnlineTrade: null,
-      savedMpSession: null,
+      savedMpSession: retainedSession,
       gameState: null,
       interactionMode: 'idle',
       diceAnimation: null,
@@ -1376,6 +1382,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
             gameMode: 'online',
             screen: nextScreen,
             mpRoom: msg.room,
+            mpError: null,
             botSpeed: msg.room.settings.botSpeed,
             gameState: null,
             activeOnlineTrade: null,
@@ -1408,6 +1415,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
           gameMode: 'online',
           screen: nextScreen,
           mpRoom: msg.room,
+          mpError: null,
           botSpeed: msg.room.settings.botSpeed,
           gameState: msg.gameState,
           activeOnlineTrade: msg.activeTrade,

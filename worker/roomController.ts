@@ -208,6 +208,10 @@ export class RoomController {
     if (!seat || seat.kind !== 'human' || seat.playerToken !== playerToken) {
       return false;
     }
+    const prevConn = this.seatToConn.get(seatIndex);
+    if (prevConn && prevConn !== connId) {
+      this.connToSeat.delete(prevConn);
+    }
     this.connToSeat.set(connId, seatIndex);
     this.seatToConn.set(seatIndex, connId);
     seat.connected = true;
@@ -332,6 +336,7 @@ export class RoomController {
   }
 
   private needsBotStep(): boolean {
+    if (!this.hasConnectedHuman()) return false;
     if (this.state.status !== 'playing') return false;
     const gs = this.state.gameState;
     if (!gs || gs.phase === 'GAME_OVER') return false;
@@ -342,6 +347,18 @@ export class RoomController {
     }
 
     return this.isBotControlledSeat(gs.currentPlayerIndex);
+  }
+
+  private hasPendingHumanOnBotTrade(): boolean {
+    const trade = this.state.activeTrade;
+    if (!trade || trade.expiresAt === null) return false;
+    return this.state.seats.some(
+      (s) =>
+        s.seatIndex !== trade.proposerId &&
+        !this.isBotControlledSeat(s.seatIndex) &&
+        s.connected &&
+        trade.responses[s.seatIndex]?.kind === 'PENDING',
+    );
   }
 
   private scheduleBotStepAfterDelay(delayMs: number): void {
@@ -458,6 +475,14 @@ export class RoomController {
         this.seatToConn.set(existing.seatIndex, connId);
         existing.connected = true;
         existing.botTakeover = false;
+        // Cancel any in-flight bot-takeover trade on this seat so an alarm cannot trade for the returned human
+        if (
+          this.state.activeTrade &&
+          this.state.activeTrade.proposerId === existing.seatIndex &&
+          this.state.activeTrade.expiresAt !== null
+        ) {
+          this.state.activeTrade = null;
+        }
         if (this.state.status === 'lobby' && rawNickname.trim().length > 0) {
           existing.nickname = sanitizeNickname(
             rawNickname,
@@ -467,6 +492,8 @@ export class RoomController {
         this.migrateHostIfNeeded();
         if (!this.needsBotStep()) {
           this.state.botTurnReadyAt = null;
+        } else if (this.state.botTurnReadyAt === null) {
+          this.scheduleBotStepAfterDelay(this.getBotDelayMs());
         }
         this.touch();
         effects.push({
@@ -915,14 +942,7 @@ export class RoomController {
 
       // Human rejected bot offer
       trade.responses[seatIndex] = { kind: 'REJECT' };
-      const anyPendingHuman = this.state.seats.some(
-        (s) =>
-          s.seatIndex !== trade.proposerId &&
-          !this.isBotControlledSeat(s.seatIndex) &&
-          s.connected &&
-          trade.responses[s.seatIndex]?.kind === 'PENDING',
-      );
-      if (!anyPendingHuman) {
+      if (!this.hasPendingHumanOnBotTrade()) {
         return this.finishRejectedBotTrade();
       }
       this.touch();
@@ -1009,6 +1029,12 @@ export class RoomController {
     }
 
     target.botTakeover = enabled;
+    if (enabled && this.state.activeTrade?.proposerId === targetSeatIndex) {
+      this.state.activeTrade = null;
+    }
+    if (this.state.activeTrade?.expiresAt !== null && this.state.activeTrade !== null && !this.hasPendingHumanOnBotTrade()) {
+      return this.finishRejectedBotTrade();
+    }
     if (this.needsBotStep()) {
       this.scheduleBotStepAfterDelay(this.getBotDelayMs());
     } else {
@@ -1062,8 +1088,18 @@ export class RoomController {
     }
 
     this.migrateHostIfNeeded();
+    if (
+      this.state.activeTrade !== null &&
+      this.state.activeTrade.expiresAt !== null &&
+      !this.hasPendingHumanOnBotTrade()
+    ) {
+      const botTradeEffects = this.finishRejectedBotTrade();
+      return [{ kind: 'CLOSE', connId, code: 1000, reason: 'Left room' }, ...botTradeEffects];
+    }
     if (this.needsBotStep()) {
       this.scheduleBotStepAfterDelay(this.getBotDelayMs());
+    } else {
+      this.state.botTurnReadyAt = null;
     }
     this.touch();
 
@@ -1092,6 +1128,16 @@ export class RoomController {
     seat.connected = false;
 
     this.migrateHostIfNeeded();
+    if (
+      this.state.activeTrade !== null &&
+      this.state.activeTrade.expiresAt !== null &&
+      !this.hasPendingHumanOnBotTrade()
+    ) {
+      return this.finishRejectedBotTrade();
+    }
+    if (!this.hasConnectedHuman()) {
+      this.state.botTurnReadyAt = null;
+    }
     this.touch();
     return [{ kind: 'PERSIST' }, { kind: 'BROADCAST_STATE', events: [] }];
   }
@@ -1131,7 +1177,13 @@ export class RoomController {
     const trade = this.state.activeTrade;
     this.state.activeTrade = null;
 
-    if (!gs || !trade || gs.phase !== 'MAIN' || gs.currentPlayerIndex !== trade.proposerId) {
+    if (
+      !gs ||
+      !trade ||
+      gs.phase !== 'MAIN' ||
+      gs.currentPlayerIndex !== trade.proposerId ||
+      !this.isBotControlledSeat(trade.proposerId)
+    ) {
       this.scheduleBotStepAfterDelay(this.getBotDelayMs());
       this.touch();
       return [{ kind: 'PERSIST' }, { kind: 'BROADCAST_STATE', events: [] }];

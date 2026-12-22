@@ -116,6 +116,8 @@ export function TopBar({
   const gameMode = useGameStore((s) => s.gameMode);
   const localPlayerId = useGameStore((s) => s.localPlayerId);
   const mpStatus = useGameStore((s) => s.mpStatus);
+  const mpError = useGameStore((s) => s.mpError);
+  const clearMpError = useGameStore((s) => s.clearMpError);
   const mpRoom = useGameStore((s) => s.mpRoom);
   const locale = useGameStore((s) => s.locale);
   const interactionMode = useGameStore((s) => s.interactionMode);
@@ -308,6 +310,24 @@ export function TopBar({
           >
             <WifiOff className="h-3.5 w-3.5 animate-pulse" />
             <span>{t('mp.reconnecting')}</span>
+          </div>
+        )}
+        {gameMode === 'online' && mpError && (
+          <div
+            role="alert"
+            className="inline-flex max-w-[20rem] items-center gap-2 rounded-sm border border-gold-bright bg-crimson px-2.5 py-1 font-body text-label-sm font-bold text-vellum shadow-md"
+          >
+            <span className="truncate">
+              {mpError.startsWith('mp.err.') ? t(mpError as I18nKey) : mpError}
+            </span>
+            <button
+              type="button"
+              onClick={clearMpError}
+              aria-label={t('action.close')}
+              className="shrink-0 cursor-pointer rounded-sm p-0.5 text-vellum/90 hover:text-gold-bright"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
         )}
         <div className="bg-forest-tapestry bevel-gold flex max-w-[18rem] items-center gap-2 rounded-md border-2 border-gold px-2.5 py-1.5 text-vellum 2xl:max-w-[24rem]">
