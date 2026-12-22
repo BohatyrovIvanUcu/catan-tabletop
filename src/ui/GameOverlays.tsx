@@ -1,0 +1,813 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeftRight,
+  Check,
+  Home,
+  Minus,
+  Plus,
+  RotateCcw,
+  Trophy,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import {
+  canAfford,
+  getRobberStealVictims,
+  getTotalResourceCount,
+  getTotalVP,
+} from '../engine/rules.ts';
+import {
+  RESOURCE_TYPES,
+  type ResourceBundle,
+  type ResourceType,
+} from '../engine/types.ts';
+import { translate, type I18nKey } from '../i18n/index.ts';
+import { useGameStore } from '../store/gameStore.ts';
+import { RESOURCE_CARD_META, ResourceBundlePills } from './HandAndActions.tsx';
+import {
+  createMatchSeed,
+  getPlayerDisplayName,
+  PLAYER_COLOR_STYLES,
+} from './MainMenu.tsx';
+
+interface GameOverlaysProps {
+  activeDevModal: 'year_of_plenty' | 'monopoly' | null;
+  onCloseDevModal: () => void;
+  pauseMenuOpen: boolean;
+  onClosePauseMenu: () => void;
+}
+
+function createZeroBundle(): ResourceBundle {
+  return { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 };
+}
+
+export function GameOverlays({
+  activeDevModal,
+  onCloseDevModal,
+  pauseMenuOpen,
+  onClosePauseMenu,
+}: GameOverlaysProps): React.JSX.Element | null {
+  const gameState = useGameStore((s) => s.gameState);
+  const locale = useGameStore((s) => s.locale);
+  const muted = useGameStore((s) => s.muted);
+  const incomingBotTrade = useGameStore((s) => s.incomingBotTrade);
+  const dispatchHumanAction = useGameStore((s) => s.dispatchHumanAction);
+  const respondToIncomingBotTrade = useGameStore((s) => s.respondToIncomingBotTrade);
+  const startNewGame = useGameStore((s) => s.startNewGame);
+  const returnToMenu = useGameStore((s) => s.returnToMenu);
+  const setLocale = useGameStore((s) => s.setLocale);
+  const toggleMute = useGameStore((s) => s.toggleMute);
+
+  const [discardBundle, setDiscardBundle] = useState<ResourceBundle>(createZeroBundle);
+  const [yopSelected, setYopSelected] = useState<ResourceType[]>([]);
+  const [monopolyResource, setMonopolyResource] = useState<ResourceType>('lumber');
+
+  const human = gameState?.players.find((p) => p.isHuman) ?? null;
+
+  useEffect(() => {
+    setDiscardBundle(createZeroBundle());
+  }, [gameState?.phase, gameState?.turnNumber]);
+
+  useEffect(() => {
+    if (activeDevModal === 'year_of_plenty') {
+      setYopSelected([]);
+    } else if (activeDevModal === 'monopoly') {
+      setMonopolyResource('lumber');
+    }
+  }, [activeDevModal]);
+
+  const humanPendingDiscard = Boolean(
+    gameState &&
+      human &&
+      gameState.phase === 'DISCARD' &&
+      gameState.pendingDiscardPlayerIds.includes(human.id),
+  );
+
+  const humanStealActive = Boolean(
+    gameState &&
+      human &&
+      gameState.phase === 'STEAL' &&
+      gameState.players[gameState.currentPlayerIndex]?.id === human.id,
+  );
+
+  const stealVictims = useMemo(() => {
+    if (!gameState || !human || !humanStealActive) return [];
+    return getRobberStealVictims(gameState, human.id, gameState.robberHexId);
+  }, [gameState, human, humanStealActive]);
+
+  if (!gameState || !human) return null;
+
+  const t = (key: I18nKey, params?: Record<string, string | number>) =>
+    translate(locale, key, params);
+
+  const handleRestartSameConfig = () => {
+    onClosePauseMenu();
+    startNewGame({
+      ...gameState.config,
+      players: gameState.config.players.map((p) => ({ ...p })),
+      seed: createMatchSeed(),
+    });
+  };
+
+  // 1. Victory Summary (GAME_OVER)
+  if (gameState.phase === 'GAME_OVER') {
+    const winnerId = gameState.winnerId ?? gameState.currentPlayerIndex;
+    const winner = gameState.players[winnerId];
+    const winnerStyle = PLAYER_COLOR_STYLES[winner.color];
+    const winnerTotalVp = getTotalVP(gameState, winner.id);
+
+    const playerStats = gameState.players.map((p) => {
+      let settlements = 0;
+      let cities = 0;
+      for (const v of gameState.board.vertices) {
+        if (v.building?.playerId === p.id) {
+          if (v.building.kind === 'city') cities += 1;
+          else settlements += 1;
+        }
+      }
+      const vpCards = p.devCards.filter((c) => c.type === 'victory_point').length;
+      return {
+        player: p,
+        settlements,
+        cities,
+        roadLength: gameState.longestRoadLengths[p.id] ?? 0,
+        knights: p.playedKnights,
+        vpCards,
+        hasLongestRoad: gameState.longestRoadHolder === p.id,
+        hasLargestArmy: gameState.largestArmyHolder === p.id,
+        totalVp: getTotalVP(gameState, p.id),
+      };
+    });
+
+    return (
+      <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#2C241E]/35 p-4 backdrop-blur-[3px]">
+        <section
+          aria-label={t('victory.title')}
+          className="paper-modal animate-soft-in w-full max-w-2xl rounded-3xl p-6 sm:p-7"
+        >
+          <div className="flex flex-col items-center text-center">
+            <div
+              className="flex h-14 w-14 items-center justify-center rounded-2xl border-2 shadow-md"
+              style={{
+                backgroundColor: winnerStyle.softBg,
+                borderColor: winnerStyle.border,
+              }}
+            >
+              <Trophy className="h-7 w-7 text-[#C8922E]" />
+            </div>
+            <h2 className="mt-3 text-2xl font-extrabold text-[#2C241E]">
+              {t('victory.title')}
+            </h2>
+            <p className="mt-1 text-sm font-semibold text-[#5A4E44]">
+              {t('victory.winnerBanner', {
+                player: getPlayerDisplayName(winner, locale),
+                count: winnerTotalVp,
+              })}
+            </p>
+            <div className="mt-2 rounded-full bg-[#EFE5D2] px-3 py-1 text-xs font-semibold text-[#6E6155] tabular-nums">
+              {t('victory.statTurns')}: {gameState.turnNumber}
+            </div>
+          </div>
+
+          <div className="mt-5">
+            <h3 className="mb-2 text-xs font-bold tracking-wider text-[#6E6155] uppercase">
+              {t('victory.statsTitle')}
+            </h3>
+            <div className="paper-scroll overflow-x-auto rounded-2xl border border-[#D8CBB8]/75 bg-[#FAF4E8]/85">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#D8CBB8]/70 text-[#6E6155]">
+                    <th className="px-3 py-2.5 font-bold" />
+                    <th className="px-2 py-2.5 text-center font-bold">
+                      {t('victory.statSettlements')}
+                    </th>
+                    <th className="px-2 py-2.5 text-center font-bold">
+                      {t('victory.statCities')}
+                    </th>
+                    <th className="px-2 py-2.5 text-center font-bold">
+                      {t('victory.statRoads')}
+                    </th>
+                    <th className="px-2 py-2.5 text-center font-bold">
+                      {t('victory.statKnights')}
+                    </th>
+                    <th className="px-2 py-2.5 text-center font-bold">
+                      {t('victory.statVpCards')}
+                    </th>
+                    <th className="px-2 py-2.5 text-center font-bold">
+                      {t('victory.statLongestRoad')}
+                    </th>
+                    <th className="px-2 py-2.5 text-center font-bold">
+                      {t('victory.statLargestArmy')}
+                    </th>
+                    <th className="px-3 py-2.5 text-right font-bold">
+                      {t('victory.statTotalVp')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#D8CBB8]/50">
+                  {playerStats.map((row) => {
+                    const st = PLAYER_COLOR_STYLES[row.player.color];
+                    const isWinner = row.player.id === winner.id;
+                    return (
+                      <tr
+                        key={row.player.id}
+                        className={isWinner ? 'bg-[#DFB448]/15 font-semibold' : ''}
+                      >
+                        <td className="px-3 py-2.5">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="h-3 w-3 shrink-0 rounded-full border"
+                              style={{
+                                backgroundColor: st.hex,
+                                borderColor: st.border,
+                              }}
+                            />
+                            <span className="font-bold text-[#2C241E]">
+                              {getPlayerDisplayName(row.player, locale)}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-2 py-2.5 text-center tabular-nums">
+                          {row.settlements}
+                        </td>
+                        <td className="px-2 py-2.5 text-center tabular-nums">
+                          {row.cities}
+                        </td>
+                        <td className="px-2 py-2.5 text-center tabular-nums">
+                          {row.roadLength}
+                        </td>
+                        <td className="px-2 py-2.5 text-center tabular-nums">
+                          {row.knights}
+                        </td>
+                        <td className="px-2 py-2.5 text-center tabular-nums">
+                          {row.vpCards}
+                        </td>
+                        <td className="px-2 py-2.5 text-center tabular-nums">
+                          {row.hasLongestRoad ? '+2' : '—'}
+                        </td>
+                        <td className="px-2 py-2.5 text-center tabular-nums">
+                          {row.hasLargestArmy ? '+2' : '—'}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-extrabold text-[#2C241E] tabular-nums">
+                          {row.totalVp}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-wrap justify-end gap-3">
+            <button
+              type="button"
+              onClick={returnToMenu}
+              className="paper-btn-secondary inline-flex cursor-pointer items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold"
+            >
+              <Home className="h-4 w-4" />
+              <span>{t('victory.mainMenu')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleRestartSameConfig}
+              className="paper-btn-primary inline-flex cursor-pointer items-center gap-2 rounded-2xl px-5 py-2.5 text-xs font-bold"
+            >
+              <RotateCcw className="h-4 w-4" />
+              <span>{t('victory.playAgain')}</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  // 2. Discard-on-7 Modal
+  const requiredDiscard = Math.floor(getTotalResourceCount(human.resources) / 2);
+  const selectedDiscard = getTotalResourceCount(discardBundle);
+
+  // 3. Year of Plenty stock calculations
+  const totalBank = getTotalResourceCount(gameState.bank);
+  const yopTargetCount = Math.min(2, totalBank);
+  const yopPickedCountFor = (res: ResourceType) =>
+    yopSelected.filter((r) => r === res).length;
+
+  return (
+    <>
+      {/* Non-blocking Incoming Bot Trade Card (bottom-right above actions) */}
+      {incomingBotTrade !== null && !pauseMenuOpen && (
+        <aside
+          aria-label={t('trade.incomingTitle')}
+          className="paper-modal animate-soft-in pointer-events-auto fixed bottom-24 right-3 z-30 w-80 rounded-2xl p-3.5 sm:bottom-28 sm:right-4"
+        >
+          {(() => {
+            const bot = gameState.players[incomingBotTrade.botId];
+            if (!bot) return null;
+            const style = PLAYER_COLOR_STYLES[bot.color];
+            const humanCanAccept = canAfford(human.resources, incomingBotTrade.want);
+            return (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ArrowLeftRight className="h-4 w-4 text-[#C8922E]" />
+                    <span className="text-xs font-bold text-[#2C241E]">
+                      {t('trade.incomingTitle')}
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#5A4E44]">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full border"
+                      style={{
+                        backgroundColor: style.hex,
+                        borderColor: style.border,
+                      }}
+                    />
+                    {getPlayerDisplayName(bot, locale)}
+                  </span>
+                </div>
+
+                <p className="text-[11px] text-[#6E6155]">
+                  {t('trade.incomingPrompt', {
+                    player: getPlayerDisplayName(bot, locale),
+                  })}
+                </p>
+
+                <div className="space-y-1.5 rounded-xl border border-[#D8CBB8]/65 bg-[#F8F1E4]/85 p-2.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-bold text-[#C8433A]">{t('trade.youGive')}:</span>
+                    <ResourceBundlePills bundle={incomingBotTrade.want} locale={locale} />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-bold text-[#2F6343]">{t('trade.youWant')}:</span>
+                    <ResourceBundlePills bundle={incomingBotTrade.give} locale={locale} />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => respondToIncomingBotTrade(false)}
+                    className="paper-btn-secondary cursor-pointer rounded-xl px-3 py-1.5 text-xs font-bold"
+                  >
+                    {t('trade.rejectOffer')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!humanCanAccept}
+                    onClick={() => respondToIncomingBotTrade(true)}
+                    className="paper-btn-forest cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    {t('trade.acceptOffer')}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+        </aside>
+      )}
+
+      {/* DISCARD Modal */}
+      {humanPendingDiscard && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#2C241E]/30 p-4 backdrop-blur-[2px]">
+          <section
+            aria-label={t('discard.title')}
+            className="paper-modal animate-soft-in w-full max-w-md rounded-3xl p-5 sm:p-6"
+          >
+            <h2 className="text-lg font-bold text-[#2C241E]">{t('discard.title')}</h2>
+            <p className="mt-1 text-xs text-[#6E6155]">
+              {t('discard.prompt', { count: requiredDiscard })}
+            </p>
+
+            <div className="mt-4 space-y-2.5">
+              {RESOURCE_TYPES.map((res) => {
+                const meta = RESOURCE_CARD_META[res];
+                const maxOwned = human.resources[res];
+                const current = discardBundle[res];
+                return (
+                  <div
+                    key={res}
+                    className="flex items-center justify-between rounded-2xl border border-[#D8CBB8]/70 bg-[#F8F1E4]/80 px-3 py-2"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <img
+                        src={meta.image}
+                        alt=""
+                        className="h-9 w-7 rounded-md object-cover"
+                      />
+                      <div>
+                        <div className="text-xs font-bold text-[#2C241E]">
+                          {t(meta.labelKey)}
+                        </div>
+                        <div className="tabular-nums text-[11px] text-[#6E6155]">
+                          {maxOwned}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={current <= 0}
+                        onClick={() =>
+                          setDiscardBundle((prev) => ({
+                            ...prev,
+                            [res]: Math.max(0, prev[res] - 1),
+                          }))
+                        }
+                        className="paper-btn-secondary flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="tabular-nums w-6 text-center text-sm font-bold">
+                        {current}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={
+                          current >= maxOwned || selectedDiscard >= requiredDiscard
+                        }
+                        onClick={() =>
+                          setDiscardBundle((prev) => ({
+                            ...prev,
+                            [res]: Math.min(maxOwned, prev[res] + 1),
+                          }))
+                        }
+                        className="paper-btn-secondary flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-4 flex items-center justify-between">
+              <span className="tabular-nums text-xs font-bold text-[#5A4E44]">
+                {t('discard.progress', {
+                  selected: selectedDiscard,
+                  required: requiredDiscard,
+                })}
+              </span>
+              <button
+                type="button"
+                disabled={selectedDiscard !== requiredDiscard}
+                onClick={() =>
+                  dispatchHumanAction({
+                    type: 'DISCARD_RESOURCES',
+                    playerId: human.id,
+                    resources: discardBundle,
+                  })
+                }
+                className="paper-btn-primary cursor-pointer rounded-xl px-4 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {t('discard.confirm')}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* STEAL Victim Modal */}
+      {humanStealActive && stealVictims.length > 0 && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#2C241E]/30 p-4 backdrop-blur-[2px]">
+          <section
+            aria-label={t('steal.title')}
+            className="paper-modal animate-soft-in w-full max-w-sm rounded-3xl p-5 sm:p-6"
+          >
+            <h2 className="text-lg font-bold text-[#2C241E]">{t('steal.title')}</h2>
+            <p className="mt-1 text-xs text-[#6E6155]">{t('steal.prompt')}</p>
+
+            <div className="mt-4 space-y-2">
+              {stealVictims.map((vid) => {
+                const victim = gameState.players[vid];
+                const style = PLAYER_COLOR_STYLES[victim.color];
+                const cardsCount = getTotalResourceCount(victim.resources);
+                return (
+                  <button
+                    key={vid}
+                    type="button"
+                    onClick={() =>
+                      dispatchHumanAction({ type: 'STEAL_CARD', victimId: vid })
+                    }
+                    className="paper-btn-secondary flex w-full cursor-pointer items-center justify-between rounded-2xl px-4 py-3 text-left"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className="h-3.5 w-3.5 rounded-full border"
+                        style={{
+                          backgroundColor: style.hex,
+                          borderColor: style.border,
+                        }}
+                      />
+                      <span className="text-sm font-bold text-[#2C241E]">
+                        {getPlayerDisplayName(victim, locale)}
+                      </span>
+                    </div>
+                    <span className="tabular-nums text-xs font-semibold text-[#6E6155]">
+                      {t('steal.cardsInHand', { count: cardsCount })}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* Year of Plenty Modal */}
+      {activeDevModal === 'year_of_plenty' && gameState.phase === 'MAIN' && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#2C241E]/30 p-4 backdrop-blur-[2px]"
+          onClick={onCloseDevModal}
+        >
+          <section
+            aria-label={t('yearOfPlenty.title')}
+            onClick={(e) => e.stopPropagation()}
+            className="paper-modal animate-soft-in w-full max-w-md rounded-3xl p-5 sm:p-6"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-[#2C241E]">
+                {t('yearOfPlenty.title')}
+              </h2>
+              <button
+                type="button"
+                onClick={onCloseDevModal}
+                aria-label={t('action.close')}
+                className="cursor-pointer rounded-xl p-1.5 text-[#6E6155] hover:bg-[#EFE5D2]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-[#6E6155]">{t('yearOfPlenty.prompt')}</p>
+
+            <div className="mt-4 grid grid-cols-5 gap-2">
+              {RESOURCE_TYPES.map((res) => {
+                const meta = RESOURCE_CARD_META[res];
+                const picked = yopPickedCountFor(res);
+                const stockLeft = gameState.bank[res] - picked;
+                const canAdd =
+                  yopSelected.length < yopTargetCount && stockLeft >= 1;
+
+                return (
+                  <div
+                    key={res}
+                    className={`flex flex-col items-center rounded-2xl border p-2 ${
+                      picked > 0
+                        ? 'border-[#2F6343] bg-[#F1F8F3]'
+                        : 'border-[#D8CBB8] bg-[#F8F1E4]/80'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      disabled={!canAdd}
+                      onClick={() => setYopSelected((prev) => [...prev, res])}
+                      className="flex w-full cursor-pointer flex-col items-center disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <img
+                        src={meta.image}
+                        alt={t(meta.labelKey)}
+                        className="h-12 w-10 rounded-lg object-cover"
+                      />
+                      <span className="mt-1 truncate text-[11px] font-bold text-[#2C241E]">
+                        {t(meta.labelKey)}
+                      </span>
+                    </button>
+                    <span className="tabular-nums text-[10px] text-[#6E6155]">
+                      {gameState.bank[res]}
+                    </span>
+                    {picked > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const idx = yopSelected.lastIndexOf(res);
+                          if (idx >= 0) {
+                            setYopSelected((prev) => prev.filter((_, i) => i !== idx));
+                          }
+                        }}
+                        className="mt-1 cursor-pointer rounded-md bg-[#2F6343] px-2 py-0.5 text-[10px] font-bold text-white"
+                      >
+                        ×{picked}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-4 flex items-center justify-between">
+              <span className="tabular-nums text-xs font-bold text-[#5A4E44]">
+                {t('yearOfPlenty.selected', { selected: yopSelected.length })}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={onCloseDevModal}
+                  className="paper-btn-secondary cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold"
+                >
+                  {t('action.cancel')}
+                </button>
+                <button
+                  type="button"
+                  disabled={yopSelected.length !== yopTargetCount}
+                  onClick={() => {
+                    const r1 = yopSelected[0] ?? 'lumber';
+                    const r2 = yopSelected[1] ?? null;
+                    dispatchHumanAction({
+                      type: 'PLAY_DEV_CARD',
+                      card: 'year_of_plenty',
+                      resource1: r1,
+                      resource2: r2,
+                    });
+                    onCloseDevModal();
+                  }}
+                  className="paper-btn-forest cursor-pointer rounded-xl px-4 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {t('action.confirm')}
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* Monopoly Modal */}
+      {activeDevModal === 'monopoly' && gameState.phase === 'MAIN' && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#2C241E]/30 p-4 backdrop-blur-[2px]"
+          onClick={onCloseDevModal}
+        >
+          <section
+            aria-label={t('monopoly.title')}
+            onClick={(e) => e.stopPropagation()}
+            className="paper-modal animate-soft-in w-full max-w-md rounded-3xl p-5 sm:p-6"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-[#2C241E]">{t('monopoly.title')}</h2>
+              <button
+                type="button"
+                onClick={onCloseDevModal}
+                aria-label={t('action.close')}
+                className="cursor-pointer rounded-xl p-1.5 text-[#6E6155] hover:bg-[#EFE5D2]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-[#6E6155]">{t('monopoly.prompt')}</p>
+
+            <div className="mt-4 grid grid-cols-5 gap-2">
+              {RESOURCE_TYPES.map((res) => {
+                const meta = RESOURCE_CARD_META[res];
+                const selected = monopolyResource === res;
+                return (
+                  <button
+                    key={res}
+                    type="button"
+                    onClick={() => setMonopolyResource(res)}
+                    className={`relative flex cursor-pointer flex-col items-center rounded-2xl border p-2 transition-all ${
+                      selected
+                        ? 'border-[#C8433A] bg-[#FCF4EC] ring-2 ring-[#C8433A]/35'
+                        : 'border-[#D8CBB8] bg-[#F8F1E4]/80 hover:bg-[#F2E9D6]'
+                    }`}
+                  >
+                    {selected && (
+                      <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#C8433A] text-white">
+                        <Check className="h-2.5 w-2.5 stroke-[3]" />
+                      </span>
+                    )}
+                    <img
+                      src={meta.image}
+                      alt={t(meta.labelKey)}
+                      className="h-12 w-10 rounded-lg object-cover"
+                    />
+                    <span className="mt-1.5 truncate text-[11px] font-bold text-[#2C241E]">
+                      {t(meta.labelKey)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={onCloseDevModal}
+                className="paper-btn-secondary cursor-pointer rounded-xl px-3.5 py-2 text-xs font-bold"
+              >
+                {t('action.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  dispatchHumanAction({
+                    type: 'PLAY_DEV_CARD',
+                    card: 'monopoly',
+                    resource: monopolyResource,
+                  });
+                  onCloseDevModal();
+                }}
+                className="paper-btn-primary cursor-pointer rounded-xl px-4 py-2 text-xs font-bold"
+              >
+                {t('action.confirm')}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* Pause / In-Game Menu Modal */}
+      {pauseMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center bg-[#2C241E]/35 p-4 backdrop-blur-[2px]"
+          onClick={onClosePauseMenu}
+        >
+          <section
+            aria-label={t('menu.pauseTitle')}
+            onClick={(e) => e.stopPropagation()}
+            className="paper-modal animate-soft-in w-full max-w-xs rounded-3xl p-6"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-[#2C241E]">
+                {t('menu.pauseTitle')}
+              </h2>
+              <button
+                type="button"
+                onClick={onClosePauseMenu}
+                aria-label={t('action.close')}
+                className="cursor-pointer rounded-xl p-1.5 text-[#6E6155] hover:bg-[#EFE5D2]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-2.5">
+              <button
+                type="button"
+                onClick={onClosePauseMenu}
+                className="paper-btn-forest w-full cursor-pointer rounded-2xl px-4 py-2.5 text-sm font-bold"
+              >
+                {t('menu.resumeGame')}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleRestartSameConfig}
+                className="paper-btn-secondary flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>{t('menu.restartGame')}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClosePauseMenu();
+                  returnToMenu();
+                }}
+                className="paper-btn-secondary flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold"
+              >
+                <Home className="h-4 w-4" />
+                <span>{t('menu.backToMenu')}</span>
+              </button>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between border-t border-[#D8CBB8]/65 pt-4">
+              <button
+                type="button"
+                onClick={toggleMute}
+                className="paper-btn-secondary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
+              >
+                {muted ? (
+                  <VolumeX className="h-3.5 w-3.5 text-[#C8433A]" />
+                ) : (
+                  <Volume2 className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {muted ? t('controls.unmuteTooltip') : t('controls.muteTooltip')}
+                </span>
+              </button>
+
+              <div className="inline-flex rounded-xl border border-[#D8CBB8] bg-[#F2E9D8] p-0.5 text-xs font-bold">
+                {(['ua', 'en'] as const).map((lang) => (
+                  <button
+                    key={lang}
+                    type="button"
+                    onClick={() => setLocale(lang)}
+                    className={`cursor-pointer rounded-lg px-2.5 py-1 uppercase ${
+                      locale === lang
+                        ? 'bg-[#2C241E] text-[#FCF8F0]'
+                        : 'text-[#6E6155]'
+                    }`}
+                  >
+                    {lang}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}

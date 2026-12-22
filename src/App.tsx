@@ -1,11 +1,118 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { translate } from './i18n/index.ts';
 import { TabletopCanvas } from './scene/TabletopCanvas';
+import { useGameStore } from './store/gameStore.ts';
+import { EventFeedAndCostCard } from './ui/EventFeedAndCostCard.tsx';
+import { GameOverlays } from './ui/GameOverlays.tsx';
+import { HandAndActions } from './ui/HandAndActions.tsx';
+import { MainMenu } from './ui/MainMenu.tsx';
+import { TopBar } from './ui/TopBar.tsx';
+import { TradeModal } from './ui/TradeModal.tsx';
 
 export function App(): React.JSX.Element {
+  const screen = useGameStore((s) => s.screen);
+  const locale = useGameStore((s) => s.locale);
+  const gameState = useGameStore((s) => s.gameState);
+  const interactionMode = useGameStore((s) => s.interactionMode);
+  const tradeModalOpen = useGameStore((s) => s.tradeModalOpen);
+  const initApp = useGameStore((s) => s.initApp);
+  const setInteractionMode = useGameStore((s) => s.setInteractionMode);
+  const setTradeModalOpen = useGameStore((s) => s.setTradeModalOpen);
+
+  const [activeDevModal, setActiveDevModal] = useState<
+    'year_of_plenty' | 'monopoly' | null
+  >(null);
+  const [pauseMenuOpen, setPauseMenuOpen] = useState(false);
+
+  useEffect(() => {
+    void initApp();
+  }, [initApp]);
+
+  useEffect(() => {
+    document.documentElement.lang = locale === 'ua' ? 'uk' : 'en';
+    document.title = translate(locale, 'app.title');
+  }, [locale]);
+
+  useEffect(() => {
+    if (screen !== 'playing') {
+      setActiveDevModal(null);
+      setPauseMenuOpen(false);
+    }
+  }, [screen]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+
+      if (activeDevModal !== null) {
+        setActiveDevModal(null);
+        return;
+      }
+
+      if (tradeModalOpen) {
+        setTradeModalOpen(false);
+        return;
+      }
+
+      if (
+        gameState?.phase === 'MAIN' &&
+        (interactionMode === 'build_road' ||
+          interactionMode === 'build_settlement' ||
+          interactionMode === 'build_city')
+      ) {
+        setInteractionMode('idle');
+        return;
+      }
+
+      if (pauseMenuOpen) {
+        setPauseMenuOpen(false);
+        return;
+      }
+
+      if (screen === 'playing' && gameState && gameState.phase !== 'GAME_OVER') {
+        setPauseMenuOpen(true);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    activeDevModal,
+    tradeModalOpen,
+    gameState,
+    interactionMode,
+    pauseMenuOpen,
+    screen,
+    setInteractionMode,
+    setTradeModalOpen,
+  ]);
+
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-stone-950 text-stone-100">
-      <h1 className="sr-only">Catan Tabletop</h1>
+    <main className="relative h-screen w-screen overflow-hidden bg-[#261C14] text-[#2C241E]">
+      <h1 className="sr-only">{translate(locale, 'app.title')}</h1>
+
+      {/* Permanent 3D Tabletop Canvas underneath menu and HUD */}
       <TabletopCanvas />
+
+      {screen === 'menu' ? (
+        <MainMenu />
+      ) : (
+        <>
+          <TopBar onOpenPauseMenu={() => setPauseMenuOpen(true)} />
+          <EventFeedAndCostCard />
+          <HandAndActions
+            onOpenYearOfPlenty={() => setActiveDevModal('year_of_plenty')}
+            onOpenMonopoly={() => setActiveDevModal('monopoly')}
+          />
+          <TradeModal />
+          <GameOverlays
+            activeDevModal={activeDevModal}
+            onCloseDevModal={() => setActiveDevModal(null)}
+            pauseMenuOpen={pauseMenuOpen}
+            onClosePauseMenu={() => setPauseMenuOpen(false)}
+          />
+        </>
+      )}
     </main>
   );
 }

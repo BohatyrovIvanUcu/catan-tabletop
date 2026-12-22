@@ -1,5 +1,26 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --color-ink: #2C241E;
+  --color-ink-muted: #6E6155;
+  --color-parchment: #FCF8F0;
+  --color-parchment-border: #D8CBB8;
+  --color-terracotta: #C8433A;
+  --color-cobalt: #2E6DA8;
+  --color-ochre: #E0862B;
+  --color-ivory: #EAE2D3;
+  --color-forest: #2F6343;
+  --color-gold: #C8922E;
+}
+
+:root {
+  color-scheme: light;
+  font-family: var(--font-sans);
+  color: #2C241E;
+  background-color: #261C14;
+}
+
 html,
 body,
 #root {
@@ -8,4 +29,134 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.paper-glass {
+  background: rgba(252, 248, 240, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(182, 162, 134, 0.45);
+  box-shadow:
+    0 12px 30px -8px rgba(44, 36, 30, 0.18),
+    0 2px 6px rgba(44, 36, 30, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  color: #2C241E;
+}
+
+.paper-modal {
+  background: rgba(253, 250, 244, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(182, 162, 134, 0.55);
+  box-shadow:
+    0 24px 56px -12px rgba(44, 36, 30, 0.28),
+    0 4px 12px rgba(44, 36, 30, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  color: #2C241E;
+}
+
+.paper-pill {
+  background: rgba(252, 248, 240, 0.84);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(182, 162, 134, 0.42);
+  box-shadow:
+    0 6px 18px -4px rgba(44, 36, 30, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  color: #2C241E;
+}
+
+.paper-btn-secondary {
+  background: rgba(244, 236, 222, 0.85);
+  border: 1px solid rgba(182, 162, 134, 0.55);
+  color: #2C241E;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.paper-btn-secondary:hover:not(:disabled) {
+  background: rgba(250, 244, 233, 0.98);
+  border-color: rgba(154, 131, 101, 0.7);
+  box-shadow: 0 4px 12px -2px rgba(44, 36, 30, 0.12);
+}
+
+.paper-btn-primary {
+  background: linear-gradient(180deg, #D05248 0%, #B93B32 100%);
+  border: 1px solid rgba(145, 39, 31, 0.7);
+  color: #FFFDF9;
+  box-shadow:
+    0 6px 16px -4px rgba(185, 59, 50, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: filter 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.paper-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow:
+    0 8px 20px -4px rgba(185, 59, 50, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.paper-btn-forest {
+  background: linear-gradient(180deg, #3A7652 0%, #2B5B3E 100%);
+  border: 1px solid rgba(32, 74, 49, 0.72);
+  color: #FFFDF9;
+  box-shadow:
+    0 6px 16px -4px rgba(47, 99, 67, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  transition: filter 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.paper-btn-forest:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow:
+    0 8px 20px -4px rgba(47, 99, 67, 0.46),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.paper-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.paper-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.paper-scroll::-webkit-scrollbar-thumb {
+  background: rgba(162, 141, 114, 0.45);
+  border-radius: 9999px;
+}
+
+.paper-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(140, 119, 93, 0.7);
+}
+
+@keyframes activeTurnPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(200, 146, 46, 0.45), 0 8px 20px -6px rgba(44, 36, 30, 0.16);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(200, 146, 46, 0.75), 0 10px 24px -6px rgba(200, 146, 46, 0.25);
+  }
+}
+
+.active-turn-ring {
+  animation: activeTurnPulse 2.2s ease-in-out infinite;
+}
+
+@keyframes softFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-soft-in {
+  animation: softFadeIn 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
