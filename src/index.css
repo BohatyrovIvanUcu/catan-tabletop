@@ -113,9 +113,9 @@ body,
     --artisan-focus-ring: #8C231D;
     background-color: #FAF1DE;
     background-image:
-      linear-gradient(rgba(250, 241, 222, 0.88), rgba(244, 230, 202, 0.90)),
+      linear-gradient(rgba(250, 241, 222, 0.06), rgba(242, 228, 200, 0.14)),
       url('/patterns/cozy_parchment_pattern.webp');
-    background-size: 260px 260px;
+    background-size: 384px 384px;
     background-repeat: repeat;
   }
 
@@ -174,9 +174,10 @@ body,
   .artisan-btn-vellum {
     background-color: #FAF1DE;
     background-image:
-      linear-gradient(rgba(250, 241, 222, 0.90), rgba(242, 228, 200, 0.92)),
+      linear-gradient(rgba(250, 241, 222, 0.12), rgba(238, 222, 192, 0.24)),
       url('/patterns/cozy_parchment_pattern.webp');
-    background-size: 260px 260px;
+    background-size: 384px 384px;
+    background-repeat: repeat;
     border: 1px solid #C8963E;
     color: #241912;
     box-shadow:
@@ -188,7 +189,7 @@ body,
 
   .artisan-btn-vellum:hover:not(:disabled) {
     background-image:
-      linear-gradient(rgba(239, 224, 196, 0.94), rgba(232, 214, 180, 0.96)),
+      linear-gradient(rgba(239, 224, 196, 0.38), rgba(228, 208, 170, 0.48)),
       url('/patterns/cozy_parchment_pattern.webp');
     border-color: #B4822D;
     box-shadow:
