@@ -1,0 +1,45 @@
+# Hexagonal coastal sea frame surrounding the 19 pointy-top Catan hexes
+# Flat-top outer frame (R=5.95) matching Kosmos board silhouette with ample water margin for harbors
+# Water surface at z = 0.09 (y_gltf = 0.09), beveled wood rim
+# Exact 19 pointy-top hex cutouts at x = sqrt(3)*(q + r/2), y_sculta = -1.5*r
+
+_hex_cut = cyl(0.995, 0.80, segs=6, z0=-0.20) | rot(0, 0, 30)
+_centers = [
+  (sqrt(3) * (q - 1.0), 3.0, 0.0) for q in range(0, 3)
+] + [
+  (sqrt(3) * (q - 0.5), 1.5, 0.0) for q in range(-1, 3)
+] + [
+  (sqrt(3) * q, 0.0, 0.0) for q in range(-2, 3)
+] + [
+  (sqrt(3) * (q + 0.5), -1.5, 0.0) for q in range(-2, 2)
+] + [
+  (sqrt(3) * (q + 1.0), -3.0, 0.0) for q in range(-2, 1)
+]
+
+# Recessed water plane at z = 0.09 (flat-top outer hex)
+_water_outer = cyl(5.65, 0.09, segs=6, z0=0)
+sea_water = _water_outer
+  | cut(_hex_cut, at=_centers)
+  | mat("sea_water", color=(0.16, 0.54, 0.72), metallic=0.04, roughness=0.20)
+
+# Scalloped shallow sandy shoreline rim around the 19-hex island (z = 0.0 .. 0.10)
+_sand_pad = cyl(1.12, 0.10, segs=6, z0=0) | rot(0, 0, 30)
+_sand_island = union([_sand_pad | move(sqrt(3) * (q - 1.0), 3.0, 0) for q in range(0, 3)]
+  + [_sand_pad | move(sqrt(3) * (q - 0.5), 1.5, 0) for q in range(-1, 3)]
+  + [_sand_pad | move(sqrt(3) * q, 0.0, 0) for q in range(-2, 3)]
+  + [_sand_pad | move(sqrt(3) * (q + 0.5), -1.5, 0) for q in range(-2, 2)]
+  + [_sand_pad | move(sqrt(3) * (q + 1.0), -3.0, 0) for q in range(-2, 1)])
+coastal_sand = _sand_island
+  | cut(_hex_cut, at=_centers)
+  | mat("coastal_sand", color=(0.86, 0.79, 0.60), metallic=0.0, roughness=0.84)
+
+# Beveled walnut flat-top hexagonal outer frame rim (outer R=5.95, inner R=5.58, height=0.24)
+_rim_outer = cyl(5.95, 0.24, segs=6, z0=0) | bevel(top_rim, 0.035, segs=2)
+_rim_inner = cyl(5.58, 0.50, segs=6, z0=-0.10)
+_ledge_outer = cyl(5.64, 0.145, segs=6, z0=0)
+_ledge_inner = cyl(5.48, 0.40, segs=6, z0=-0.10)
+_ledge = _ledge_outer | cut(_ledge_inner)
+
+frame_wood = (_rim_outer | cut(_rim_inner))
+  | add(_ledge)
+  | mat("frame_wood", color=(0.35, 0.23, 0.14), metallic=0.02, roughness=0.58)

@@ -1,0 +1,17 @@
+# Beveled planked wooden tavern table surface 22 x 16 x 0.6 with top face at z = 0 (y_gltf = 0)
+
+# Heavy walnut under-slab & apron
+table_apron = box(21.90, 15.90, 0.55, at=(0, 0, -0.325))
+  | bevel(vertical, 0.25, segs=2)
+  | mat("table_apron", color=(0.24, 0.16, 0.11), metallic=0.02, roughness=0.72)
+
+# Beveled oak tabletop planks (8 planks along X + mitered breadboard end rails)
+_planks = [
+  box(21.10, 1.94, 0.06, at=(0, -6.93 + i * 1.98, -0.03)) | bevel(top_rim, 0.025, segs=1)
+  for i in range(8)
+]
+_rail_l = box(0.45, 16.0, 0.06, at=(-10.775, 0, -0.03)) | bevel(top_rim, 0.025, segs=1)
+_rail_r = box(0.45, 16.0, 0.06, at=(10.775, 0, -0.03)) | bevel(top_rim, 0.025, segs=1)
+
+table_top = union(_planks + [_rail_l, _rail_r])
+  | mat("table_top", color=(0.36, 0.24, 0.15), metallic=0.02, roughness=0.62)

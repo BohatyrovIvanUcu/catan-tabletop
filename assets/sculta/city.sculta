@@ -1,0 +1,47 @@
+# Charming Dorfromantik-style town hall / bell-tower city piece
+# Z-up in Sculta -> Y-up in glTF: (x, y, z)_sculta -> (x, z, -y)_gltf
+# Base ~0.32 x 0.26, height ~0.50, resting at z0 = 0
+
+# Stepped stone plinth
+_plinth = box(0.320, 0.256, 0.036, z0=0) | bevel(vertical, 0.014, segs=2)
+
+# Arched front portal, buttresses, belfry collar, spire cap & chimney
+_portal = box(0.064, 0.024, 0.112, at=(-0.055, -0.120, 0.086)) | bevel(vertical, 0.006, segs=2)
+_buttress_l = box(0.028, 0.032, 0.165, at=(-0.135, -0.102, 0.112)) | bevel(vertical, 0.005, segs=1)
+_buttress_r = box(0.028, 0.032, 0.165, at=(0.128, -0.102, 0.112)) | bevel(vertical, 0.005, segs=1)
+_belfry_collar = box(0.144, 0.144, 0.026, at=(0.072, 0.0, 0.348)) | bevel(vertical, 0.010, segs=2)
+_belfry_crown = box(0.148, 0.148, 0.018, at=(0.072, 0.0, 0.382)) | bevel(vertical, 0.008, segs=2)
+_spire_finial = cyl(0.014, 0.032, segs=16, at=(0.072, 0.0, 0.490))
+_spire_orb = sphere(0.018, segs=16, at=(0.072, 0.0, 0.478))
+_chimney = box(0.042, 0.042, 0.140, at=(-0.105, 0.055, 0.285)) | bevel(vertical, 0.005, segs=1)
+_chimney_cap = box(0.054, 0.054, 0.016, at=(-0.105, 0.055, 0.355)) | bevel(vertical, 0.005, segs=1)
+_hall_ridge = box(0.240, 0.024, 0.018, at=(-0.038, 0.0, 0.326)) | bevel(vertical, 0.004, segs=1)
+
+player_trim = union([
+  _plinth, _portal, _buttress_l, _buttress_r,
+  _belfry_collar, _belfry_crown, _spire_finial, _spire_orb,
+  _chimney, _chimney_cap, _hall_ridge,
+]) | mat("player_trim", color=(0.76, 0.72, 0.66), metallic=0.04, roughness=0.65)
+
+# Main guildhall wing
+_hall = box(0.235, 0.205, 0.175, at=(-0.032, 0.0, 0.115)) | bevel(vertical, 0.012, segs=2)
+_hall_roof = loft([
+  (0.195, [(-0.158, -0.125), (0.088, -0.125), (0.088, 0.125), (-0.158, 0.125)]),
+  (0.212, [(-0.158, -0.125), (0.088, -0.125), (0.088, 0.125), (-0.158, 0.125)]),
+  (0.324, [(-0.158, -0.012), (0.088, -0.012), (0.088, 0.012), (-0.158, 0.012)]),
+], segs=16)
+
+# Side transept gable facing front (-Y_sculta)
+_transept = box(0.105, 0.065, 0.165, at=(-0.055, -0.092, 0.110)) | bevel(vertical, 0.008, segs=2)
+_transept_roof = loft([
+  (0.185, [(-0.114, -0.130), (0.004, -0.130), (0.004, -0.020), (-0.114, -0.020)]),
+  (0.200, [(-0.114, -0.130), (0.004, -0.130), (0.004, -0.020), (-0.114, -0.020)]),
+  (0.275, [(-0.062, -0.130), (-0.048, -0.130), (-0.048, -0.020), (-0.062, -0.020)]),
+], segs=16)
+
+# Tall bell tower + steep Gothic spire on +X side
+_tower = box(0.132, 0.132, 0.355, at=(0.072, 0.0, 0.205)) | bevel(vertical, 0.010, segs=2)
+_spire = cone(0.098, 0.008, 0.102, segs=4) | rot(0, 0, 45) | move(0.072, 0.0, 0.435)
+
+player_primary = union([_hall, _hall_roof, _transept, _transept_roof, _tower, _spire])
+  | mat("player_primary", color=(0.95, 0.95, 0.95), metallic=0.02, roughness=0.48)

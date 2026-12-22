@@ -1,0 +1,48 @@
+# Sculpted hooded robber pawn on turned pedestal with antique bronze belt
+# Radial footprint <= 0.145, height ~0.46, resting at z0 = 0
+
+# Turned dark charcoal base + draped robe + hooded head
+_robe = revolve([
+  (0.000, 0.000),
+  (0.138, 0.000),
+  (0.140, 0.018),
+  (0.128, 0.032),
+  (0.132, 0.045),
+  (0.112, 0.062),
+  (0.122, 0.075),
+  (0.116, 0.135),
+  (0.096, 0.215),
+  (0.112, 0.268),
+  (0.120, 0.295),
+  (0.095, 0.320),
+  (0.068, 0.335),
+  (0.000, 0.335),
+], segs=32)
+
+# Sculpted robe drape ribs around the lower skirt (below belt)
+_folds = [
+  cyl(0.022, 0.138, segs=12, at=(0.086 * cos(2 * pi * i / 7), 0.086 * sin(2 * pi * i / 7), 0.140))
+  for i in range(7)
+]
+
+# Draped shoulder cape + tilted hooded cowl + peaked brim facing -Y_sculta (+Z_gltf)
+_cape = cone(0.118, 0.082, 0.068, segs=24, at=(0, 0.004, 0.305))
+_head_void = sphere(0.044, segs=16, at=(0, -0.048, 0.378))
+_hood_shell = sphere(0.076, segs=24)
+  | scale(1.0, 1.14, 1.16)
+  | move(0, 0.010, 0.382)
+  | cut(_head_void)
+_hood_peak = cone(0.048, 0.008, 0.072, segs=16)
+  | rot(-42, 0, 0)
+  | move(0, 0.052, 0.430)
+
+robber_charcoal = union([_robe, _cape, _hood_shell, _hood_peak] + _folds)
+  | mat("robber_charcoal", color=(0.15, 0.15, 0.17), metallic=0.05, roughness=0.78)
+
+# Bronze belt & front buckle
+_belt_ring = torus(0.098, 0.015, segs=32, rings=12, at=(0, 0, 0.218))
+_buckle = box(0.038, 0.022, 0.036, at=(0, -0.105, 0.218)) | bevel(vertical, 0.004, segs=1)
+_collar_clasp = sphere(0.016, segs=12, at=(0, -0.098, 0.304))
+
+robber_bronze = union([_belt_ring, _buckle, _collar_clasp])
+  | mat("robber_bronze", color=(0.74, 0.54, 0.24), metallic=0.78, roughness=0.34)

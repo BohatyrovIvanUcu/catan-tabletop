@@ -1,0 +1,30 @@
+# Cobblestone & timber-curbed road segment aligned along X axis
+# Length 0.62, width 0.112, height 0.068, resting at z0 = 0
+
+# Stone bed & beveled side curbs
+_bed = box(0.620, 0.112, 0.032, z0=0) | bevel(vertical, 0.012, segs=2)
+_curb_n = box(0.580, 0.016, 0.028, at=(0, 0.046, 0.036)) | bevel(vertical, 0.005, segs=1)
+_curb_s = box(0.580, 0.016, 0.028, at=(0, -0.046, 0.036)) | bevel(vertical, 0.005, segs=1)
+_bollard_posts = [
+  cyl(0.011, 0.042, segs=10, at=(x, -0.046, 0.034)) for x in [-0.26, 0.0, 0.26]
+] + [
+  cyl(0.011, 0.042, segs=10, at=(x, 0.046, 0.034)) for x in [-0.26, 0.0, 0.26]
+]
+
+player_trim = union([_bed, _curb_n, _curb_s] + _bollard_posts)
+  | mat("player_trim", color=(0.76, 0.72, 0.66), metallic=0.04, roughness=0.68)
+
+# Cambered player-colored cobblestone spine + raised paving blocks
+_spine = loft([
+  (0.024, [(-0.295, -0.038), (0.295, -0.038), (0.295, 0.038), (-0.295, 0.038)]),
+  (0.056, [(-0.285, -0.034), (0.285, -0.034), (0.285, 0.034), (-0.285, 0.034)]),
+  (0.066, [(-0.275, -0.020), (0.275, -0.020), (0.275, 0.020), (-0.275, 0.020)]),
+], segs=16)
+
+_cobbles = [
+  box(0.056, 0.052, 0.014, at=(-0.232 + i * 0.077, 0, 0.062)) | bevel(vertical, 0.006, segs=1)
+  for i in range(7)
+]
+
+player_primary = union([_spine] + _cobbles)
+  | mat("player_primary", color=(0.95, 0.95, 0.95), metallic=0.02, roughness=0.48)

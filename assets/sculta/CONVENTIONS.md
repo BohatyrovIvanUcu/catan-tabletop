@@ -45,4 +45,7 @@ Verified `inspectGlb` measurement (`r = 0.985`, `h = 0.16`):
 
 - Specify material colors in Sculta as display **sRGB** (`0..1`); Sculta converts them to linear RGB in `.glb` PBR `baseColorFactor`.
 - Give each distinct material a unique name (`mat("unique_name", color=(r, g, b), roughness=..., metallic=...)`) so glTF `materials[].name` stays clean without duplicate-name suffixes, and repeat identical definitions if reused.
-- Never bake per-player colors into piece `.glb` materials when the runtime tints or replaces materials by `materialNames` — use consistent semantic material names (e.g., `piece_wood`, `terrain_pasture`, `foam_sea`) documented per asset.
+- Never bake per-player colors into piece `.glb` materials when the runtime tints or replaces materials by `materialNames` — use the mandatory semantic material names:
+  - Player pieces (`settlement.glb`, `city.glb`, `road.glb`): `player_primary` (neutral white `(0.95, 0.95, 0.95)` tinted at runtime) and `player_trim` (neutral stone/wood accent).
+  - Dice (`die.glb`): `die_body` (tinted red/yellow at runtime) and `die_pips` (recessed pip contrast material).
+  - All other models: unique semantic material names per color (`terrain_forest`, `wood_oak`, `sea_water`, etc.).

@@ -1,0 +1,27 @@
+# Turned wood/ivory Catan number token disc
+# Radius r in [0.235, 0.245], height maxY in [0.042, 0.048], minY = 0
+
+_disc_outer = revolve([
+  (0.000, 0.000),
+  (0.236, 0.000),
+  (0.240, 0.008),
+  (0.240, 0.038),
+  (0.232, 0.045),
+  (0.208, 0.045),
+  (0.202, 0.041),
+  (0.000, 0.041),
+], segs=48)
+
+token_face = _disc_outer
+  | mat("token_face", color=(0.95, 0.91, 0.81), metallic=0.02, roughness=0.45)
+
+_rim_ring = revolve([
+  (0.204, 0.039),
+  (0.228, 0.039),
+  (0.230, 0.046),
+  (0.206, 0.046),
+  (0.204, 0.039),
+], segs=48)
+
+token_rim = _rim_ring
+  | mat("token_rim", color=(0.64, 0.44, 0.24), metallic=0.04, roughness=0.58)

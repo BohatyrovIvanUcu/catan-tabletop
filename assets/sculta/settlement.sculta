@@ -1,0 +1,39 @@
+# Charming Dorfromantik-style wooden/stone tabletop settlement cottage
+# Z-up in Sculta -> Y-up in glTF: (x, y, z)_sculta -> (x, z, -y)_gltf
+# Base ~0.24 x 0.22, height ~0.30, resting at z0 = 0
+
+_base = box(0.232, 0.212, 0.032, z0=0) | bevel(vertical, 0.012, segs=2)
+
+# Front porch stoop facing -Y_sculta (+Z_gltf)
+_stoop = box(0.085, 0.032, 0.024, at=(0, -0.105, 0.012)) | bevel(vertical, 0.006, segs=2)
+
+# Door frame + window sills + ridge trim + chimney
+_door = box(0.052, 0.020, 0.086, at=(0, -0.094, 0.068)) | bevel(vertical, 0.004, segs=1)
+_win_l = box(0.016, 0.044, 0.044, at=(-0.102, -0.025, 0.095))
+_win_r = box(0.016, 0.044, 0.044, at=(0.102, -0.025, 0.095))
+_chimney_base = box(0.046, 0.046, 0.135, at=(-0.062, 0.046, 0.228)) | bevel(vertical, 0.005, segs=1)
+_chimney_cap = box(0.058, 0.058, 0.018, at=(-0.062, 0.046, 0.296)) | bevel(vertical, 0.006, segs=1)
+_ridge_beam = box(0.256, 0.022, 0.018, at=(0, 0, 0.290)) | bevel(vertical, 0.004, segs=1)
+
+player_trim = union([_base, _stoop, _door, _win_l, _win_r, _chimney_base, _chimney_cap, _ridge_beam])
+  | mat("player_trim", color=(0.76, 0.72, 0.66), metallic=0.04, roughness=0.65)
+
+# Main cottage walls
+_walls = box(0.202, 0.182, 0.136, z0=0.026) | bevel(vertical, 0.010, segs=2)
+
+# Pitched gable roof with overhanging eaves (ridge along X axis)
+_roof = loft([
+  (0.150, [(-0.128, -0.114), (0.128, -0.114), (0.128, 0.114), (-0.128, 0.114)]),
+  (0.168, [(-0.128, -0.114), (0.128, -0.114), (0.128, 0.114), (-0.128, 0.114)]),
+  (0.290, [(-0.128, -0.012), (0.128, -0.012), (0.128, 0.012), (-0.128, 0.012)]),
+], segs=16)
+
+# Cozy front dormer gable
+_dormer = loft([
+  (0.185, [(-0.032, -0.088), (0.032, -0.088), (0.032, -0.020), (-0.032, -0.020)]),
+  (0.232, [(-0.032, -0.088), (0.032, -0.088), (0.032, -0.020), (-0.032, -0.020)]),
+  (0.262, [(0.0, -0.094), (0.004, -0.094), (0.004, -0.015), (0.0, -0.015)]),
+], segs=12)
+
+player_primary = union([_walls, _roof, _dormer])
+  | mat("player_primary", color=(0.95, 0.95, 0.95), metallic=0.02, roughness=0.48)

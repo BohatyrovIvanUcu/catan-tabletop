@@ -1,0 +1,67 @@
+# Beveled 0.36x0.36x0.36 tabletop die centered at (0,0,0) with carved recessed pips 1..6
+# Sculta Z-up -> glTF Y-up: (x, y, z)_sculta -> (x, z, -y)_gltf
+# Face mapping (opposite faces sum to 7):
+#   +Y_gltf = 1 (+Z_sculta)   -Y_gltf = 6 (-Z_sculta)
+#   +Z_gltf = 2 (-Y_sculta)   -Z_gltf = 5 (+Y_sculta)
+#   +X_gltf = 3 (+X_sculta)   -X_gltf = 4 (-X_sculta)
+
+d_off = 0.086
+c_cut = 0.192
+r_cut = 0.030
+c_pip = 0.152
+r_pip = 0.020
+
+# +Z_sculta (+Y_gltf): 1
+_cut_pz = [(0, 0, c_cut)]
+_pip_pz = [(0, 0, c_pip)]
+
+# -Z_sculta (-Y_gltf): 6
+_cut_nz = [
+  (-d_off, -d_off, -c_cut), (-d_off, 0, -c_cut), (-d_off, d_off, -c_cut),
+  ( d_off, -d_off, -c_cut), ( d_off, 0, -c_cut), ( d_off, d_off, -c_cut),
+]
+_pip_nz = [
+  (-d_off, -d_off, -c_pip), (-d_off, 0, -c_pip), (-d_off, d_off, -c_pip),
+  ( d_off, -d_off, -c_pip), ( d_off, 0, -c_pip), ( d_off, d_off, -c_pip),
+]
+
+# -Y_sculta (+Z_gltf): 2
+_cut_ny = [(-d_off, -c_cut, d_off), (d_off, -c_cut, -d_off)]
+_pip_ny = [(-d_off, -c_pip, d_off), (d_off, -c_pip, -d_off)]
+
+# +Y_sculta (-Z_gltf): 5
+_cut_py = [
+  (0, c_cut, 0),
+  (-d_off, c_cut, -d_off), (-d_off, c_cut, d_off),
+  ( d_off, c_cut, -d_off), ( d_off, c_cut, d_off),
+]
+_pip_py = [
+  (0, c_pip, 0),
+  (-d_off, c_pip, -d_off), (-d_off, c_pip, d_off),
+  ( d_off, c_pip, -d_off), ( d_off, c_pip, d_off),
+]
+
+# +X_sculta (+X_gltf): 3
+_cut_px = [(c_cut, -d_off, -d_off), (c_cut, 0, 0), (c_cut, d_off, d_off)]
+_pip_px = [(c_pip, -d_off, -d_off), (c_pip, 0, 0), (c_pip, d_off, d_off)]
+
+# -X_sculta (-X_gltf): 4
+_cut_nx = [
+  (-c_cut, -d_off, -d_off), (-c_cut, -d_off, d_off),
+  (-c_cut,  d_off, -d_off), (-c_cut,  d_off, d_off),
+]
+_pip_nx = [
+  (-c_pip, -d_off, -d_off), (-c_pip, -d_off, d_off),
+  (-c_pip,  d_off, -d_off), (-c_pip,  d_off, d_off),
+]
+
+_all_cuts = _cut_pz + _cut_nz + _cut_ny + _cut_py + _cut_px + _cut_nx
+_all_pips = _pip_pz + _pip_nz + _pip_ny + _pip_py + _pip_px + _pip_nx
+
+die_body = box(0.36, 0.36, 0.36)
+  | bevel(all, 0.024, segs=3)
+  | cut(sphere(r_cut, segs=16), at=_all_cuts)
+  | mat("die_body", color=(0.94, 0.92, 0.88), metallic=0.02, roughness=0.36)
+
+die_pips = union([sphere(r_pip, segs=14, at=p) for p in _all_pips])
+  | mat("die_pips", color=(0.14, 0.12, 0.11), metallic=0.05, roughness=0.55)
