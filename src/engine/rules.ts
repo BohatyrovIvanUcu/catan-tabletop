@@ -51,6 +51,18 @@ export function getTotalResourceCount(bundle: ResourceBundle): number {
   );
 }
 
+export function getPlayerResourceCount(
+  player: Pick<PlayerState, 'resources' | 'publicResourceCount'>,
+): number {
+  return player.publicResourceCount ?? getTotalResourceCount(player.resources);
+}
+
+export function getPlayerDevCardCount(
+  player: Pick<PlayerState, 'devCards' | 'publicDevCardCount'>,
+): number {
+  return player.publicDevCardCount ?? player.devCards.length;
+}
+
 export function canAfford(resources: ResourceBundle, cost: ResourceBundle): boolean {
   for (const r of RESOURCE_TYPES) {
     if (resources[r] < cost[r]) return false;
@@ -231,7 +243,7 @@ export function getRobberStealVictims(
   for (const vid of hex.vertexIds) {
     const b = state.board.vertices[vid].building;
     if (b !== null && b.playerId !== thiefId) {
-      if (getTotalResourceCount(state.players[b.playerId].resources) > 0) {
+      if (getPlayerResourceCount(state.players[b.playerId]) > 0) {
         victimSet.add(b.playerId);
       }
     }
@@ -450,7 +462,10 @@ export function getLegalActions(state: GameState): GameAction[] {
         }
       }
 
-      if (state.devDeck.length > 0 && canAfford(player.resources, BUILDING_COSTS.dev_card)) {
+      if (
+        (state.devDeckCount ?? state.devDeck.length) > 0 &&
+        canAfford(player.resources, BUILDING_COSTS.dev_card)
+      ) {
         actions.push({ type: 'BUY_DEV_CARD' });
       }
 

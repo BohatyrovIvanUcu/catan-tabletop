@@ -19,7 +19,7 @@ function clonePlayer(player: PlayerState): PlayerState {
   };
 }
 
-function sanitizeEvent(event: GameEvent, viewerId: number): GameEvent {
+export function sanitizeEvent(event: GameEvent, viewerId: number): GameEvent {
   switch (event.type) {
     case 'CARD_STOLEN': {
       if (event.thiefId === viewerId || event.victimId === viewerId) {

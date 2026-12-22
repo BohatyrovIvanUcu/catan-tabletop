@@ -175,6 +175,10 @@ export interface PlayerState {
     road: number;
   };
   ownedHarbors: HarborType[];
+  /** Explicit public hand count when opponent `resources` are redacted over the network. */
+  publicResourceCount?: number;
+  /** Explicit public dev card count when opponent `devCards` are redacted over the network. */
+  publicDevCardCount?: number;
 }
 
 export type TradeOffer = {
@@ -271,6 +275,8 @@ export interface GameState {
   diceRoll: [number, number] | null;
   robberHexId: number;
   devDeck: DevCardType[];
+  /** Explicit remaining dev deck count when `devDeck` is redacted over the network. */
+  devDeckCount?: number;
   bank: ResourceBundle;
   longestRoadHolder: number | null;
   longestRoadLength: number;
