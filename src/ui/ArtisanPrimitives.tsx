@@ -1,0 +1,323 @@
+import React from 'react';
+import type { PlayerColor, ResourceType } from '../engine/types.ts';
+import type { I18nKey } from '../i18n/index.ts';
+
+export interface PlayerColorStyle {
+  hex: string;
+  border: string;
+  accentBar: string;
+  softBg: string;
+  labelKey: I18nKey;
+}
+
+export const PLAYER_COLOR_STYLES: Record<PlayerColor, PlayerColorStyle> = {
+  red: {
+    hex: '#B82E26',
+    border: '#241912',
+    accentBar: '#B82E26',
+    softBg: 'rgba(184, 46, 38, 0.14)',
+    labelKey: 'color.red',
+  },
+  blue: {
+    hex: '#235B91',
+    border: '#241912',
+    accentBar: '#235B91',
+    softBg: 'rgba(35, 91, 145, 0.14)',
+    labelKey: 'color.blue',
+  },
+  orange: {
+    hex: '#C96A1B',
+    border: '#241912',
+    accentBar: '#C96A1B',
+    softBg: 'rgba(201, 106, 27, 0.16)',
+    labelKey: 'color.orange',
+  },
+  white: {
+    hex: '#EDE5D5',
+    border: '#241912',
+    accentBar: '#7C6854',
+    softBg: 'rgba(237, 229, 213, 0.72)',
+    labelKey: 'color.white',
+  },
+};
+
+export const RESOURCE_SQUARE_COLORS: Record<
+  ResourceType,
+  { bg: string; border: string }
+> = {
+  lumber: { bg: '#263F32', border: '#1B2E24' },
+  brick: { bg: '#8C231D', border: '#5E1612' },
+  wool: { bg: '#587D44', border: '#3B562D' },
+  grain: { bg: '#9C7222', border: '#6C4E16' },
+  ore: { bg: '#4A525C', border: '#2F353C' },
+};
+
+export const DIE_PIP_COORDS: Record<number, readonly (readonly [number, number])[]> = {
+  1: [[50, 50]],
+  2: [
+    [29, 29],
+    [71, 71],
+  ],
+  3: [
+    [28, 28],
+    [50, 50],
+    [72, 72],
+  ],
+  4: [
+    [29, 29],
+    [71, 29],
+    [29, 71],
+    [71, 71],
+  ],
+  5: [
+    [28, 28],
+    [72, 28],
+    [50, 50],
+    [28, 72],
+    [72, 72],
+  ],
+  6: [
+    [29, 25],
+    [71, 25],
+    [29, 50],
+    [71, 50],
+    [29, 75],
+    [71, 75],
+  ],
+};
+
+interface ArtisanPanelProps {
+  children: React.ReactNode;
+  as?: 'div' | 'section' | 'aside';
+  outerClassName?: string;
+  innerClassName?: string;
+  activeRing?: boolean;
+  'aria-label'?: string;
+  onClick?: React.MouseEventHandler<HTMLElement>;
+}
+
+export function ArtisanPanel({
+  children,
+  as = 'div',
+  outerClassName = '',
+  innerClassName = '',
+  activeRing = false,
+  'aria-label': ariaLabel,
+  onClick,
+}: ArtisanPanelProps): React.JSX.Element {
+  const Tag = as;
+  return (
+    <Tag
+      aria-label={ariaLabel}
+      onClick={onClick}
+      className={`bg-forest-tapestry bevel-gold rounded-md border-2 border-gold p-gutter-xs ${
+        activeRing ? 'active-turn-ring' : ''
+      } ${outerClassName}`}
+    >
+      <div
+        className={`bg-parchment-tapestry rounded-sm border border-gold/60 text-ink ${innerClassName}`}
+      >
+        {children}
+      </div>
+    </Tag>
+  );
+}
+
+interface HeraldicShieldProps {
+  color: PlayerColor;
+  className?: string;
+  title?: string;
+}
+
+export function HeraldicShield({
+  color,
+  className = 'h-5 w-4.5',
+  title,
+}: HeraldicShieldProps): React.JSX.Element {
+  const style = PLAYER_COLOR_STYLES[color];
+  const isWhite = color === 'white';
+
+  return (
+    <svg
+      viewBox="0 0 24 28"
+      className={`shrink-0 drop-shadow-[0_1px_2px_rgba(18,12,8,0.28)] ${className}`}
+      aria-hidden={title ? undefined : true}
+      role={title ? 'img' : undefined}
+      aria-label={title}
+    >
+      <path
+        d="M3 3.5 C3 2.7 3.7 2 4.5 2 L19.5 2 C20.3 2 21 2.7 21 3.5 L21 13.8 C21 20 15.8 23.9 12 25.8 C8.2 23.9 3 20 3 13.8 Z"
+        fill={style.hex}
+        stroke={style.border}
+        strokeWidth="2.1"
+        strokeLinejoin="round"
+      />
+      {/* Right-half subtle heraldic shading for carved depth */}
+      <path
+        d="M12 3.1 L19.6 3.1 L19.6 13.7 C19.6 19.2 15.1 22.6 12 24.4 Z"
+        fill={isWhite ? 'rgba(92, 73, 58, 0.16)' : 'rgba(18, 12, 8, 0.18)'}
+      />
+      {/* Inner recessed heraldic rim (especially helpful for White house contrast on parchment) */}
+      <path
+        d="M5.4 4.8 L18.6 4.8 L18.6 13.6 C18.6 18.2 14.7 21.3 12 22.8 C9.3 21.3 5.4 18.2 5.4 13.6 Z"
+        fill="none"
+        stroke={isWhite ? '#8E785E' : 'rgba(250, 241, 222, 0.35)'}
+        strokeWidth="1.15"
+      />
+    </svg>
+  );
+}
+
+interface ArtisanDieProps {
+  value: number | null;
+  variant: 'crimson' | 'cream';
+  className?: string;
+}
+
+export function ArtisanDie({
+  value,
+  variant,
+  className = 'h-7 w-7',
+}: ArtisanDieProps): React.JSX.Element {
+  const isCrimson = variant === 'crimson';
+  const bodyFill = isCrimson ? '#A82B24' : '#EED59F';
+  const innerRim = isCrimson ? 'rgba(250, 241, 222, 0.28)' : 'rgba(255, 250, 240, 0.65)';
+  const pipFill = isCrimson ? '#FAF1DE' : '#241912';
+  const pips = value !== null ? (DIE_PIP_COORDS[value] ?? []) : [];
+
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      className={`shrink-0 drop-shadow-[0_2px_4px_rgba(18,12,8,0.4)] ${
+        value === null ? 'animate-pulse opacity-45' : ''
+      } ${className}`}
+      aria-hidden="true"
+    >
+      <rect
+        x="6"
+        y="6"
+        width="88"
+        height="88"
+        rx="14"
+        fill={bodyFill}
+        stroke="#241912"
+        strokeWidth="5.5"
+      />
+      <rect
+        x="12"
+        y="12"
+        width="76"
+        height="76"
+        rx="9"
+        fill="none"
+        stroke={innerRim}
+        strokeWidth="2.5"
+      />
+      {pips.map(([cx, cy], idx) => (
+        <circle key={idx} cx={cx} cy={cy} r="9.6" fill={pipFill} />
+      ))}
+    </svg>
+  );
+}
+
+interface VpBadgeProps {
+  value: number;
+  max?: number;
+  title?: string;
+  className?: string;
+}
+
+export function VpBadge({
+  value,
+  max = 10,
+  title,
+  className = '',
+}: VpBadgeProps): React.JSX.Element {
+  return (
+    <span
+      title={title}
+      className={`inline-flex shrink-0 items-baseline rounded-sm border border-gold/60 bg-forest px-1.5 py-0.5 font-mono text-label-sm font-bold leading-none text-gold-bright tabular-nums shadow-[inset_0_1px_0_rgba(232,190,107,0.2)] ${className}`}
+    >
+      <span>{value}</span>
+      <span className="text-[0.58rem] font-semibold text-vellum/70">/{max}</span>
+    </span>
+  );
+}
+
+export interface SegmentedOption<T extends string | number> {
+  value: T;
+  label: React.ReactNode;
+  title?: string;
+}
+
+interface BrassSegmentedControlProps<T extends string | number> {
+  options: readonly SegmentedOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  ariaLabel?: string;
+  className?: string;
+  buttonClassName?: string;
+  fullWidth?: boolean;
+}
+
+export function BrassSegmentedControl<T extends string | number>({
+  options,
+  value,
+  onChange,
+  ariaLabel,
+  className = '',
+  buttonClassName = '',
+  fullWidth = false,
+}: BrassSegmentedControlProps<T>): React.JSX.Element {
+  return (
+    <div
+      role="group"
+      aria-label={ariaLabel}
+      className={`bg-forest-tapestry bevel-gold rounded-md border-2 border-gold p-[0.167rem] ${
+        fullWidth ? 'grid w-full gap-1' : 'inline-flex items-center gap-0.5'
+      } ${className}`}
+      style={
+        fullWidth
+          ? { gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }
+          : undefined
+      }
+    >
+      {options.map((opt) => {
+        const selected = opt.value === value;
+        return (
+          <button
+            key={String(opt.value)}
+            type="button"
+            aria-pressed={selected}
+            title={opt.title}
+            onClick={() => onChange(opt.value)}
+            className={`cursor-pointer rounded-sm px-2 py-1 font-body text-label-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gold-bright ${
+              selected
+                ? 'bg-gold text-gold-ink shadow-[inset_0_1px_0_rgba(255,244,214,0.45)]'
+                : 'text-vellum-deep hover:text-gold-bright'
+            } ${buttonClassName}`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function GoldDivider({
+  className = '',
+}: {
+  className?: string;
+}): React.JSX.Element {
+  return (
+    <div
+      aria-hidden="true"
+      className={`flex items-center gap-2 ${className}`}
+    >
+      <span className="h-px flex-1 bg-gradient-to-r from-transparent via-gold/75 to-gold" />
+      <span className="h-2 w-2 rotate-45 border border-gold bg-gold-bright/70 shadow-xs" />
+      <span className="h-px flex-1 bg-gradient-to-l from-transparent via-gold/75 to-gold" />
+    </div>
+  );
+}

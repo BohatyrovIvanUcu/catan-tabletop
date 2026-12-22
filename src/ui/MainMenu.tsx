@@ -21,14 +21,13 @@ import type {
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
 import { exitApp } from './fullscreen.ts';
+import {
+  PLAYER_COLOR_STYLES,
+  type PlayerColorStyle,
+} from './ArtisanPrimitives.tsx';
 import { SettingsPanel } from './SettingsPanel.tsx';
 
-export interface PlayerColorStyle {
-  hex: string;
-  border: string;
-  softBg: string;
-  labelKey: I18nKey;
-}
+export { PLAYER_COLOR_STYLES, type PlayerColorStyle };
 
 export const PLAYER_COLOR_ORDER: readonly PlayerColor[] = [
   'red',
@@ -36,33 +35,6 @@ export const PLAYER_COLOR_ORDER: readonly PlayerColor[] = [
   'orange',
   'white',
 ] as const;
-
-export const PLAYER_COLOR_STYLES: Record<PlayerColor, PlayerColorStyle> = {
-  red: {
-    hex: '#DF262B',
-    border: '#9E181C',
-    softBg: 'rgba(223, 38, 43, 0.14)',
-    labelKey: 'color.red',
-  },
-  blue: {
-    hex: '#1668EB',
-    border: '#0E48A8',
-    softBg: 'rgba(22, 104, 235, 0.14)',
-    labelKey: 'color.blue',
-  },
-  orange: {
-    hex: '#F57A08',
-    border: '#B85400',
-    softBg: 'rgba(245, 122, 8, 0.16)',
-    labelKey: 'color.orange',
-  },
-  white: {
-    hex: '#F7F4EE',
-    border: '#7A6E61',
-    softBg: 'rgba(247, 244, 238, 0.52)',
-    labelKey: 'color.white',
-  },
-};
 
 export function getPlayerDisplayName(
   player: Pick<PlayerState, 'id' | 'name' | 'isHuman'>,
