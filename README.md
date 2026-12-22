@@ -6,10 +6,13 @@
 
 **Stylized 3D tabletop Catan against fair AI bots — built with Tauri v2, React Three Fiber, and Sculta.**
 
+[![Play Online](https://img.shields.io/badge/Play%20Online-Web-f59e0b)](https://catan-tabletop.catan-tabletop.workers.dev/)
 [![Release Linux](https://github.com/BohatyrovIvanUcu/catan-tabletop/actions/workflows/release.yml/badge.svg)](https://github.com/BohatyrovIvanUcu/catan-tabletop/actions/workflows/release.yml)
 [![Latest Release](https://img.shields.io/github/v/release/BohatyrovIvanUcu/catan-tabletop?color=c8433a&label=Linux%20Release)](https://github.com/BohatyrovIvanUcu/catan-tabletop/releases/latest)
 [![License](https://img.shields.io/badge/offline-100%25%20local-2f6343)](#features)
 [![Languages](https://img.shields.io/badge/languages-UA%20%7C%20EN-e0862b)](#features)
+
+**[Play directly in your browser →](https://catan-tabletop.catan-tabletop.workers.dev/)**
 
 </div>
 
