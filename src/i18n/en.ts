@@ -3,7 +3,6 @@ import type { I18nDictionary } from './types';
 export const en: I18nDictionary = {
   // Main menu & lobby
   'app.title': 'Catan',
-  'app.subtitle': 'Cozy 3D Tabletop Diorama',
   'menu.continueGame': 'Continue Game',
   'menu.newGame': 'New Game',
   'menu.startGame': 'Start Match',
@@ -219,7 +218,7 @@ export const en: I18nDictionary = {
   'controls.settings': 'Settings',
   'controls.back': 'Back',
   'controls.uiScale': 'Interface scale',
-  'controls.uiScaleStandard': 'Standard',
+  'controls.uiScaleStandard': 'Compact',
   'controls.uiScaleLarge': 'Large',
   'controls.cameraTable': 'Table 45°',
   'controls.cameraTop': 'Top-Down',

@@ -147,4 +147,24 @@ describe('Cozy Artisan offline typography & CSS design tokens', () => {
     const scrollablePanels = overlays.match(/artisan-scroll max-h-\[8[89]vh\] overflow-y-auto|artisan-scroll max-h-\[90vh\] overflow-y-auto/g) ?? [];
     expect(scrollablePanels.length).toBeGreaterThanOrEqual(6);
   });
+
+  it('uses 2-column corner opponent grid, flicker-free card fan wrappers, Cozy Artisan harbor plaques, and +10% 3D piece scales', () => {
+    const topBar = fs.readFileSync(path.join(ROOT, 'src/ui/TopBar.tsx'), 'utf8');
+    expect(topBar).toContain('grid w-max grid-cols-2 items-start gap-1.5 justify-self-start');
+
+    const hand = fs.readFileSync(path.join(ROOT, 'src/ui/HandAndActions.tsx'), 'utf8');
+    expect(hand).toContain('will-change-transform [backface-visibility:hidden]');
+    expect(hand).toContain('group-hover:-translate-y-3 group-hover:scale-105 group-hover:rotate-0');
+    expect(hand).not.toContain('transition-all duration-200 hover:z-20');
+
+    const textures = fs.readFileSync(path.join(ROOT, 'src/scene/textures.ts'), 'utf8');
+    expect(textures).toContain('#1B2E24');
+    expect(textures).toContain('#C8963E');
+    expect(textures).toContain('#FAF1DE');
+
+    const boardScene = fs.readFileSync(path.join(ROOT, 'src/scene/BoardScene.tsx'), 'utf8');
+    expect(boardScene).toContain('export const ROAD_BASE_SCALE = 1.1');
+    expect(boardScene).toContain('export const BUILDING_BASE_SCALE = 1.3');
+    expect(boardScene).not.toContain('rounded-full border border-red-300/80');
+  });
 });

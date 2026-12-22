@@ -2,8 +2,7 @@ import type { I18nDictionary } from './types';
 
 export const ua: I18nDictionary = {
   // Main menu & lobby
-  'app.title': 'Катан',
-  'app.subtitle': 'Затишна настільна діорама',
+  'app.title': 'Catan',
   'menu.continueGame': 'Продовжити партію',
   'menu.newGame': 'Нова гра',
   'menu.startGame': 'Почати партію',
@@ -219,7 +218,7 @@ export const ua: I18nDictionary = {
   'controls.settings': 'Налаштування',
   'controls.back': 'Назад',
   'controls.uiScale': 'Масштаб інтерфейсу',
-  'controls.uiScaleStandard': 'Стандартний',
+  'controls.uiScaleStandard': 'Компактний',
   'controls.uiScaleLarge': 'Великий',
   'controls.cameraTable': 'Стіл 45°',
   'controls.cameraTop': 'Зверху',

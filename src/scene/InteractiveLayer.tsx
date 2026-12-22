@@ -6,6 +6,7 @@ import { TILE_HEIGHT } from '../engine/geometry.ts';
 import { getLegalActions } from '../engine/rules.ts';
 import type { GameAction, PlayerColor, ResourceType } from '../engine/types.ts';
 import { useGameStore } from '../store/gameStore.ts';
+import { BUILDING_BASE_SCALE, ROAD_BASE_SCALE } from './BoardScene.tsx';
 import {
   PLAYER_COLOR_HEX,
   RESOURCE_COLOR_HEX,
@@ -257,7 +258,7 @@ export function InteractiveLayer(): React.JSX.Element | null {
 
               {/* Translucent 3D ghost preview */}
               {isHovered && (
-                <group rotation={[0, facingY, 0]} scale={1.18}>
+                <group rotation={[0, facingY, 0]} scale={BUILDING_BASE_SCALE}>
                   <primitive object={ghostObj} />
                 </group>
               )}
@@ -346,7 +347,11 @@ export function InteractiveLayer(): React.JSX.Element | null {
               )}
 
               {/* Translucent 3D ghost road seated cleanly on hover */}
-              {isHovered && <primitive object={ghostRoad} />}
+              {isHovered && (
+                <group scale={ROAD_BASE_SCALE}>
+                  <primitive object={ghostRoad} />
+                </group>
+              )}
             </group>
           );
         })}

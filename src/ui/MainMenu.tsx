@@ -166,9 +166,6 @@ export function MainMenu({
               <h1 className="font-headline text-[2.15rem] font-bold leading-none tracking-[0.12em] text-ink uppercase">
                 {t('app.title')}
               </h1>
-              <p className="mt-1 font-headline text-[0.833rem] font-semibold italic text-ink-soft">
-                {t('app.subtitle')}
-              </p>
               <GoldDivider className="mt-3" />
             </div>
 

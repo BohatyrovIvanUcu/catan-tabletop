@@ -7,49 +7,43 @@ const harborBannerCache = new Map<HarborType, THREE.CanvasTexture>();
 
 const HARBOR_BADGE_COLORS: Record<
   HarborType,
-  { bg: string; ring: string; accent: string; pillFrom: string; pillTo: string }
+  { ring: string; squareBg: string; squareDark: string; accent: string }
 > = {
   generic: {
-    bg: '#FFFBF2',
-    ring: '#24476B',
-    accent: '#1D3A57',
-    pillFrom: '#2F5B88',
-    pillTo: '#1E3C5C',
+    ring: '#235B91',
+    squareBg: '#235B91',
+    squareDark: '#173E66',
+    accent: '#FAF1DE',
   },
   lumber: {
-    bg: '#F4FAF5',
-    ring: '#2A6341',
-    accent: '#1E4C31',
-    pillFrom: '#2F6F49',
-    pillTo: '#1E4C31',
+    ring: '#263F32',
+    squareBg: '#263F32',
+    squareDark: '#182A21',
+    accent: '#FAF1DE',
   },
   brick: {
-    bg: '#FFF4EE',
-    ring: '#B85230',
-    accent: '#8E3A1E',
-    pillFrom: '#C95E38',
-    pillTo: '#973E20',
+    ring: '#8C231D',
+    squareBg: '#8C231D',
+    squareDark: '#5E1510',
+    accent: '#FAF1DE',
   },
   wool: {
-    bg: '#F5FBEE',
-    ring: '#629834',
-    accent: '#426B1F',
-    pillFrom: '#76B242',
-    pillTo: '#4F8226',
+    ring: '#587D44',
+    squareBg: '#587D44',
+    squareDark: '#3B562C',
+    accent: '#FAF1DE',
   },
   grain: {
-    bg: '#FFF9E8',
-    ring: '#C9901A',
-    accent: '#91630A',
-    pillFrom: '#E3AE2F',
-    pillTo: '#B87F14',
+    ring: '#9C7222',
+    squareBg: '#9C7222',
+    squareDark: '#6E4E14',
+    accent: '#FAF1DE',
   },
   ore: {
-    bg: '#F3F6FA',
-    ring: '#525E6E',
-    accent: '#363F4B',
-    pillFrom: '#677485',
-    pillTo: '#444F5E',
+    ring: '#4A525C',
+    squareBg: '#4A525C',
+    squareDark: '#2F353D',
+    accent: '#FAF1DE',
   },
 };
 
@@ -137,30 +131,42 @@ function drawHarborIcon(
 ): void {
   ctx.save();
   ctx.translate(cx, cy);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
 
   switch (harborType) {
     case 'generic': {
-      // Unmistakable classic Catan '?' emblem inside subtle compass ring
-      ctx.strokeStyle = 'rgba(36, 71, 107, 0.25)';
-      ctx.lineWidth = 8;
+      // Cozy Artisan gilded compass ring + crisp parchment '?' emblem
+      ctx.strokeStyle = 'rgba(232, 190, 107, 0.55)';
+      ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.arc(0, 0, 56, 0, Math.PI * 2);
+      ctx.arc(0, 0, 48, 0, Math.PI * 2);
       ctx.stroke();
+
       ctx.fillStyle = accent;
+      ctx.strokeStyle = '#241912';
+      ctx.lineWidth = 6;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '900 104px system-ui, -apple-system, "Segoe UI", sans-serif';
-      ctx.fillText('?', 0, 6);
+      ctx.font = '700 88px "Cormorant Garamond", "Georgia", serif';
+      ctx.strokeText('?', 0, 5);
+      ctx.fillText('?', 0, 5);
       break;
     }
 
     case 'lumber': {
-      // Layered pine tree
-      ctx.fillStyle = '#2F6343';
+      // Layered pine tree with dark ink contour
+      ctx.fillStyle = '#8C5830';
+      ctx.strokeStyle = '#241912';
+      ctx.lineWidth = 5;
+      ctx.fillRect(-10, 26, 20, 24);
+      ctx.strokeRect(-10, 26, 20, 24);
+
+      ctx.fillStyle = '#4F8B5D';
       const layers = [
-        { y: -56, w: 34, h: 42 },
-        { y: -32, w: 48, h: 44 },
-        { y: -6, w: 60, h: 46 },
+        { y: -50, w: 28, h: 36 },
+        { y: -28, w: 40, h: 38 },
+        { y: -4, w: 50, h: 38 },
       ];
       for (const l of layers) {
         ctx.beginPath();
@@ -169,43 +175,50 @@ function drawHarborIcon(
         ctx.lineTo(-l.w, l.y + l.h);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
       }
-      ctx.fillStyle = '#6E4728';
-      ctx.fillRect(-10, 38, 20, 26);
       break;
     }
 
     case 'brick': {
-      // Running-bond brick stack
-      ctx.fillStyle = '#B95F3C';
-      const bw = 44;
-      const bh = 22;
+      // Running-bond terracotta clay bricks with dark ink contour
+      ctx.fillStyle = '#D9724C';
+      ctx.strokeStyle = '#241912';
+      ctx.lineWidth = 5;
+      const bh = 21;
       const rows = [
-        [-47, -34, 44],
-        [3, -34, 44],
-        [-22, -6, 44],
-        [-47, 22, 44],
-        [3, 22, 44],
+        [-44, -33, 40],
+        [4, -33, 40],
+        [-21, -8, 42],
+        [-44, 17, 40],
+        [4, 17, 40],
       ] as const;
       for (const [x, y, w] of rows) {
         ctx.beginPath();
-        ctx.roundRect(x, y, w || bw, bh, 4);
+        ctx.roundRect(x, y, w, bh, 3);
         ctx.fill();
+        ctx.stroke();
       }
       break;
     }
 
     case 'wool': {
-      // Cozy fluffy sheep silhouette
-      ctx.fillStyle = '#FFFFFF';
-      ctx.strokeStyle = '#537D2A';
-      ctx.lineWidth = 6;
+      // Warm cream fleece silhouette with dark ink outline
+      ctx.fillStyle = '#FAF1DE';
+      ctx.strokeStyle = '#241912';
+      ctx.lineWidth = 5;
+      // Legs behind fleece
+      ctx.fillStyle = '#241912';
+      ctx.fillRect(-20, 24, 9, 20);
+      ctx.fillRect(12, 24, 9, 20);
+
+      ctx.fillStyle = '#FAF1DE';
       const puffs: Array<[number, number, number]> = [
-        [-26, -6, 24],
-        [0, -18, 28],
-        [26, -4, 24],
-        [-14, 14, 24],
-        [16, 14, 24],
+        [-22, -4, 20],
+        [0, -14, 23],
+        [22, -2, 20],
+        [-12, 12, 19],
+        [14, 12, 19],
       ];
       for (const [px, py, pr] of puffs) {
         ctx.beginPath();
@@ -213,36 +226,41 @@ function drawHarborIcon(
         ctx.fill();
         ctx.stroke();
       }
-      // Face & legs
-      ctx.fillStyle = '#2C221A';
+      // Face
+      ctx.fillStyle = '#241912';
       ctx.beginPath();
-      ctx.ellipse(-38, 4, 16, 13, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(-34, 4, 14, 11, -0.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillRect(-20, 32, 9, 20);
-      ctx.fillRect(14, 32, 9, 20);
       break;
     }
 
     case 'grain': {
-      // Golden wheat stalk
-      ctx.strokeStyle = '#B8821B';
-      ctx.lineWidth = 8;
+      // Golden wheat sheaf with dark ink contour
+      ctx.strokeStyle = '#241912';
+      ctx.lineWidth = 9;
       ctx.beginPath();
-      ctx.moveTo(0, 56);
-      ctx.lineTo(0, -44);
+      ctx.moveTo(0, 48);
+      ctx.lineTo(0, -38);
       ctx.stroke();
 
-      ctx.fillStyle = '#DFB448';
-      ctx.strokeStyle = '#A87414';
+      ctx.strokeStyle = '#E8BE6B';
       ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 48);
+      ctx.lineTo(0, -38);
+      ctx.stroke();
+
+      ctx.fillStyle = '#E8BE6B';
+      ctx.strokeStyle = '#241912';
+      ctx.lineWidth = 4.5;
       for (let i = 0; i < 4; i++) {
-        const y = 20 - i * 20;
+        const y = 18 - i * 17;
         for (const side of [-1, 1]) {
           ctx.save();
-          ctx.translate(side * 16, y);
+          ctx.translate(side * 15, y);
           ctx.rotate(side * 0.45);
           ctx.beginPath();
-          ctx.ellipse(0, 0, 10, 18, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 0, 9, 15, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
           ctx.restore();
@@ -252,34 +270,34 @@ function drawHarborIcon(
     }
 
     case 'ore': {
-      // Faceted mountain / ore crystals
-      ctx.fillStyle = '#6C7682';
-      ctx.strokeStyle = '#3D4652';
+      // Faceted alpine ore peaks with dark ink contour
+      ctx.fillStyle = '#8B97A4';
+      ctx.strokeStyle = '#241912';
       ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.moveTo(-54, 42);
-      ctx.lineTo(-14, -36);
-      ctx.lineTo(14, 42);
+      ctx.moveTo(-48, 38);
+      ctx.lineTo(-12, -32);
+      ctx.lineTo(14, 38);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#8994A1';
+      ctx.fillStyle = '#B5C0CC';
       ctx.beginPath();
-      ctx.moveTo(-8, 42);
-      ctx.lineTo(24, -48);
-      ctx.lineTo(56, 42);
+      ctx.moveTo(-8, 38);
+      ctx.lineTo(22, -44);
+      ctx.lineTo(50, 38);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Snow/mineral facet highlight
-      ctx.fillStyle = '#EBF0F5';
+      // Parchment mineral glint
+      ctx.fillStyle = '#FAF1DE';
       ctx.beginPath();
-      ctx.moveTo(24, -48);
+      ctx.moveTo(22, -44);
       ctx.lineTo(11, -12);
-      ctx.lineTo(25, -4);
-      ctx.lineTo(37, -14);
+      ctx.lineTo(23, -5);
+      ctx.lineTo(34, -14);
       ctx.closePath();
       ctx.fill();
       break;
@@ -290,7 +308,7 @@ function drawHarborIcon(
 }
 
 /**
- * Generates and caches a crisp 512x512 CanvasTexture for harbor_pier.glb's circular sign disc.
+ * Generates and caches a crisp 512x512 Cozy Artisan CanvasTexture for harbor_pier.glb's circular quay medallion.
  */
 export function getHarborSignTexture(harborType: HarborType): THREE.CanvasTexture {
   const cached = harborSignCache.get(harborType);
@@ -301,7 +319,7 @@ export function getHarborSignTexture(harborType: HarborType): THREE.CanvasTextur
   const size = 512;
   const canvas = createCanvas(size);
   if (!canvas) {
-    return new THREE.CanvasTexture(new Uint8Array([247, 238, 219, 255]) as unknown as HTMLCanvasElement);
+    return new THREE.CanvasTexture(new Uint8Array([250, 241, 222, 255]) as unknown as HTMLCanvasElement);
   }
 
   const ctx = canvas.getContext('2d')!;
@@ -311,34 +329,71 @@ export function getHarborSignTexture(harborType: HarborType): THREE.CanvasTextur
 
   ctx.clearRect(0, 0, size, size);
 
-  // Outer medallion fill
+  // Outer dark forest rim
   ctx.beginPath();
   ctx.arc(cx, cy, size * 0.48, 0, Math.PI * 2);
-  ctx.fillStyle = palette.bg;
+  ctx.fillStyle = '#1B2E24';
   ctx.fill();
 
-  // Crisp colored border ring
+  // Antique gold outer stroke
   ctx.beginPath();
-  ctx.arc(cx, cy, size * 0.44, 0, Math.PI * 2);
-  ctx.lineWidth = 22;
-  ctx.strokeStyle = palette.ring;
+  ctx.arc(cx, cy, size * 0.46, 0, Math.PI * 2);
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = '#C8963E';
   ctx.stroke();
 
-  // Top icon
-  drawHarborIcon(ctx, harborType, cx, cy - 68, palette.accent);
-
-  // Rate pill / label at bottom
-  const rateText = harborType === 'generic' ? '3:1' : '2:1';
-  ctx.fillStyle = palette.ring;
+  // Warm parchment interior disc
+  const parchGrad = ctx.createRadialGradient(cx, cy - 30, 30, cx, cy, size * 0.41);
+  parchGrad.addColorStop(0, '#FAF1DE');
+  parchGrad.addColorStop(1, '#EFE0C4');
   ctx.beginPath();
-  ctx.roundRect(cx - 116, cy + 48, 232, 114, 57);
+  ctx.arc(cx, cy, size * 0.41, 0, Math.PI * 2);
+  ctx.fillStyle = parchGrad;
   ctx.fill();
 
-  ctx.fillStyle = '#FFF9EE';
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.41, 0, Math.PI * 2);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(200, 150, 62, 0.78)';
+  ctx.stroke();
+
+  // Centered colored resource square at top half
+  const sqSize = 152;
+  const sqX = cx - sqSize / 2;
+  const sqY = cy - 146;
+  const sqGrad = ctx.createLinearGradient(sqX, sqY, sqX, sqY + sqSize);
+  sqGrad.addColorStop(0, palette.squareBg);
+  sqGrad.addColorStop(1, palette.squareDark);
+
+  ctx.beginPath();
+  ctx.roundRect(sqX, sqY, sqSize, sqSize, 12);
+  ctx.fillStyle = sqGrad;
+  ctx.fill();
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#241912';
+  ctx.stroke();
+
+  ctx.save();
+  ctx.translate(cx, sqY + sqSize / 2);
+  ctx.scale(1.06, 1.06);
+  drawHarborIcon(ctx, harborType, 0, 0, palette.accent);
+  ctx.restore();
+
+  // Rectangular Cozy Artisan forest + gold rate plaque at bottom
+  const rateText = harborType === 'generic' ? '3:1' : '2:1';
+  ctx.fillStyle = '#1B2E24';
+  ctx.beginPath();
+  ctx.roundRect(cx - 110, cy + 44, 220, 102, 10);
+  ctx.fill();
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#C8963E';
+  ctx.stroke();
+
+  ctx.fillStyle = '#E8BE6B';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 84px system-ui, -apple-system, "Segoe UI", sans-serif';
-  ctx.fillText(rateText, cx, cy + 108);
+  ctx.font = '700 80px "Source Code Pro", "Georgia", monospace';
+  ctx.fillText(rateText, cx, cy + 98);
 
   const tex = finalizeTexture(canvas);
   harborSignCache.set(harborType, tex);
@@ -346,8 +401,9 @@ export function getHarborSignTexture(harborType: HarborType): THREE.CanvasTextur
 }
 
 /**
- * High-contrast 512x256 billboarded harbor sign banner (bold resource icon + large 2:1 / 3:1 rate)
- * so every port trade is readable at a single glance from both 45° and Top-Down cameras.
+ * High-contrast 512x256 Cozy Artisan double-framed billboard plaque:
+ * dark forest tapestry outer frame + antique gold border + warm parchment card +
+ * ink-outlined resource square + crisp 2:1 / 3:1 trade rate.
  */
 export function getHarborBannerTexture(harborType: HarborType): THREE.CanvasTexture {
   const cached = harborBannerCache.get(harborType);
@@ -359,7 +415,7 @@ export function getHarborBannerTexture(harborType: HarborType): THREE.CanvasText
   const height = 256;
   const canvas = createCanvas(width, height);
   if (!canvas) {
-    return new THREE.CanvasTexture(new Uint8Array([247, 238, 219, 255]) as unknown as HTMLCanvasElement);
+    return new THREE.CanvasTexture(new Uint8Array([250, 241, 222, 255]) as unknown as HTMLCanvasElement);
   }
 
   const ctx = canvas.getContext('2d')!;
@@ -367,59 +423,98 @@ export function getHarborBannerTexture(harborType: HarborType): THREE.CanvasText
 
   ctx.clearRect(0, 0, width, height);
 
-  // Drop shadow under rounded pill
+  // Outer Forest Tapestry Frame with warm tabletop drop shadow
   ctx.save();
-  ctx.shadowColor = 'rgba(20, 16, 12, 0.42)';
+  ctx.shadowColor = 'rgba(18, 12, 8, 0.48)';
   ctx.shadowBlur = 16;
   ctx.shadowOffsetY = 8;
 
-  // Saturated resource-colored pill body
-  const grad = ctx.createLinearGradient(20, 20, width - 20, height - 20);
-  grad.addColorStop(0, palette.pillFrom);
-  grad.addColorStop(1, palette.pillTo);
+  const forestGrad = ctx.createLinearGradient(0, 18, 0, height - 22);
+  forestGrad.addColorStop(0, '#1B2E24');
+  forestGrad.addColorStop(1, '#14231B');
 
   ctx.beginPath();
-  ctx.roundRect(18, 20, width - 36, height - 44, 106);
-  ctx.fillStyle = grad;
+  ctx.roundRect(14, 18, width - 28, height - 42, 18);
+  ctx.fillStyle = forestGrad;
   ctx.fill();
   ctx.restore();
 
-  // Crisp warm cream outer border
+  // Antique gold outer frame border
   ctx.beginPath();
-  ctx.roundRect(18, 20, width - 36, height - 44, 106);
-  ctx.lineWidth = 14;
-  ctx.strokeStyle = '#FFF9EE';
+  ctx.roundRect(14, 18, width - 28, height - 42, 18);
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = '#C8963E';
   ctx.stroke();
 
-  // Left cream circular icon medallion
-  const iconCx = 132;
-  const iconCy = 126;
+  // Subtle top bevel highlight inside gold frame
   ctx.beginPath();
-  ctx.arc(iconCx, iconCy, 82, 0, Math.PI * 2);
-  ctx.fillStyle = '#FFFBF2';
+  ctx.moveTo(32, 24);
+  ctx.lineTo(width - 32, 24);
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = 'rgba(232, 190, 107, 0.55)';
+  ctx.stroke();
+
+  // Inner Warm Parchment Plaque
+  const parchGrad = ctx.createLinearGradient(0, 38, 0, height - 42);
+  parchGrad.addColorStop(0, '#FAF1DE');
+  parchGrad.addColorStop(1, '#EFE0C4');
+
+  ctx.beginPath();
+  ctx.roundRect(34, 38, width - 68, height - 82, 10);
+  ctx.fillStyle = parchGrad;
   ctx.fill();
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = 'rgba(44, 36, 30, 0.16)';
+
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(200, 150, 62, 0.85)';
   ctx.stroke();
 
-  // Draw bold centered harbor emblem inside left medallion
+  // Left Colored Resource Square (Cozy Artisan ink-outlined icon tile)
+  const sqX = 56;
+  const sqY = 58;
+  const sqSize = 132;
+  const sqGrad = ctx.createLinearGradient(sqX, sqY, sqX, sqY + sqSize);
+  sqGrad.addColorStop(0, palette.squareBg);
+  sqGrad.addColorStop(1, palette.squareDark);
+
+  ctx.beginPath();
+  ctx.roundRect(sqX, sqY, sqSize, sqSize, 8);
+  ctx.fillStyle = sqGrad;
+  ctx.fill();
+
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#241912';
+  ctx.stroke();
+
+  // Subtle brass corner inset inside resource square
+  ctx.beginPath();
+  ctx.roundRect(sqX + 6, sqY + 6, sqSize - 12, sqSize - 12, 4);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(232, 190, 107, 0.35)';
+  ctx.stroke();
+
+  // Draw centered harbor icon inside square
   ctx.save();
-  ctx.translate(iconCx, iconCy);
-  ctx.scale(1.06, 1.06);
+  ctx.translate(sqX + sqSize / 2, sqY + sqSize / 2);
+  ctx.scale(0.96, 0.96);
   drawHarborIcon(ctx, harborType, 0, 0, palette.accent);
   ctx.restore();
 
-  // Right bold trade ratio text (2:1 or 3:1)
+  // Vertical antique gold hairline separator
+  ctx.beginPath();
+  ctx.moveTo(212, 62);
+  ctx.lineTo(212, 186);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(200, 150, 62, 0.55)';
+  ctx.stroke();
+
+  // Right Crisp Ink Rate Numerals (2:1 or 3:1)
   const rateText = harborType === 'generic' ? '3:1' : '2:1';
   ctx.save();
-  ctx.shadowColor = 'rgba(20, 14, 10, 0.45)';
-  ctx.shadowBlur = 6;
-  ctx.shadowOffsetY = 4;
-  ctx.fillStyle = '#FFFBF2';
+  ctx.fillStyle = '#241912';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '900 124px system-ui, -apple-system, "Segoe UI", sans-serif';
-  ctx.fillText(rateText, 344, 131);
+  ctx.font = '700 116px "Source Code Pro", "Georgia", monospace';
+  ctx.fillText(rateText, 342, 128);
   ctx.restore();
 
   const tex = finalizeTexture(canvas);

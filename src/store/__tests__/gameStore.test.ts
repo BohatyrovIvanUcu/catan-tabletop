@@ -112,7 +112,7 @@ describe('useGameStore', () => {
     expect(state.locale).toBe('ua');
     expect(state.cameraPreset).toBe('table45');
     expect(state.botSpeed).toBe(1);
-    expect(state.uiScale).toBe('standard');
+    expect(state.uiScale).toBe('large');
     expect(state.gameState).toBeNull();
     expect(state.interactionMode).toBe('idle');
     expect(state.menuPreviewBoard.hexes).toHaveLength(19);
@@ -565,10 +565,10 @@ describe('useGameStore', () => {
     useGameStore.getState().setCameraPreset('top');
     expect(useGameStore.getState().cameraPreset).toBe('top');
 
-    useGameStore.getState().setUiScale('large');
-    expect(useGameStore.getState().uiScale).toBe('large');
     useGameStore.getState().setUiScale('standard');
     expect(useGameStore.getState().uiScale).toBe('standard');
+    useGameStore.getState().setUiScale('large');
+    expect(useGameStore.getState().uiScale).toBe('large');
 
     useGameStore.getState().toggleMute();
     expect(useGameStore.getState().muted).toBe(true);

@@ -126,8 +126,8 @@ export function TopBar({
 
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-20 grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-start gap-2 p-3 sm:gap-3 sm:p-4">
-      {/* Top-Left: Separate Double-Framed Opponent Cards */}
-      <div className="pointer-events-auto flex flex-wrap items-start gap-1.5 justify-self-start">
+      {/* Top-Left: Separate Double-Framed Opponent Cards (always 2-column corner cluster) */}
+      <div className="pointer-events-auto grid w-max grid-cols-2 items-start gap-1.5 justify-self-start">
         {opponents.map((bot) => {
           const colorStyle = PLAYER_COLOR_STYLES[bot.color];
           const isActive =
@@ -257,7 +257,7 @@ export function TopBar({
 
       {/* Top-Center: Dark Forest Tapestry Phase Banner */}
       <div className="pointer-events-auto flex min-w-0 justify-center">
-        <div className="bg-forest-tapestry bevel-gold flex max-w-[22.5rem] items-center gap-2.5 rounded-md border-2 border-gold px-3 py-1.5 text-vellum xl:max-w-[26rem]">
+        <div className="bg-forest-tapestry bevel-gold flex max-w-[18rem] items-center gap-2 rounded-md border-2 border-gold px-2.5 py-1.5 text-vellum 2xl:max-w-[24rem]">
           {showDicePill && gameState.diceRoll ? (
             <div className="flex shrink-0 items-center gap-1.5">
               <ArtisanDie

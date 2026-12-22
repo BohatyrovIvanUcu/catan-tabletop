@@ -132,7 +132,7 @@ export interface GameStoreDeps {
 }
 
 const LOCALE_STORAGE_KEY = 'catan.locale.v1';
-const UI_SCALE_STORAGE_KEY = 'catan.uiScale.v1';
+const UI_SCALE_STORAGE_KEY = 'catan.uiScale.v2';
 const EVENT_FEED_LIMIT = 30;
 const BOT_DELAY_1X_MS = 2600;
 const BOT_DELAY_2X_MS = 1300;
@@ -207,7 +207,7 @@ function readPersistedUiScale(): UiScale {
   } catch {
     // Ignore restricted localStorage access
   }
-  return 'standard';
+  return 'large';
 }
 
 function persistUiScale(scale: UiScale): void {

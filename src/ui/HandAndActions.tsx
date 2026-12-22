@@ -501,32 +501,38 @@ export function HandAndActions({
                   return (
                     <div
                       key={res}
-                      className={`group relative h-20 w-14 origin-bottom overflow-hidden rounded-xl border-2 shadow-md transition-all duration-200 hover:z-20 hover:-translate-y-3 hover:scale-105 hover:rotate-0 sm:h-24 sm:w-18 ${getFanTransform(
-                        index,
-                        ownedResources.length,
-                      )} ${
-                        isStealHighlighted
-                          ? 'z-10 -translate-y-2.5 border-[#F4C74E] ring-3 ring-[#F4C74E]/65'
-                          : 'border-[#FFF9EE]'
+                      className={`group relative h-20 w-14 shrink-0 hover:z-20 sm:h-24 sm:w-18 ${
+                        isStealHighlighted ? 'z-10' : ''
                       }`}
-                      style={{
-                        boxShadow: isStealHighlighted
-                          ? '0 14px 26px -4px rgba(200, 146, 46, 0.52)'
-                          : '0 10px 20px -6px rgba(44, 36, 30, 0.36)',
-                      }}
                     >
-                      <ResourceCardFace resource={res} className="h-full w-full" />
+                      <div
+                        className={`pointer-events-none relative h-full w-full origin-bottom transform-gpu overflow-hidden rounded-xl border-2 shadow-md will-change-transform [backface-visibility:hidden] transition-[transform,box-shadow,border-color] duration-150 ease-out group-hover:-translate-y-3 group-hover:scale-105 group-hover:rotate-0 ${getFanTransform(
+                          index,
+                          ownedResources.length,
+                        )} ${
+                          isStealHighlighted
+                            ? '-translate-y-2.5 border-[#F4C74E] ring-3 ring-[#F4C74E]/65'
+                            : 'border-[#FFF9EE]'
+                        }`}
+                        style={{
+                          boxShadow: isStealHighlighted
+                            ? '0 14px 26px -4px rgba(200, 146, 46, 0.52)'
+                            : '0 10px 20px -6px rgba(44, 36, 30, 0.36)',
+                        }}
+                      >
+                        <ResourceCardFace resource={res} className="h-full w-full" />
 
-                      {/* Top-right quantity badge */}
-                      <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2C241E] px-1 text-[0.611rem] font-extrabold text-[#FCF8F0] shadow-xs">
-                        {count}
-                      </span>
-
-                      {/* Bottom localized label strip */}
-                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1E1712]/88 via-[#1E1712]/65 to-transparent px-1 pb-1 pt-2.5 text-center">
-                        <span className="block truncate text-[0.556rem] font-bold tracking-tight text-[#FFFBF4] sm:text-[0.611rem]">
-                          {t(meta.labelKey)}
+                        {/* Top-right quantity badge */}
+                        <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2C241E] px-1 text-[0.611rem] font-extrabold text-[#FCF8F0] shadow-xs">
+                          {count}
                         </span>
+
+                        {/* Bottom localized label strip */}
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1E1712]/88 via-[#1E1712]/65 to-transparent px-1 pb-1 pt-2.5 text-center">
+                          <span className="block truncate text-[0.556rem] font-bold tracking-tight text-[#FFFBF4] sm:text-[0.611rem]">
+                            {t(meta.labelKey)}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   );
@@ -624,35 +630,41 @@ export function HandAndActions({
                         }}
                         aria-expanded={isSelected}
                         title={t(meta.nameKey)}
-                        className={`group relative h-20 w-14 origin-bottom cursor-pointer overflow-hidden rounded-xl border-2 text-left shadow-md transition-all duration-200 hover:z-20 hover:-translate-y-3 hover:scale-105 hover:rotate-0 sm:h-24 sm:w-18 ${getFanTransform(
-                          index,
-                          ownedDevGroups.length,
-                        )} ${
-                          isSelected
-                            ? 'z-20 -translate-y-2.5 rotate-0 border-[#F4C74E] ring-3 ring-[#F4C74E]/65'
-                            : group.legal
-                              ? 'border-[#F4C74E] ring-2 ring-[#F4C74E]/55'
-                              : 'border-[#FFF9EE]/90'
+                        className={`group relative h-20 w-14 shrink-0 cursor-pointer rounded-xl text-left hover:z-20 focus-visible:z-20 sm:h-24 sm:w-18 ${
+                          isSelected ? 'z-20' : ''
                         }`}
-                        style={{
-                          boxShadow:
-                            group.legal || isSelected
-                              ? '0 12px 24px -5px rgba(200, 146, 46, 0.50)'
-                              : '0 10px 20px -6px rgba(44, 36, 30, 0.36)',
-                        }}
                       >
-                        <DevCardFace type={group.type} className="h-full w-full" />
+                        <div
+                          className={`pointer-events-none relative h-full w-full origin-bottom transform-gpu overflow-hidden rounded-xl border-2 shadow-md will-change-transform [backface-visibility:hidden] transition-[transform,box-shadow,border-color] duration-150 ease-out group-hover:-translate-y-3 group-hover:scale-105 group-hover:rotate-0 ${getFanTransform(
+                            index,
+                            ownedDevGroups.length,
+                          )} ${
+                            isSelected
+                              ? '-translate-y-2.5 rotate-0 border-[#F4C74E] ring-3 ring-[#F4C74E]/65'
+                              : group.legal
+                                ? 'border-[#F4C74E] ring-2 ring-[#F4C74E]/55'
+                                : 'border-[#FFF9EE]/90'
+                          }`}
+                          style={{
+                            boxShadow:
+                              group.legal || isSelected
+                                ? '0 12px 24px -5px rgba(200, 146, 46, 0.50)'
+                                : '0 10px 20px -6px rgba(44, 36, 30, 0.36)',
+                          }}
+                        >
+                          <DevCardFace type={group.type} className="h-full w-full" />
 
-                        {/* Top-right golden quantity badge */}
-                        <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E5B749] px-1 text-[0.611rem] font-extrabold text-[#2C241E] shadow-xs">
-                          {group.count}
-                        </span>
-
-                        {/* Bottom localized label strip */}
-                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1A1412]/92 via-[#1A1412]/70 to-transparent px-1 pb-1 pt-2.5 text-center">
-                          <span className="block truncate text-[0.528rem] font-bold tracking-tight text-[#FFFBF4] sm:text-[0.583rem]">
-                            {t(meta.nameKey)}
+                          {/* Top-right golden quantity badge */}
+                          <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E5B749] px-1 text-[0.611rem] font-extrabold text-[#2C241E] shadow-xs">
+                            {group.count}
                           </span>
+
+                          {/* Bottom localized label strip */}
+                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1A1412]/92 via-[#1A1412]/70 to-transparent px-1 pb-1 pt-2.5 text-center">
+                            <span className="block truncate text-[0.528rem] font-bold tracking-tight text-[#FFFBF4] sm:text-[0.583rem]">
+                              {t(meta.nameKey)}
+                            </span>
+                          </div>
                         </div>
                       </button>
                     );

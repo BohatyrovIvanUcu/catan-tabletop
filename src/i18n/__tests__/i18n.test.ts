@@ -47,6 +47,9 @@ describe('i18n localization dictionaries', () => {
     expect(translate('en', 'award.longestRoad.name')).toBe('Longest Road');
     expect(translate('en', 'award.largestArmy.name')).toBe('Largest Army');
 
+    expect(translate('ua', 'app.title')).toBe('Catan');
+    expect(translate('en', 'app.title')).toBe('Catan');
+
     expect(translate('ua', 'log.title')).toBe('Хроніка острова');
     expect(translate('en', 'log.title')).toBe('Island Chronicle');
   });

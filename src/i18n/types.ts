@@ -5,7 +5,6 @@ export const DEFAULT_LOCALE: Locale = 'ua';
 export type I18nKey =
   // Main menu & lobby
   | 'app.title'
-  | 'app.subtitle'
   | 'menu.continueGame'
   | 'menu.newGame'
   | 'menu.startGame'

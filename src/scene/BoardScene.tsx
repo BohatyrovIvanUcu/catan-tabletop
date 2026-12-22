@@ -167,6 +167,8 @@ const HarborPierMesh = React.memo(function HarborPierMesh({
   );
 });
 
+export const ROAD_BASE_SCALE = 1.1;
+
 interface RoadPieceProps {
   edge: EdgeNode;
   color: PlayerColor;
@@ -197,6 +199,7 @@ const RoadPiece = React.memo(function RoadPiece({
       grp.position.set(edge.x, TILE_HEIGHT + 0.48, edge.z);
     } else if (!animRef.current.active) {
       grp.position.set(edge.x, TILE_HEIGHT, edge.z);
+      grp.scale.setScalar(ROAD_BASE_SCALE);
     }
     grp.rotation.set(0, -edge.angleRad, 0);
   }, [dropKey, edge.x, edge.z, edge.angleRad]);
@@ -210,7 +213,7 @@ const RoadPiece = React.memo(function RoadPiece({
     const spring = 1 - Math.exp(-10 * t) * Math.cos(12 * t);
     const yOffset = Math.max(0, (1 - spring) * 0.48);
     grp.position.y = TILE_HEIGHT + yOffset;
-    const scaleBoost = 1 + (1 - t) * 0.08 * Math.sin(t * Math.PI);
+    const scaleBoost = ROAD_BASE_SCALE * (1 + (1 - t) * 0.08 * Math.sin(t * Math.PI));
     grp.scale.setScalar(scaleBoost);
 
     if (puffRef.current) {
@@ -223,7 +226,7 @@ const RoadPiece = React.memo(function RoadPiece({
 
     if (t >= 1) {
       grp.position.y = TILE_HEIGHT;
-      grp.scale.setScalar(1);
+      grp.scale.setScalar(ROAD_BASE_SCALE);
       animRef.current.active = false;
       if (puffRef.current) puffRef.current.visible = false;
     }
@@ -231,7 +234,7 @@ const RoadPiece = React.memo(function RoadPiece({
 
   return (
     <group>
-      <group ref={groupRef}>
+      <group ref={groupRef} scale={ROAD_BASE_SCALE}>
         <primitive object={model} />
       </group>
       <mesh
@@ -254,7 +257,7 @@ interface BuildingPieceProps {
   dropKey: number | null;
 }
 
-const BUILDING_BASE_SCALE = 1.18;
+export const BUILDING_BASE_SCALE = 1.3;
 
 const BuildingPiece = React.memo(function BuildingPiece({
   vertex,
@@ -321,7 +324,7 @@ const BuildingPiece = React.memo(function BuildingPiece({
     }
   });
 
-  const basePadRadius = kind === 'city' ? 0.212 : 0.188;
+  const basePadRadius = kind === 'city' ? 0.233 : 0.207;
 
   return (
     <group>
@@ -425,8 +428,16 @@ function RobberPiece({ hex }: RobberPieceProps): React.JSX.Element {
           zIndexRange={[5, 1]}
           style={{ pointerEvents: 'none', userSelect: 'none' }}
         >
-          <div className="flex items-center gap-1 rounded-full border border-red-300/80 bg-[#2C221A]/90 px-2 py-0.5 text-[11px] font-bold tracking-tight text-red-200 shadow-md backdrop-blur-xs">
-            <span aria-hidden="true">🚫</span>
+          <div className="bg-forest-tapestry bevel-gold flex items-center gap-1 rounded-sm border-2 border-gold px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-tight text-gold-bright tabular-nums">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 16 16"
+              className="h-3 w-3 shrink-0"
+              fill="none"
+            >
+              <circle cx="8" cy="8" r="6" stroke="#E8655B" strokeWidth="2.1" />
+              <line x1="3.8" y1="12.2" x2="12.2" y2="3.8" stroke="#E8655B" strokeWidth="2.1" strokeLinecap="round" />
+            </svg>
             <span>{hex.number}</span>
           </div>
         </Html>

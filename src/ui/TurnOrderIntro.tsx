@@ -50,26 +50,26 @@ export function TurnOrderIntro(): React.JSX.Element | null {
       <ArtisanPanel
         as="section"
         aria-label={t('turnOrder.title')}
-        outerClassName="animate-soft-in w-full max-w-md"
-        innerClassName="artisan-scroll max-h-[88vh] overflow-y-auto p-5 sm:p-6"
+        outerClassName="animate-soft-in w-full max-w-[33rem]"
+        innerClassName="flex max-h-[92vh] flex-col p-4 sm:p-5"
       >
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border-2 border-gold-bright bg-crimson text-vellum shadow-xs">
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border-2 border-gold-bright bg-crimson text-vellum shadow-xs">
             <Dices className="h-5 w-5" />
           </span>
           <div>
-            <h2 className="font-headline text-headline-md font-bold leading-tight text-ink">
+            <h2 className="font-headline text-headline-lg font-bold leading-tight text-ink">
               {t('turnOrder.title')}
             </h2>
-            <p className="mt-0.5 font-body text-[0.667rem] leading-snug text-ink-soft">
+            <p className="mt-0.5 font-body text-body-md leading-snug text-ink-soft">
               {t('turnOrder.subtitle')}
             </p>
           </div>
         </div>
 
-        <GoldDivider className="my-3.5" />
+        <GoldDivider className="my-3 shrink-0" />
 
-        <div className="space-y-3">
+        <div className="artisan-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5">
           {rounds.map((round) => {
             const roundRolls = rolls
               .map((r, idx) => ({ ...r, idx }))
@@ -78,7 +78,7 @@ export function TurnOrderIntro(): React.JSX.Element | null {
             return (
               <div key={round}>
                 {round > 0 && (
-                  <div className="mb-1.5 font-headline text-[0.667rem] font-bold tracking-wider text-crimson uppercase">
+                  <div className="mb-1.5 font-headline text-label-sm font-bold tracking-wider text-crimson uppercase">
                     {t('turnOrder.tieBreak')}
                   </div>
                 )}
@@ -96,24 +96,24 @@ export function TurnOrderIntro(): React.JSX.Element | null {
                             : 'border-gold/50 bg-vellum-deep/75'
                         }`}
                       >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <HeraldicShield color={player.color} className="h-5 w-4.5" />
-                          <span className="truncate font-headline text-title-md font-bold text-ink">
+                        <span className="flex min-w-0 items-center gap-2.5">
+                          <HeraldicShield color={player.color} className="h-5.5 w-4.5" />
+                          <span className="truncate font-headline text-headline-md font-bold text-ink">
                             {getPlayerDisplayName(player, locale)}
                           </span>
                         </span>
-                        <span className="flex items-center gap-1.5">
+                        <span className="flex items-center gap-2">
                           <ArtisanDie
                             value={shown ? r.d1 : null}
                             variant="crimson"
-                            className={`h-7 w-7 ${shown ? 'animate-soft-in' : ''}`}
+                            className={`h-7.5 w-7.5 ${shown ? 'animate-soft-in' : ''}`}
                           />
                           <ArtisanDie
                             value={shown ? r.d2 : null}
                             variant="cream"
-                            className={`h-7 w-7 ${shown ? 'animate-soft-in' : ''}`}
+                            className={`h-7.5 w-7.5 ${shown ? 'animate-soft-in' : ''}`}
                           />
-                          <span className="w-7 text-right font-mono text-mono-num font-bold text-ink tabular-nums">
+                          <span className="w-8 text-right font-mono text-headline-md font-bold text-ink tabular-nums">
                             {shown ? r.d1 + r.d2 : '–'}
                           </span>
                         </span>
@@ -127,8 +127,8 @@ export function TurnOrderIntro(): React.JSX.Element | null {
         </div>
 
         {done && (
-          <div className="animate-soft-in mt-4 border-t border-gold/45 pt-3">
-            <div className="mb-2 font-headline text-[0.722rem] font-bold tracking-wider text-crimson uppercase">
+          <div className="animate-soft-in mt-3 shrink-0 border-t border-gold/45 pt-2.5">
+            <div className="mb-1.5 font-headline text-[0.82rem] font-bold tracking-wider text-crimson uppercase">
               {t('turnOrder.resultTitle')}
             </div>
             <ol className="flex flex-wrap gap-1.5">
@@ -137,12 +137,12 @@ export function TurnOrderIntro(): React.JSX.Element | null {
                 return (
                   <li
                     key={pid}
-                    className="inline-flex items-center gap-1.5 rounded-sm border border-gold/65 bg-vellum px-2 py-1 font-headline text-title-md font-bold text-ink"
+                    className="inline-flex items-center gap-1.5 rounded-sm border border-gold/65 bg-vellum px-2 py-1 font-headline text-[0.92rem] font-bold text-ink"
                   >
-                    <span className="flex h-[1.15rem] w-[1.15rem] items-center justify-center rounded-[2px] border border-gold/60 bg-forest font-mono text-[0.583rem] font-bold text-gold-bright tabular-nums">
+                    <span className="flex h-[1.3rem] w-[1.3rem] items-center justify-center rounded-[2px] border border-gold/60 bg-forest font-mono text-label-sm font-bold text-gold-bright tabular-nums">
                       {i + 1}
                     </span>
-                    <HeraldicShield color={player.color} className="h-4 w-3.5" />
+                    <HeraldicShield color={player.color} className="h-4.5 w-4" />
                     <span>{getPlayerDisplayName(player, locale)}</span>
                   </li>
                 );
@@ -151,12 +151,12 @@ export function TurnOrderIntro(): React.JSX.Element | null {
           </div>
         )}
 
-        <div className="mt-5 flex items-center justify-end gap-2">
+        <div className="mt-4 flex shrink-0 items-center justify-end gap-2.5">
           {!done && (
             <button
               type="button"
               onClick={() => setRevealed(rolls.length)}
-              className="artisan-btn-vellum cursor-pointer rounded-sm px-3.5 py-2 font-headline text-title-md font-bold"
+              className="artisan-btn-vellum cursor-pointer rounded-sm px-4 py-2 font-headline text-[0.98rem] font-bold"
             >
               {t('turnOrder.skip')}
             </button>
@@ -165,9 +165,9 @@ export function TurnOrderIntro(): React.JSX.Element | null {
             type="button"
             disabled={!done}
             onClick={dismiss}
-            className="artisan-btn-crimson inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-4 py-2 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
+            className="artisan-btn-crimson inline-flex cursor-pointer items-center gap-2 rounded-sm px-5 py-2 font-headline text-[0.98rem] font-bold disabled:cursor-not-allowed disabled:opacity-45"
           >
-            <Play className="h-3.5 w-3.5 fill-current" />
+            <Play className="h-4 w-4 fill-current" />
             {t('turnOrder.start')}
           </button>
         </div>
