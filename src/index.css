@@ -1,25 +1,74 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
-  --color-ink: #2C241E;
-  --color-ink-muted: #6E6155;
-  --color-parchment: #FCF8F0;
-  --color-parchment-border: #D8CBB8;
-  --color-terracotta: #C8433A;
-  --color-cobalt: #2E6DA8;
-  --color-ochre: #E0862B;
-  --color-ivory: #EAE2D3;
-  --color-forest: #2F6343;
-  --color-gold: #C8922E;
+  /* Cozy Artisan Surfaces & Ink */
+  --color-vellum: #FAF1DE;
+  --color-vellum-deep: #EFE0C4;
+  --color-forest: #1B2E24;
+  --color-forest-mid: #263F32;
+  --color-walnut: #2E1F16;
+  --color-ink: #241912;
+  --color-ink-soft: #5C493A;
+
+  /* Cozy Artisan Gold & Action Accents */
+  --color-gold: #C8963E;
+  --color-gold-bright: #E8BE6B;
+  --color-gold-ink: #241704;
+  --color-crimson: #8C231D;
+  --color-crimson-bright: #A8322B;
+
+  /* Cozy Artisan Player Houses & Resource Accents */
+  --color-player-red: #B82E26;
+  --color-player-blue: #235B91;
+  --color-player-orange: #C96A1B;
+  --color-player-white: #EDE5D5;
+  --color-res-sheep: #587D44;
+  --color-res-wheat: #9C7222;
+  --color-res-ore: #4A525C;
+
+  /* Cozy Artisan Typography Stacks (locally bundled via @fontsource) */
+  --font-headline: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-body: "PT Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* rem-based Type Scale (18px root = Standard, 27px root = Large +50%) */
+  --text-headline-lg: 1.333rem;
+  --text-headline-lg--line-height: 1.17;
+  --text-headline-lg--font-weight: 700;
+
+  --text-headline-md: 1.056rem;
+  --text-headline-md--line-height: 1.26;
+  --text-headline-md--font-weight: 700;
+
+  --text-title-md: 0.833rem;
+  --text-title-md--line-height: 1.33;
+  --text-title-md--font-weight: 700;
+
+  --text-body-md: 0.778rem;
+  --text-body-md--line-height: 1.43;
+  --text-body-md--font-weight: 400;
+
+  --text-label-sm: 0.667rem;
+  --text-label-sm--line-height: 1.33;
+  --text-label-sm--font-weight: 700;
+
+  --text-mono-num: 0.833rem;
+  --text-mono-num--line-height: 1.2;
+  --text-mono-num--font-weight: 700;
+
+  /* Spacing Gutters (rem-scaled so Large mode scales cleanly) */
+  --spacing-gutter-xs: 0.222rem;
+  --spacing-gutter-sm: 0.444rem;
+  --spacing-gutter-md: 0.889rem;
+  --spacing-gutter-lg: 1.333rem;
 }
 
 :root {
   color-scheme: light;
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   font-size: 18px;
-  color: #2C241E;
-  background-color: #261C14;
+  color: var(--color-ink);
+  background-color: var(--color-walnut);
 }
 
 @media (max-width: 1180px) {
@@ -56,157 +105,280 @@ body,
   -webkit-font-smoothing: antialiased;
 }
 
-.paper-glass {
-  background: rgba(252, 248, 240, 0.88);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(182, 162, 134, 0.45);
-  box-shadow:
-    0 12px 30px -8px rgba(44, 36, 30, 0.18),
-    0 2px 6px rgba(44, 36, 30, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
-  color: #2C241E;
+/* --- Cozy Artisan Tapestry Surfaces & Bevels --- */
+
+.bg-parchment-tapestry {
+  background-color: #FAF1DE;
+  background-image:
+    linear-gradient(rgba(250, 241, 222, 0.88), rgba(244, 230, 202, 0.90)),
+    url('/patterns/cozy_parchment_pattern.webp');
+  background-size: 260px 260px;
+  background-repeat: repeat;
 }
 
-.paper-modal {
-  background: rgba(253, 250, 244, 0.94);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(182, 162, 134, 0.55);
-  box-shadow:
-    0 24px 56px -12px rgba(44, 36, 30, 0.28),
-    0 4px 12px rgba(44, 36, 30, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  color: #2C241E;
+.bg-forest-tapestry {
+  background-color: #1B2E24;
+  background-image:
+    linear-gradient(rgba(27, 46, 36, 0.84), rgba(21, 36, 28, 0.88)),
+    url('/patterns/cozy_forest_pattern.webp');
+  background-size: 240px 240px;
+  background-repeat: repeat;
 }
 
+.bevel-gold {
+  box-shadow:
+    inset 0 1px 0 rgba(232, 190, 107, 0.45),
+    inset 0 -2px 0 rgba(36, 25, 18, 0.35),
+    0 8px 20px rgba(18, 12, 8, 0.42);
+}
+
+.bevel-vellum {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 240, 0.65),
+    inset 0 -2px 0 rgba(160, 130, 90, 0.25),
+    0 8px 20px rgba(18, 12, 8, 0.36);
+}
+
+/* --- Cozy Artisan Action Buttons --- */
+
+.artisan-btn-crimson {
+  background: linear-gradient(180deg, #9A2922 0%, #8C231D 100%);
+  border: 2px solid #E8BE6B;
+  color: #FAF1DE;
+  box-shadow:
+    inset 0 1px 0 rgba(250, 241, 222, 0.26),
+    inset 0 -2px 0 rgba(36, 25, 18, 0.38),
+    0 4px 12px rgba(18, 12, 8, 0.34);
+  transition: background-color 140ms ease, filter 140ms ease, transform 120ms ease, box-shadow 140ms ease;
+}
+
+.artisan-btn-crimson:hover:not(:disabled) {
+  background: linear-gradient(180deg, #B43830 0%, #A8322B 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(250, 241, 222, 0.34),
+    inset 0 -2px 0 rgba(36, 25, 18, 0.36),
+    0 6px 16px rgba(18, 12, 8, 0.42);
+}
+
+.artisan-btn-crimson:focus-visible,
+.artisan-btn-vellum:focus-visible,
+.artisan-btn-forest:focus-visible {
+  outline: 2px solid #E8BE6B;
+  outline-offset: 2px;
+}
+
+.artisan-btn-vellum {
+  background-color: #FAF1DE;
+  background-image:
+    linear-gradient(rgba(250, 241, 222, 0.90), rgba(242, 228, 200, 0.92)),
+    url('/patterns/cozy_parchment_pattern.webp');
+  background-size: 260px 260px;
+  border: 1px solid #C8963E;
+  color: #241912;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 240, 0.65),
+    inset 0 -1px 0 rgba(160, 130, 90, 0.3),
+    0 2px 6px rgba(18, 12, 8, 0.18);
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
+}
+
+.artisan-btn-vellum:hover:not(:disabled) {
+  background-image:
+    linear-gradient(rgba(239, 224, 196, 0.94), rgba(232, 214, 180, 0.96)),
+    url('/patterns/cozy_parchment_pattern.webp');
+  border-color: #B4822D;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 240, 0.55),
+    0 3px 10px rgba(18, 12, 8, 0.24);
+}
+
+.artisan-btn-forest {
+  background: linear-gradient(180deg, #2D4A3B 0%, #263F32 100%);
+  border: 1px solid #C8963E;
+  color: #FAF1DE;
+  box-shadow:
+    inset 0 1px 0 rgba(232, 190, 107, 0.32),
+    inset 0 -2px 0 rgba(18, 12, 8, 0.35),
+    0 4px 12px rgba(18, 12, 8, 0.32);
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.artisan-btn-forest:hover:not(:disabled) {
+  background: linear-gradient(180deg, #355846 0%, #2B4839 100%);
+  border-color: #E8BE6B;
+}
+
+/* --- Cozy Artisan Scrollbars (Standard + WebKitGTK Fallback) --- */
+
+.artisan-scroll {
+  --scrollbar-thumb: #9A7538;
+  --scrollbar-track: #EFE0C4;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  .artisan-scroll {
+    scrollbar-width: auto;
+  }
+
+  .artisan-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .artisan-scroll::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+    border-radius: 2px;
+  }
+
+  .artisan-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 2px;
+    border: 1px solid #EFE0C4;
+  }
+
+  .artisan-scroll::-webkit-scrollbar-thumb:hover {
+    background: #7A5922;
+  }
+}
+
+/* --- Cozy Artisan Brass Range Slider --- */
+
+.artisan-range {
+  --slider-track-size: 0.333rem;
+  --slider-thumb-size: 0.889rem;
+  --slider-track-color: rgba(92, 73, 58, 0.38);
+  --slider-fill-color: #C8963E;
+  --slider-thumb-color: #1B2E24;
+  --slider-progress: 50%;
+
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: 100%;
+  block-size: 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.artisan-range:focus-visible {
+  outline: 2px solid #8C231D;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.artisan-range::-webkit-slider-runnable-track {
+  block-size: var(--slider-track-size);
+  border: 1px solid rgba(36, 25, 18, 0.35);
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--slider-fill-color) var(--slider-progress),
+    var(--slider-track-color) var(--slider-progress)
+  );
+}
+
+.artisan-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2 - 1px);
+  border-radius: 3px;
+  background: var(--slider-thumb-color);
+  border: 2px solid #E8BE6B;
+  box-shadow: 0 2px 5px rgba(18, 12, 8, 0.38);
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.artisan-range::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
+  background: #8C231D;
+}
+
+.artisan-range::-moz-range-track {
+  block-size: var(--slider-track-size);
+  border: 1px solid rgba(36, 25, 18, 0.35);
+  border-radius: 2px;
+  background: var(--slider-track-color);
+}
+
+.artisan-range::-moz-range-progress {
+  block-size: var(--slider-track-size);
+  border-radius: 2px;
+  background: var(--slider-fill-color);
+}
+
+.artisan-range::-moz-range-thumb {
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  border-radius: 3px;
+  background: var(--slider-thumb-color);
+  border: 2px solid #E8BE6B;
+  box-shadow: 0 2px 5px rgba(18, 12, 8, 0.38);
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.artisan-range::-moz-range-thumb:hover {
+  transform: scale(1.08);
+  background: #8C231D;
+}
+
+/* --- Temporary legacy aliases removed in Task 6 --- */
+
+.paper-glass,
+.paper-modal,
 .paper-pill {
-  background: rgba(252, 248, 240, 0.84);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(182, 162, 134, 0.42);
-  box-shadow:
-    0 6px 18px -4px rgba(44, 36, 30, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  color: #2C241E;
+  background: rgba(250, 241, 222, 0.94);
+  border: 1px solid rgba(200, 150, 62, 0.6);
+  box-shadow: 0 8px 20px rgba(18, 12, 8, 0.34);
+  color: #241912;
 }
 
 .paper-btn-secondary {
-  background: rgba(244, 236, 222, 0.85);
-  border: 1px solid rgba(182, 162, 134, 0.55);
-  color: #2C241E;
-  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
-}
-
-.paper-btn-secondary:hover:not(:disabled) {
-  background: rgba(250, 244, 233, 0.98);
-  border-color: rgba(154, 131, 101, 0.7);
-  box-shadow: 0 4px 12px -2px rgba(44, 36, 30, 0.12);
+  background: #FAF1DE;
+  border: 1px solid #C8963E;
+  color: #241912;
 }
 
 .paper-btn-primary {
-  background: linear-gradient(180deg, #D05248 0%, #B93B32 100%);
-  border: 1px solid rgba(145, 39, 31, 0.7);
-  color: #FFFDF9;
-  box-shadow:
-    0 6px 16px -4px rgba(185, 59, 50, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.25);
-  transition: filter 150ms ease, transform 150ms ease, box-shadow 150ms ease;
-}
-
-.paper-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.06);
-  box-shadow:
-    0 8px 20px -4px rgba(185, 59, 50, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  background: #8C231D;
+  border: 2px solid #E8BE6B;
+  color: #FAF1DE;
 }
 
 .paper-btn-forest {
-  background: linear-gradient(180deg, #3A7652 0%, #2B5B3E 100%);
-  border: 1px solid rgba(32, 74, 49, 0.72);
-  color: #FFFDF9;
-  box-shadow:
-    0 6px 16px -4px rgba(47, 99, 67, 0.38),
-    inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  transition: filter 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+  background: #263F32;
+  border: 1px solid #C8963E;
+  color: #FAF1DE;
 }
 
-.paper-btn-forest:hover:not(:disabled) {
-  filter: brightness(1.06);
-  box-shadow:
-    0 8px 20px -4px rgba(47, 99, 67, 0.46),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
-}
-
-.paper-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.paper-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.paper-scroll::-webkit-scrollbar-thumb {
-  background: rgba(162, 141, 114, 0.45);
-  border-radius: 9999px;
-}
-
-.paper-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(140, 119, 93, 0.7);
+.paper-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #9A7538 #EFE0C4;
 }
 
 .paper-range {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 6px;
-  border-radius: 9999px;
-  background: rgba(182, 162, 134, 0.42);
-  outline: none;
+  accent-color: #C8963E;
 }
 
-.paper-range:focus-visible {
-  box-shadow: 0 0 0 2px rgba(200, 146, 46, 0.55);
-}
-
-.paper-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 15px;
-  height: 15px;
-  border-radius: 9999px;
-  background: #2C241E;
-  border: 2px solid #FCF8F0;
-  box-shadow: 0 1px 4px rgba(44, 36, 30, 0.3);
-  transition: transform 120ms ease, background-color 120ms ease;
-}
-
-.paper-range::-webkit-slider-thumb:hover {
-  transform: scale(1.1);
-  background: #C8922E;
-}
-
-.paper-range::-moz-range-thumb {
-  width: 15px;
-  height: 15px;
-  border-radius: 9999px;
-  background: #2C241E;
-  border: 2px solid #FCF8F0;
-  box-shadow: 0 1px 4px rgba(44, 36, 30, 0.3);
-  transition: transform 120ms ease, background-color 120ms ease;
-}
-
-.paper-range::-moz-range-thumb:hover {
-  transform: scale(1.1);
-  background: #C8922E;
-}
+/* --- Animations --- */
 
 @keyframes activeTurnPulse {
   0%, 100% {
-    box-shadow: 0 0 0 2px rgba(200, 146, 46, 0.45), 0 8px 20px -6px rgba(44, 36, 30, 0.16);
+    box-shadow:
+      0 0 0 2px rgba(232, 190, 107, 0.55),
+      inset 0 1px 0 rgba(232, 190, 107, 0.45),
+      0 8px 20px rgba(18, 12, 8, 0.42);
   }
   50% {
-    box-shadow: 0 0 0 4px rgba(200, 146, 46, 0.75), 0 10px 24px -6px rgba(200, 146, 46, 0.25);
+    box-shadow:
+      0 0 0 4px rgba(232, 190, 107, 0.88),
+      inset 0 1px 0 rgba(232, 190, 107, 0.6),
+      0 10px 24px rgba(200, 150, 62, 0.34);
   }
 }
 
