@@ -17,8 +17,15 @@
 :root {
   color-scheme: light;
   font-family: var(--font-sans);
+  font-size: 18px;
   color: #2C241E;
   background-color: #261C14;
+}
+
+@media (max-width: 1180px) {
+  :root {
+    font-size: 16.5px;
+  }
 }
 
 html,

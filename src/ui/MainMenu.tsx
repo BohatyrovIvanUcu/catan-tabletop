@@ -138,14 +138,80 @@ export function MainMenu(): React.JSX.Element {
         className="paper-modal pointer-events-auto animate-soft-in w-full max-w-[410px] rounded-3xl p-6 sm:p-7"
       >
         {/* Header + Language switcher */}
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight text-[#2C241E]">
-              {t('app.title')}
-            </h1>
-            <p className="mt-1 text-sm font-medium text-[#6E6155]">
-              {t('app.subtitle')}
-            </p>
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="sr-only">{t('app.title')}</h1>
+            <svg
+              viewBox="0 0 210 56"
+              className="h-11 w-auto select-none sm:h-12"
+              role="img"
+              aria-label="CATAN"
+            >
+              <defs>
+                <linearGradient id="catan-logo-gold" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#F8DC78" />
+                  <stop offset="48%" stopColor="#E1A32F" />
+                  <stop offset="100%" stopColor="#B86B14" />
+                </linearGradient>
+                <linearGradient id="catan-logo-crimson" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#C8433A" />
+                  <stop offset="100%" stopColor="#8E241D" />
+                </linearGradient>
+                <filter id="catan-logo-shadow" x="-8%" y="-10%" width="116%" height="130%">
+                  <feDropShadow dx="0" dy="1.8" stdDeviation="1.1" floodColor="#3A1D14" floodOpacity="0.26" />
+                </filter>
+              </defs>
+              {/* Warm sunlit crest banner behind lettering */}
+              <rect
+                x="2"
+                y="4"
+                width="206"
+                height="44"
+                rx="11"
+                fill="url(#catan-logo-crimson)"
+                stroke="#D4962A"
+                strokeWidth="2"
+              />
+              <rect
+                x="6"
+                y="8"
+                width="198"
+                height="36"
+                rx="7.5"
+                fill="none"
+                stroke="#F7D977"
+                strokeOpacity="0.48"
+                strokeWidth="1"
+              />
+              {/* Subtle sunburst arc glow behind center */}
+              <path
+                d="M 54 43 A 54 28 0 0 1 156 43 Z"
+                fill="#F7D874"
+                fillOpacity="0.16"
+              />
+              {/* Classic engraved CATAN serif wordmark */}
+              <text
+                x="105"
+                y="36"
+                textAnchor="middle"
+                fill="url(#catan-logo-gold)"
+                stroke="#5A1811"
+                strokeWidth="1.2"
+                paintOrder="stroke fill"
+                filter="url(#catan-logo-shadow)"
+                style={{
+                  fontFamily:
+                    '"Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Times New Roman", serif',
+                  fontSize: '31px',
+                  fontWeight: 900,
+                  letterSpacing: '0.16em',
+                }}
+              >
+                CATAN
+              </text>
+              {/* Small gold compass diamond underneath */}
+              <polygon points="105,46 110,50 105,54 100,50" fill="#D4962A" stroke="#7A241C" strokeWidth="1" />
+            </svg>
           </div>
 
           <div

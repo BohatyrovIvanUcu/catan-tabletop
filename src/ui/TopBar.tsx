@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Camera,
+  Crown,
   Gauge,
   Layers,
   Maximize2,
@@ -134,15 +135,17 @@ export function TopBar({
       gameState.phase === 'ROAD_BUILDING');
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-wrap items-start justify-between gap-2 p-3 sm:p-4">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-20 grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 p-3 sm:gap-3 sm:p-4">
       {/* Top-Left: Unified Opponents Scoreboard Panel */}
-      <div className="paper-glass pointer-events-auto inline-flex items-stretch divide-x divide-[#D8CBB8]/65 overflow-hidden rounded-2xl">
-        {opponents.map((bot) => {
+      <div className="paper-glass pointer-events-auto inline-flex items-stretch divide-x divide-[#D8CBB8]/70 overflow-hidden rounded-2xl">
+        {opponents.map((bot, botIdx) => {
           const colorStyle = PLAYER_COLOR_STYLES[bot.color];
           const isActive =
             gameState.phase !== 'GAME_OVER' && gameState.currentPlayerIndex === bot.id;
           const visibleVp = getVisibleVP(gameState, bot.id);
+          const vpPercent = Math.min(100, (visibleVp / 10) * 100);
           const handCount = getTotalResourceCount(bot.resources);
+          const isDiscardRisk = handCount > 7;
           const roadLen = gameState.longestRoadLengths[bot.id] ?? 0;
           const hasLongestRoad = gameState.longestRoadHolder === bot.id;
           const hasLargestArmy = gameState.largestArmyHolder === bot.id;
@@ -150,90 +153,117 @@ export function TopBar({
           return (
             <div
               key={bot.id}
-              className={`relative flex items-center gap-2 px-3 py-2 transition-colors ${
-                isActive ? 'bg-[#EFE3CA]/80' : 'bg-transparent'
+              className={`relative flex flex-col justify-between gap-1.5 px-2.5 py-2 transition-colors ${
+                isActive ? 'bg-[#F4E6C9]/90' : 'bg-transparent'
               }`}
             >
               {isActive && (
                 <span
-                  className="absolute inset-x-0 top-0 h-[3px]"
+                  className="absolute inset-x-0 top-0 h-[3.5px]"
                   style={{ backgroundColor: colorStyle.hex }}
                 />
               )}
-              <span
-                className="h-3 w-3 shrink-0 rounded-full border"
-                style={{
-                  backgroundColor: colorStyle.hex,
-                  borderColor: colorStyle.border,
-                }}
-              />
 
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="truncate text-xs font-bold text-[#2C241E]">
-                    {getPlayerDisplayName(bot, locale)}
+              {/* Row 1: Color Crest + Name + Hero VP */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border text-[11px] font-black shadow-xs ${
+                      bot.color === 'white' ? 'text-[#2C241E]' : 'text-[#FFFDF9]'
+                    }`}
+                    style={{
+                      backgroundColor: colorStyle.hex,
+                      borderColor: colorStyle.border,
+                    }}
+                  >
+                    {botIdx + 1}
                   </span>
-                  <span className="tabular-nums rounded-md bg-[#2C241E]/10 px-1.5 py-0.5 text-[11px] font-bold text-[#2C241E]">
-                    {t('hud.vpShort', { count: visibleVp })}
+                  <span className="truncate text-xs font-extrabold text-[#2C241E]">
+                    {getPlayerDisplayName(bot, locale)}
                   </span>
                 </div>
 
-                <div className="mt-0.5 flex items-center gap-2 text-[11px] font-medium text-[#6E6155]">
-                  <span
-                    className="inline-flex items-center gap-0.5 tabular-nums"
-                    title={t('hud.cardsCount', { count: handCount })}
-                  >
-                    <Layers className="h-3 w-3" />
-                    {handCount}
-                  </span>
-                  <span
-                    className="inline-flex items-center gap-0.5 tabular-nums"
-                    title={t('hud.knightsCount', { count: bot.playedKnights })}
-                  >
-                    <Shield className="h-3 w-3" />
-                    {bot.playedKnights}
-                  </span>
-                  <span
-                    className="inline-flex items-center gap-0.5 tabular-nums"
-                    title={t('hud.roadLength', { count: roadLen })}
-                  >
-                    <Route className="h-3 w-3" />
-                    {roadLen}
-                  </span>
+                <div
+                  className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#2C241E] px-1.5 py-0.5 text-xs font-extrabold text-[#FCF8F0] shadow-xs"
+                  title={t('hud.vpShort', { count: visibleVp })}
+                >
+                  <Crown className="h-3 w-3 text-[#F2C95D]" />
+                  <span>{visibleVp}</span>
+                  <span className="text-[10px] font-semibold text-[#D8CBB8]/80">/10</span>
                 </div>
               </div>
 
-              {(hasLongestRoad || hasLargestArmy) && (
-                <div className="flex items-center gap-1 pl-0.5">
-                  {hasLongestRoad && (
-                    <img
-                      src="/cards/award_longest_road.png"
-                      alt={t('award.longestRoad.name')}
-                      title={t('award.longestRoad.name')}
-                      className="h-6 w-6 rounded-md border border-[#C8922E]/60 object-cover shadow-xs"
-                    />
-                  )}
-                  {hasLargestArmy && (
-                    <img
-                      src="/cards/award_largest_army.png"
-                      alt={t('award.largestArmy.name')}
-                      title={t('award.largestArmy.name')}
-                      className="h-6 w-6 rounded-md border border-[#C8922E]/60 object-cover shadow-xs"
-                    />
-                  )}
-                </div>
-              )}
+              {/* Row 2: High-Contrast Tactical Chips (Hand / Knights / Road) */}
+              <div className="flex items-center gap-1 text-[11px] font-bold">
+                <span
+                  className={`tabular-nums inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${
+                    isDiscardRisk
+                      ? 'border-[#C8433A]/45 bg-[#C8433A]/15 text-[#9A2F27]'
+                      : 'border-[#D8CBB8]/75 bg-[#F4ECDC]/85 text-[#4A3F36]'
+                  }`}
+                  title={t('hud.cardsCount', { count: handCount })}
+                >
+                  <Layers className="h-3 w-3 shrink-0" />
+                  {handCount}
+                </span>
+
+                <span
+                  className={`tabular-nums inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${
+                    hasLargestArmy
+                      ? 'border-[#C8922E]/70 bg-[#DFB448]/28 text-[#7C520C]'
+                      : 'border-[#D8CBB8]/60 bg-[#F7F1E4]/70 text-[#6E6155]'
+                  }`}
+                  title={
+                    hasLargestArmy
+                      ? `${t('award.largestArmy.name')} (+2)`
+                      : t('hud.knightsCount', { count: bot.playedKnights })
+                  }
+                >
+                  <Shield className="h-3 w-3 shrink-0" />
+                  {bot.playedKnights}
+                  {hasLargestArmy && <span className="text-[9px] font-black">+2</span>}
+                </span>
+
+                <span
+                  className={`tabular-nums inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${
+                    hasLongestRoad
+                      ? 'border-[#C8922E]/70 bg-[#DFB448]/28 text-[#7C520C]'
+                      : 'border-[#D8CBB8]/60 bg-[#F7F1E4]/70 text-[#6E6155]'
+                  }`}
+                  title={
+                    hasLongestRoad
+                      ? `${t('award.longestRoad.name')} (+2)`
+                      : t('hud.roadLength', { count: roadLen })
+                  }
+                >
+                  <Route className="h-3 w-3 shrink-0" />
+                  {roadLen}
+                  {hasLongestRoad && <span className="text-[9px] font-black">+2</span>}
+                </span>
+              </div>
+
+              {/* VP Progress Strip */}
+              <div className="h-1 w-full overflow-hidden rounded-full bg-[#2C241E]/10">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${vpPercent}%`,
+                    backgroundColor:
+                      bot.color === 'white' ? '#8C7D6B' : colorStyle.hex,
+                  }}
+                />
+              </div>
             </div>
           );
         })}
       </div>
 
       {/* Top-Center: Phase Prompt Banner */}
-      <div className="pointer-events-auto order-3 mx-auto flex max-w-md items-center gap-2.5 lg:order-2">
-        <div className="paper-pill flex items-center gap-2.5 rounded-2xl px-3.5 py-2">
+      <div className="pointer-events-auto flex min-w-0 justify-center">
+        <div className="paper-pill flex max-w-full items-center gap-2.5 rounded-2xl px-3.5 py-2">
           {activePlayer && (
             <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full border"
+              className="h-3 w-3 shrink-0 rounded-full border shadow-xs"
               style={{
                 backgroundColor: PLAYER_COLOR_STYLES[activePlayer.color].hex,
                 borderColor: PLAYER_COLOR_STYLES[activePlayer.color].border,
@@ -241,21 +271,23 @@ export function TopBar({
             />
           )}
           <div className="min-w-0">
-            <div className="truncate text-xs font-bold text-[#2C241E]">
+            <div className="truncate text-xs font-extrabold text-[#2C241E]">
               {phaseTitle}
             </div>
-            <div className="truncate text-[11px] text-[#6E6155]">{phaseHint}</div>
+            <div className="line-clamp-2 text-[11px] leading-snug text-[#5A4E44]">
+              {phaseHint}
+            </div>
           </div>
 
           {showDicePill && gameState.diceRoll && (
-            <div className="ml-1 flex shrink-0 items-center gap-1 rounded-xl border border-[#D8CBB8] bg-[#F7EFE0]/90 px-2 py-1 text-xs font-bold tabular-nums">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#C8433A] text-[11px] text-white">
+            <div className="ml-0.5 flex shrink-0 items-center gap-1 rounded-xl border border-[#D8CBB8] bg-[#F7EFE0]/95 px-2 py-1 text-xs font-extrabold tabular-nums shadow-xs">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#C8433A] text-[11px] font-black text-white shadow-xs">
                 {gameState.diceRoll[0]}
               </span>
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#E0A938] text-[11px] text-[#2C241E]">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#E5B83B] text-[11px] font-black text-[#2C241E] shadow-xs">
                 {gameState.diceRoll[1]}
               </span>
-              <span className="pl-0.5 text-[#2C241E]">
+              <span className="pl-0.5 text-xs font-black text-[#2C241E]">
                 = {gameState.diceRoll[0] + gameState.diceRoll[1]}
               </span>
             </div>
@@ -265,7 +297,7 @@ export function TopBar({
             <button
               type="button"
               onClick={() => setInteractionMode('idle')}
-              className="paper-btn-secondary ml-1 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-semibold"
+              className="paper-btn-secondary ml-0.5 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-2 py-1 text-xs font-semibold"
             >
               <X className="h-3.5 w-3.5" />
               <span>{t('action.cancel')}</span>
@@ -275,7 +307,7 @@ export function TopBar({
       </div>
 
       {/* Top-Right: Unified Quick Controls Panel */}
-      <div className="paper-glass pointer-events-auto order-2 inline-flex items-center gap-1 rounded-2xl p-1 text-xs font-semibold lg:order-3">
+      <div className="paper-glass pointer-events-auto inline-flex shrink-0 items-center gap-0.5 justify-self-end rounded-2xl p-1 text-xs font-semibold">
         {/* Camera Preset */}
         <div
           title={t('controls.cameraTooltip')}

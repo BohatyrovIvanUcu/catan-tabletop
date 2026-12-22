@@ -8,14 +8,30 @@ import { cloneDieModel } from './materials.ts';
 export type DieFace = 1 | 2 | 3 | 4 | 5 | 6;
 
 const DIE_SIZE = 0.36;
-const DIE_REST_Y = DIE_SIZE / 2; // 0.18 -> bottom plane at y = 0.00 on table_surface
+const DIE_REST_Y = DIE_SIZE / 2; // 0.18 -> bottom rests at y = 0.00 on table_surface
 
-// Landing coordinates clearly to the right of sea_frame.glb (x <= 5.95) and south of tray 3 (z <= -1.7)
-const RED_START = new THREE.Vector3(6.25, 2.35, 3.1);
-const RED_END = new THREE.Vector3(6.95, DIE_REST_Y, 0.65);
+// Elevated board plane so dice land right in the player's center of vision clear of props & robber
+const BOARD_DICE_Y = 0.92;
+const BOARD_DICE_SCALE = 1.55;
+const REST_DICE_SCALE = 1.0;
 
-const YELLOW_START = new THREE.Vector3(7.45, 2.55, 2.5);
-const YELLOW_END = new THREE.Vector3(7.65, DIE_REST_Y, -0.35);
+// Side wooden table resting spots (out of the way after the graceful sweep-away animation)
+const RED_REST = new THREE.Vector3(6.65, DIE_REST_Y, 0.85);
+const YELLOW_REST = new THREE.Vector3(7.25, DIE_REST_Y, -0.15);
+
+// Launch origins arcing from lower-right toward the center of the Catan island
+const RED_LAUNCH = new THREE.Vector3(3.35, 2.95, 3.65);
+const YELLOW_LAUNCH = new THREE.Vector3(4.15, 3.25, 2.75);
+
+const NOOP_RAYCAST = () => {};
+
+function disableRaycast(obj: THREE.Object3D): void {
+  obj.traverse((node) => {
+    if (node instanceof THREE.Mesh) {
+      node.raycast = NOOP_RAYCAST;
+    }
+  });
+}
 
 /**
  * Returns [rx, ry, rz] Euler ('XYZ') angles that orient public/models/die.glb
@@ -53,6 +69,10 @@ function buildSettledQuaternion(face: DieFace, yawRad: number): THREE.Quaternion
   return yawQuat.multiply(faceQuat);
 }
 
+function easeInOutCubic(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
 export function DiceRoller(): React.JSX.Element {
   const { scene } = useGLTF('/models/die.glb');
   const diceAnimation = useGameStore((s) => s.diceAnimation);
@@ -61,27 +81,43 @@ export function DiceRoller(): React.JSX.Element {
   const redRef = useRef<THREE.Group | null>(null);
   const yellowRef = useRef<THREE.Group | null>(null);
 
-  const redModel = useMemo(() => cloneDieModel(scene, 'red'), [scene]);
-  const yellowModel = useMemo(() => cloneDieModel(scene, 'yellow'), [scene]);
+  const redModel = useMemo(() => {
+    const model = cloneDieModel(scene, 'red');
+    disableRaycast(model);
+    return model;
+  }, [scene]);
+  const yellowModel = useMemo(() => {
+    const model = cloneDieModel(scene, 'yellow');
+    disableRaycast(model);
+    return model;
+  }, [scene]);
 
   const animStateRef = useRef<{
     rollId: number;
     elapsed: number;
-    duration: number;
+    rollDuration: number;
+    holdDuration: number;
+    exitDuration: number;
     active: boolean;
     d1: DieFace;
     d2: DieFace;
+    redBoardPos: THREE.Vector3;
+    yellowBoardPos: THREE.Vector3;
     redFinalQuat: THREE.Quaternion;
     yellowFinalQuat: THREE.Quaternion;
     redSpinAxis: THREE.Vector3;
     yellowSpinAxis: THREE.Vector3;
   }>({
     rollId: -1,
-    elapsed: 1,
-    duration: 0.45,
+    elapsed: 10,
+    rollDuration: 0.54,
+    holdDuration: 1.25,
+    exitDuration: 0.48,
     active: false,
     d1: 6,
     d2: 5,
+    redBoardPos: new THREE.Vector3(-0.56, BOARD_DICE_Y, 0.30),
+    yellowBoardPos: new THREE.Vector3(0.56, BOARD_DICE_Y, -0.22),
     redFinalQuat: buildSettledQuaternion(6, 0.22),
     yellowFinalQuat: buildSettledQuaternion(5, -0.34),
     redSpinAxis: new THREE.Vector3(1.1, 0.7, -0.6).normalize(),
@@ -94,11 +130,13 @@ export function DiceRoller(): React.JSX.Element {
     if (initializedRef.current) return;
     initializedRef.current = true;
     if (redRef.current) {
-      redRef.current.position.copy(RED_END);
+      redRef.current.position.copy(RED_REST);
+      redRef.current.scale.setScalar(REST_DICE_SCALE);
       redRef.current.quaternion.copy(animStateRef.current.redFinalQuat);
     }
     if (yellowRef.current) {
-      yellowRef.current.position.copy(YELLOW_END);
+      yellowRef.current.position.copy(YELLOW_REST);
+      yellowRef.current.scale.setScalar(REST_DICE_SCALE);
       yellowRef.current.quaternion.copy(animStateRef.current.yellowFinalQuat);
     }
   }, []);
@@ -110,11 +148,13 @@ export function DiceRoller(): React.JSX.Element {
       const redGroup = redRef.current;
       const yellowGroup = yellowRef.current;
       if (redGroup) {
-        redGroup.position.copy(RED_END);
+        redGroup.position.copy(RED_REST);
+        redGroup.scale.setScalar(REST_DICE_SCALE);
         redGroup.quaternion.copy(buildSettledQuaternion(6, 0.22));
       }
       if (yellowGroup) {
-        yellowGroup.position.copy(YELLOW_END);
+        yellowGroup.position.copy(YELLOW_REST);
+        yellowGroup.scale.setScalar(REST_DICE_SCALE);
         yellowGroup.quaternion.copy(buildSettledQuaternion(5, -0.34));
       }
       return;
@@ -123,21 +163,35 @@ export function DiceRoller(): React.JSX.Element {
     if (diceAnimation.rollId !== animStateRef.current.rollId) {
       const d1 = clampDieFace(diceAnimation.d1);
       const d2 = clampDieFace(diceAnimation.d2);
-      const seedTilt = ((diceAnimation.rollId * 37) % 100) / 100;
-      const redYaw = 0.18 + (seedTilt - 0.5) * 0.45;
-      const yellowYaw = -0.28 + (0.5 - seedTilt) * 0.45;
+      const seedA = ((diceAnimation.rollId * 37) % 100) / 100;
+      const seedB = ((diceAnimation.rollId * 73 + 19) % 100) / 100;
+      const redYaw = 0.16 + (seedA - 0.5) * 0.42;
+      const yellowYaw = -0.24 + (0.5 - seedB) * 0.42;
 
+      const fast = botSpeed === 2;
       animStateRef.current = {
         rollId: diceAnimation.rollId,
         elapsed: 0,
-        duration: botSpeed === 2 ? 0.22 : 0.44,
+        rollDuration: fast ? 0.28 : 0.54,
+        holdDuration: fast ? 0.58 : 1.25,
+        exitDuration: fast ? 0.26 : 0.48,
         active: true,
         d1,
         d2,
+        redBoardPos: new THREE.Vector3(
+          -0.56 + (seedA - 0.5) * 0.28,
+          BOARD_DICE_Y,
+          0.32 + (seedB - 0.5) * 0.24,
+        ),
+        yellowBoardPos: new THREE.Vector3(
+          0.56 + (seedB - 0.5) * 0.28,
+          BOARD_DICE_Y,
+          -0.22 + (seedA - 0.5) * 0.24,
+        ),
         redFinalQuat: buildSettledQuaternion(d1, redYaw),
         yellowFinalQuat: buildSettledQuaternion(d2, yellowYaw),
-        redSpinAxis: new THREE.Vector3(1.0 + seedTilt * 0.5, 0.8, -0.7).normalize(),
-        yellowSpinAxis: new THREE.Vector3(-0.9, 1.1, 0.6 + seedTilt * 0.4).normalize(),
+        redSpinAxis: new THREE.Vector3(1.0 + seedA * 0.5, 0.8, -0.7).normalize(),
+        yellowSpinAxis: new THREE.Vector3(-0.9, 1.1, 0.6 + seedB * 0.4).normalize(),
       };
     }
   }, [diceAnimation, botSpeed]);
@@ -150,35 +204,75 @@ export function DiceRoller(): React.JSX.Element {
     const anim = animStateRef.current;
     if (!anim.active) return;
 
-    anim.elapsed = Math.min(anim.duration, anim.elapsed + Math.min(delta, 0.05));
-    const t = anim.duration > 0 ? anim.elapsed / anim.duration : 1;
-    const eased = 1 - Math.pow(1 - t, 3);
+    const totalDuration = anim.rollDuration + anim.holdDuration + anim.exitDuration;
+    anim.elapsed = Math.min(totalDuration, anim.elapsed + Math.min(delta, 0.05));
 
-    // 2.5 damped bounces along the tabletop path
-    const bounceEnvelope = Math.pow(1 - t, 1.35);
-    const bounce = Math.abs(Math.sin(t * Math.PI * 2.5)) * bounceEnvelope;
+    if (anim.elapsed <= anim.rollDuration) {
+      // Stage 1: Toss & bounce onto the center of the Catan island
+      const t = anim.rollDuration > 0 ? anim.elapsed / anim.rollDuration : 1;
+      const eased = 1 - Math.pow(1 - t, 3);
+      const bounceEnvelope = Math.pow(1 - t, 1.35);
+      const bounce = Math.abs(Math.sin(t * Math.PI * 2.5)) * bounceEnvelope;
+      const scale = THREE.MathUtils.lerp(1.15, BOARD_DICE_SCALE, eased);
 
-    redGroup.position.lerpVectors(RED_START, RED_END, eased);
-    redGroup.position.y = DIE_REST_Y + bounce * 1.15;
+      redGroup.position.lerpVectors(RED_LAUNCH, anim.redBoardPos, eased);
+      redGroup.position.y = BOARD_DICE_Y + bounce * 1.45;
+      redGroup.scale.setScalar(scale);
 
-    yellowGroup.position.lerpVectors(YELLOW_START, YELLOW_END, eased);
-    yellowGroup.position.y = DIE_REST_Y + bounce * 1.35;
+      yellowGroup.position.lerpVectors(YELLOW_LAUNCH, anim.yellowBoardPos, eased);
+      yellowGroup.position.y = BOARD_DICE_Y + bounce * 1.65;
+      yellowGroup.scale.setScalar(scale);
 
-    // Spin into exact target face orientation
-    const remainingSpin = (1 - eased) * Math.PI * 4.5;
-    const spinRed = new THREE.Quaternion().setFromAxisAngle(anim.redSpinAxis, remainingSpin);
-    const spinYellow = new THREE.Quaternion().setFromAxisAngle(
-      anim.yellowSpinAxis,
-      remainingSpin * 1.12,
-    );
+      const remainingSpin = (1 - eased) * Math.PI * 4.5;
+      const spinRed = new THREE.Quaternion().setFromAxisAngle(anim.redSpinAxis, remainingSpin);
+      const spinYellow = new THREE.Quaternion().setFromAxisAngle(
+        anim.yellowSpinAxis,
+        remainingSpin * 1.12,
+      );
 
-    redGroup.quaternion.copy(anim.redFinalQuat).multiply(spinRed);
-    yellowGroup.quaternion.copy(anim.yellowFinalQuat).multiply(spinYellow);
+      redGroup.quaternion.copy(anim.redFinalQuat).multiply(spinRed);
+      yellowGroup.quaternion.copy(anim.yellowFinalQuat).multiply(spinYellow);
+      return;
+    }
 
-    if (t >= 1) {
-      redGroup.position.copy(RED_END);
+    const holdEnd = anim.rollDuration + anim.holdDuration;
+    if (anim.elapsed <= holdEnd) {
+      // Stage 2: Clear readable pause right on the center of the board
+      const holdElapsed = anim.elapsed - anim.rollDuration;
+      const pop = holdElapsed < 0.14 ? Math.sin((holdElapsed / 0.14) * Math.PI) * 0.09 : 0;
+
+      redGroup.position.copy(anim.redBoardPos);
       redGroup.quaternion.copy(anim.redFinalQuat);
-      yellowGroup.position.copy(YELLOW_END);
+      redGroup.scale.setScalar(BOARD_DICE_SCALE + pop);
+
+      yellowGroup.position.copy(anim.yellowBoardPos);
+      yellowGroup.quaternion.copy(anim.yellowFinalQuat);
+      yellowGroup.scale.setScalar(BOARD_DICE_SCALE + pop);
+      return;
+    }
+
+    // Stage 3: Graceful sweep-away arc off the board onto the side wooden table
+    const exitT = Math.min(1, (anim.elapsed - holdEnd) / Math.max(0.01, anim.exitDuration));
+    const u = easeInOutCubic(exitT);
+    const arcLift = Math.sin(u * Math.PI) * 0.9;
+    const scale = THREE.MathUtils.lerp(BOARD_DICE_SCALE, REST_DICE_SCALE, u);
+
+    redGroup.position.lerpVectors(anim.redBoardPos, RED_REST, u);
+    redGroup.position.y += arcLift;
+    redGroup.scale.setScalar(scale);
+    redGroup.quaternion.copy(anim.redFinalQuat);
+
+    yellowGroup.position.lerpVectors(anim.yellowBoardPos, YELLOW_REST, u);
+    yellowGroup.position.y += arcLift * 1.08;
+    yellowGroup.scale.setScalar(scale);
+    yellowGroup.quaternion.copy(anim.yellowFinalQuat);
+
+    if (exitT >= 1) {
+      redGroup.position.copy(RED_REST);
+      redGroup.scale.setScalar(REST_DICE_SCALE);
+      redGroup.quaternion.copy(anim.redFinalQuat);
+      yellowGroup.position.copy(YELLOW_REST);
+      yellowGroup.scale.setScalar(REST_DICE_SCALE);
       yellowGroup.quaternion.copy(anim.yellowFinalQuat);
       anim.active = false;
     }

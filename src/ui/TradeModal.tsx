@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, Minus, Plus, Store, Users, X } from 'lucide-react';
+import { ArrowLeftRight, Check, Minus, Plus, Store, Users, X } from 'lucide-react';
 import {
   canAfford,
   getPlayerHarborRate,
@@ -404,7 +404,13 @@ export function TradeModal(): React.JSX.Element | null {
                   return (
                     <div
                       key={bot.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#D8CBB8]/75 bg-[#FCF8F0]/90 px-3.5 py-2.5"
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 transition-colors ${
+                        response.kind === 'REJECT'
+                          ? 'border-[#D8CBB8]/55 bg-[#F4ECDC]/65 opacity-75'
+                          : response.kind === 'ACCEPT'
+                            ? 'border-[#2F6343]/35 bg-[#F3F9F5]/95'
+                            : 'border-[#E0862B]/40 bg-[#FDF7EC]/95'
+                      }`}
                     >
                       <div className="flex items-center gap-2">
                         <span
@@ -418,14 +424,17 @@ export function TradeModal(): React.JSX.Element | null {
                           {getPlayerDisplayName(bot, locale)}
                         </span>
                         <span
-                          className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${
                             response.kind === 'ACCEPT'
                               ? 'bg-[#2F6343]/15 text-[#2F6343]'
                               : response.kind === 'COUNTER'
                                 ? 'bg-[#E0862B]/20 text-[#9B550E]'
-                                : 'bg-[#6E6155]/12 text-[#6E6155]'
+                                : 'bg-[#6E6155]/14 text-[#6E6155]'
                           }`}
                         >
+                          {response.kind === 'ACCEPT' && <Check className="h-3 w-3 stroke-[3]" />}
+                          {response.kind === 'COUNTER' && <ArrowLeftRight className="h-3 w-3" />}
+                          {response.kind === 'REJECT' && <X className="h-3 w-3 stroke-[2.5]" />}
                           {t(`trade.status.${response.kind}`)}
                         </span>
                       </div>

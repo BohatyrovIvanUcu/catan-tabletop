@@ -148,19 +148,19 @@ const HarborPierMesh = React.memo(function HarborPierMesh({
   return (
     <group position={[harbor.x, 0, harbor.z]} rotation={[0, rotationY, 0]}>
       <primitive object={model} />
-      {/* Painted flat medallion on the pier pedestal */}
-      <group position={[0, 0.197, 0.24]} rotation={[0, -rotationY, 0]}>
+      {/* Painted flat medallion on the central twin-pier quay pedestal */}
+      <group position={[0, 0.197, 0.48]} rotation={[0, -rotationY, 0]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <circleGeometry args={[0.135, 36]} />
           <meshStandardMaterial map={signTex} roughness={0.52} metalness={0.0} />
         </mesh>
       </group>
       {/* Slender wooden signpost + always-readable camera-facing harbor trade badge */}
-      <mesh position={[0, 0.285, 0.32]} castShadow>
+      <mesh position={[0, 0.285, 0.52]} castShadow>
         <cylinderGeometry args={[0.013, 0.016, 0.18, 10]} />
         <meshStandardMaterial color="#5C3B21" roughness={0.78} metalness={0.0} />
       </mesh>
-      <sprite position={[0, 0.50, 0.34]} scale={[0.70, 0.35, 1]} renderOrder={5}>
+      <sprite position={[0, 0.50, 0.52]} scale={[0.70, 0.35, 1]} renderOrder={5}>
         <spriteMaterial map={bannerTex} transparent depthWrite={false} />
       </sprite>
     </group>

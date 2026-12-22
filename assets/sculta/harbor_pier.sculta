@@ -1,65 +1,104 @@
-# Coastal wooden harbor pier + flat circular sign pedestal + moored miniature sailboat
-# Attaches at local (0,0,0), extends into sea along -Y_sculta (+Z_gltf)
-# Sign disc top center: (0, -0.24, 0.195)_sculta -> (0, 0.195, +0.24)_gltf, radius 0.145
+# Authentic twin-pier Catan harbor dock: TWO wooden piers extending from BOTH coastal
+# vertices (-0.50, 0) and (+0.50, 0) out into the sea, converging on one shared harbor quay
+# with a circular sign pedestal and moored miniature sailboat.
+#
+# Sculta -> glTF axis mapping: (x, y, z)_sculta -> (x, z, -y)_gltf
+#   Coastal edge runs along X from (-0.50, 0) to (+0.50, 0); sea is -Y_sculta (+Z_gltf).
+#   Sign pedestal top center: (0, -0.48, 0.195)_sculta -> (0, 0.195, +0.48)_gltf, radius 0.145.
 
-# Weather-stained timber pilings resting on z0 = 0 (corner pilings rise as mooring posts; mid pilings support stringers cleanly)
-_pilings = [
-  cyl(0.030, 0.178, segs=12, z0=0, at=(-0.155, -0.05, 0)),
-  cyl(0.030, 0.178, segs=12, z0=0, at=( 0.155, -0.05, 0)),
-  cyl(0.030, 0.125, segs=12, z0=0, at=(-0.145, -0.32, 0)),
-  cyl(0.030, 0.125, segs=12, z0=0, at=( 0.145, -0.32, 0)),
-  cyl(0.030, 0.178, segs=12, z0=0, at=(-0.155, -0.59, 0)),
-  cyl(0.030, 0.178, segs=12, z0=0, at=( 0.155, -0.59, 0)),
-]
-_bollards = [
-  cyl(0.024, 0.055, segs=12, z0=0.135) | move(-0.145, -0.60, 0),
-  cyl(0.024, 0.055, segs=12, z0=0.135) | move(0.145, -0.60, 0),
-]
-_stringer_l = box(0.042, 0.66, 0.045, at=(-0.13, -0.31, 0.095))
-_stringer_r = box(0.042, 0.66, 0.045, at=(0.13, -0.31, 0.095))
-_mast = cyl(0.014, 0.42, segs=12, z0=0.13) | move(0.29, -0.54, 0)
-_boom = cyl(0.008, 0.22, segs=10) | rot(90, 0, -16) | move(0.32, -0.45, 0.21)
+# Helper geometry for the two converging V-shaped vertex walkways:
+# Left pier runs from (-0.43, -0.07) to (-0.17, -0.44) -> dx=+0.26, dy=-0.37, angle=+35.1 deg
+# Right pier runs from (+0.43, -0.07) to (+0.17, -0.44) -> dx=-0.26, dy=-0.37, angle=-35.1 deg
 
-harbor_pilings = union(_pilings + _bollards + [_stringer_l, _stringer_r, _mast, _boom])
+_left_planks = [
+  box(0.17, 0.056, 0.026, at=(0, -0.03 - i * 0.074, 0.125)) | bevel(vertical, 0.004, segs=1)
+  for i in range(6)
+]
+_left_curb_outer = box(0.022, 0.44, 0.022, at=(-0.076, -0.215, 0.146)) | bevel(vertical, 0.003, segs=1)
+_left_curb_inner = box(0.022, 0.44, 0.022, at=( 0.076, -0.215, 0.146)) | bevel(vertical, 0.003, segs=1)
+_left_deck = union(_left_planks + [_left_curb_outer, _left_curb_inner]) | rot(0, 0, 35.1) | move(-0.43, -0.07, 0)
+
+_right_planks = [
+  box(0.17, 0.056, 0.026, at=(0, -0.03 - i * 0.074, 0.125)) | bevel(vertical, 0.004, segs=1)
+  for i in range(6)
+]
+_right_curb_outer = box(0.022, 0.44, 0.022, at=( 0.076, -0.215, 0.146)) | bevel(vertical, 0.003, segs=1)
+_right_curb_inner = box(0.022, 0.44, 0.022, at=(-0.076, -0.215, 0.146)) | bevel(vertical, 0.003, segs=1)
+_right_deck = union(_right_planks + [_right_curb_outer, _right_curb_inner]) | rot(0, 0, -35.1) | move(0.43, -0.07, 0)
+
+# Central harbor quay bridging both piers at y_sculta = -0.48
+_quay_planks = [
+  box(0.46, 0.062, 0.028, at=(0, -0.35 - i * 0.072, 0.128)) | bevel(vertical, 0.004, segs=1)
+  for i in range(5)
+]
+_quay_curb_l = box(0.026, 0.34, 0.024, at=(-0.218, -0.495, 0.150)) | bevel(vertical, 0.003, segs=1)
+_quay_curb_r = box(0.026, 0.34, 0.024, at=( 0.218, -0.495, 0.150)) | bevel(vertical, 0.003, segs=1)
+_quay_curb_front = box(0.46, 0.026, 0.024, at=(0, -0.652, 0.150)) | bevel(vertical, 0.003, segs=1)
+
+# Under-deck stringers and pilings resting at z0 = 0
+_left_stringers = union([
+  box(0.032, 0.44, 0.042, at=(-0.056, -0.215, 0.095)),
+  box(0.032, 0.44, 0.042, at=( 0.056, -0.215, 0.095)),
+  cyl(0.024, 0.184, segs=10, z0=0, at=(-0.072, -0.03, 0)),
+  cyl(0.024, 0.184, segs=10, z0=0, at=( 0.072, -0.03, 0)),
+  cyl(0.022, 0.130, segs=10, z0=0, at=(-0.068, -0.22, 0)),
+  cyl(0.022, 0.130, segs=10, z0=0, at=( 0.068, -0.22, 0)),
+]) | rot(0, 0, 35.1) | move(-0.43, -0.07, 0)
+
+_right_stringers = union([
+  box(0.032, 0.44, 0.042, at=(-0.056, -0.215, 0.095)),
+  box(0.032, 0.44, 0.042, at=( 0.056, -0.215, 0.095)),
+  cyl(0.024, 0.184, segs=10, z0=0, at=(-0.072, -0.03, 0)),
+  cyl(0.024, 0.184, segs=10, z0=0, at=( 0.072, -0.03, 0)),
+  cyl(0.022, 0.130, segs=10, z0=0, at=(-0.068, -0.22, 0)),
+  cyl(0.022, 0.130, segs=10, z0=0, at=( 0.068, -0.22, 0)),
+]) | rot(0, 0, -35.1) | move(0.43, -0.07, 0)
+
+_quay_pilings = [
+  cyl(0.028, 0.186, segs=12, z0=0, at=(-0.210, -0.355, 0)),
+  cyl(0.028, 0.186, segs=12, z0=0, at=( 0.210, -0.355, 0)),
+  cyl(0.028, 0.186, segs=12, z0=0, at=(-0.210, -0.640, 0)),
+  cyl(0.028, 0.186, segs=12, z0=0, at=( 0.210, -0.640, 0)),
+  box(0.42, 0.042, 0.045, at=(0, -0.40, 0.098)),
+  box(0.42, 0.042, 0.045, at=(0, -0.59, 0.098)),
+]
+
+# Sailboat mast & boom moored neatly alongside right corner of central quay at (0.35, -0.56)
+_mast = cyl(0.013, 0.39, segs=12, z0=0.13) | move(0.35, -0.56, 0)
+_boom = cyl(0.008, 0.20, segs=10) | rot(90, 0, -18) | move(0.38, -0.48, 0.20)
+
+harbor_pilings = union([_left_stringers, _right_stringers] + _quay_pilings + [_mast, _boom])
   | mat("harbor_pilings", color=(0.34, 0.24, 0.16), metallic=0.02, roughness=0.80)
 
-# Planked dock deck (9 planks) + side curb rails + boat hull
-_planks = [
-  box(0.36, 0.068, 0.026, at=(0, -0.02 - i * 0.076, 0.125)) | bevel(vertical, 0.004, segs=1)
-  for i in range(9)
-]
-_curb_l = box(0.028, 0.65, 0.024, at=(-0.166, -0.325, 0.146)) | bevel(vertical, 0.004, segs=1)
-_curb_r = box(0.028, 0.65, 0.024, at=(0.166, -0.325, 0.146)) | bevel(vertical, 0.004, segs=1)
-
-# Sculpted curved sailboat hull moored alongside at (0.29, -0.54)
+# Sculpted curved sailboat hull moored alongside quay
 _hull_outer = loft([
-  (0.075, [(0.0, -0.18), (0.065, -0.06), (0.055, 0.14), (-0.055, 0.14), (-0.065, -0.06)]),
-  (0.145, [(0.0, -0.23), (0.095, -0.06), (0.080, 0.17), (-0.080, 0.17), (-0.095, -0.06)]),
+  (0.075, [(0.0, -0.17), (0.062, -0.05), (0.052, 0.13), (-0.052, 0.13), (-0.062, -0.05)]),
+  (0.142, [(0.0, -0.21), (0.088, -0.05), (0.074, 0.16), (-0.074, 0.16), (-0.088, -0.05)]),
 ], segs=16)
 _hull_inner = loft([
-  (0.100, [(0.0, -0.14), (0.050, -0.04), (0.042, 0.11), (-0.042, 0.11), (-0.050, -0.04)]),
-  (0.160, [(0.0, -0.19), (0.075, -0.04), (0.062, 0.13), (-0.062, 0.13), (-0.075, -0.04)]),
+  (0.100, [(0.0, -0.13), (0.048, -0.03), (0.040, 0.10), (-0.040, 0.10), (-0.048, -0.03)]),
+  (0.156, [(0.0, -0.17), (0.070, -0.03), (0.058, 0.12), (-0.058, 0.12), (-0.070, -0.03)]),
 ], segs=16)
-_hull = (_hull_outer | cut(_hull_inner)) | rot(0, 0, -16) | move(0.29, -0.54, 0)
+_hull = (_hull_outer | cut(_hull_inner)) | rot(0, 0, -18) | move(0.35, -0.56, 0)
 
-harbor_wood = union(_planks + [_curb_l, _curb_r, _hull])
-  | mat("harbor_wood", color=(0.62, 0.44, 0.26), metallic=0.02, roughness=0.66)
+harbor_wood = union([_left_deck, _right_deck] + _quay_planks + [_quay_curb_l, _quay_curb_r, _quay_curb_front, _hull])
+  | mat("harbor_wood", color=(0.64, 0.45, 0.26), metallic=0.02, roughness=0.66)
 
-# Flat circular harbor sign pedestal on the pier (top center: x=0, y_sculta=-0.24, z_sculta=0.195)
-_pedestal_base = cyl(0.126, 0.032, segs=32, z0=0.135) | move(0, -0.24, 0)
-_sign_disc = cyl(0.145, 0.032, segs=32, z0=0.163)
+# Flat circular harbor sign pedestal on the central quay (top center: x=0, y_sculta=-0.48, z_sculta=0.195)
+_pedestal_base = cyl(0.126, 0.032, segs=32, z0=0.138) | move(0, -0.48, 0)
+_sign_disc = cyl(0.145, 0.030, segs=32, z0=0.165)
   | bevel(top_rim, 0.004, segs=1)
-  | move(0, -0.24, 0)
+  | move(0, -0.48, 0)
 
 harbor_sign_pedestal = union([_pedestal_base, _sign_disc])
   | mat("harbor_sign_pedestal", color=(0.86, 0.78, 0.62), metallic=0.02, roughness=0.52)
 
-# Billowing canvas sail + jib
+# Billowing canvas sail
 _main_sail = sheet([
-  [(0.0, 0.0, 0.21), (0.022, 0.10, 0.21), (0.005, 0.20, 0.21)],
-  [(0.0, 0.0, 0.37), (0.030, 0.07, 0.37), (0.006, 0.14, 0.37)],
-  [(0.0, 0.0, 0.53), (0.012, 0.03, 0.53), (0.002, 0.05, 0.53)],
-], t=0.012) | rot(0, 0, -16) | move(0.29, -0.54, 0)
+  [(0.0, 0.0, 0.20), (0.020, 0.09, 0.20), (0.004, 0.18, 0.20)],
+  [(0.0, 0.0, 0.35), (0.028, 0.065, 0.35), (0.005, 0.13, 0.35)],
+  [(0.0, 0.0, 0.50), (0.011, 0.028, 0.50), (0.002, 0.045, 0.50)],
+], t=0.012) | rot(0, 0, -18) | move(0.35, -0.56, 0)
 
 harbor_sail = _main_sail
   | mat("harbor_sail", color=(0.96, 0.94, 0.88), metallic=0.0, roughness=0.72)

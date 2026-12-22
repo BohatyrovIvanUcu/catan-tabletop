@@ -4,12 +4,13 @@ import {
   ArrowLeftRight,
   Castle,
   CheckCircle2,
-  Dices,
+  Crown,
   Hammer,
   Home,
   Route,
   Shield,
   Swords,
+  User,
   X,
 } from 'lucide-react';
 import {
@@ -271,35 +272,116 @@ export function HandAndActions({
 
   return (
     <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
-      {/* Bottom-Left: Human Profile */}
+      {/* Bottom-Left: Human Profile (Redesigned Scoreboard Card) */}
       <div
-        className={`paper-glass pointer-events-auto flex max-w-xs items-center gap-3 rounded-2xl px-3.5 py-2.5 transition-all ${
+        className={`paper-glass pointer-events-auto relative flex min-w-[238px] max-w-xs flex-col gap-2 overflow-hidden rounded-2xl py-2.5 pl-4 pr-3.5 transition-all ${
           isHumanTurn ? 'active-turn-ring' : ''
         }`}
       >
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
+        {/* Bold left player color accent bar */}
+        <span
+          className="absolute inset-y-0 left-0 w-1.5"
+          style={{
+            backgroundColor:
+              human.color === 'white' ? '#8C7D6B' : colorStyle.hex,
+          }}
+        />
+
+        {/* Row 1: Crest + Name + Hero VP */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
             <span
-              className="h-3.5 w-3.5 shrink-0 rounded-full border"
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border shadow-xs ${
+                human.color === 'white' ? 'text-[#2C241E]' : 'text-[#FFFDF9]'
+              }`}
               style={{
                 backgroundColor: colorStyle.hex,
                 borderColor: colorStyle.border,
               }}
-            />
-            <span className="text-sm font-bold text-[#2C241E]">
-              {getPlayerDisplayName(human, locale)}
+            >
+              <User className="h-3.5 w-3.5 stroke-[2.5]" />
             </span>
-            <span className="tabular-nums rounded-lg bg-[#2C241E] px-2 py-0.5 text-xs font-bold text-[#FCF8F0]">
-              {hiddenVp > 0
-                ? t('hud.vpWithHidden', { visible: visibleVp, hidden: hiddenVp })
-                : t('hud.vpShort', { count: visibleVp })}
+            <span className="truncate text-sm font-extrabold text-[#2C241E]">
+              {getPlayerDisplayName(human, locale)}
             </span>
           </div>
 
-          {/* Piece Supply & Combat/Road Stats */}
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-medium text-[#5A4E44]">
+          <div className="flex shrink-0 items-center gap-1.5">
             <span
-              className="inline-flex items-center gap-1 tabular-nums"
+              className="tabular-nums inline-flex items-center gap-1 rounded-xl bg-[#2C241E] px-2.5 py-1 text-xs font-extrabold text-[#FCF8F0] shadow-xs"
+              title={
+                hiddenVp > 0
+                  ? t('hud.vpWithHidden', { visible: visibleVp, hidden: hiddenVp })
+                  : t('hud.vpShort', { count: visibleVp })
+              }
+            >
+              <Crown className="h-3.5 w-3.5 text-[#F2C95D]" />
+              <span>{totalVp}</span>
+              <span className="text-[10px] font-semibold text-[#D8CBB8]/80">/10</span>
+            </span>
+            {hiddenVp > 0 && (
+              <span
+                className="tabular-nums rounded-lg border border-[#C8922E]/60 bg-[#DFB448]/25 px-1.5 py-0.5 text-[10px] font-extrabold text-[#7C520C]"
+                title={t('hud.vpWithHidden', { visible: visibleVp, hidden: hiddenVp })}
+              >
+                +{hiddenVp}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* VP Progress Bar */}
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#2C241E]/10">
+          <div
+            className="h-full rounded-full transition-all duration-300"
+            style={{
+              width: `${Math.min(100, (totalVp / 10) * 100)}%`,
+              backgroundColor:
+                human.color === 'white' ? '#8C7D6B' : colorStyle.hex,
+            }}
+          />
+        </div>
+
+        {/* Row 2: Tactical Awards/Stats + Piece Stock */}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
+          <div className="flex items-center gap-1.5">
+            <span
+              className={`tabular-nums inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 ${
+                hasLargestArmy
+                  ? 'border-[#C8922E]/70 bg-[#DFB448]/28 text-[#7C520C]'
+                  : 'border-[#D8CBB8]/70 bg-[#F4ECDC]/85 text-[#4A3F36]'
+              }`}
+              title={
+                hasLargestArmy
+                  ? `${t('award.largestArmy.name')} (+2)`
+                  : t('hud.knightsCount', { count: human.playedKnights })
+              }
+            >
+              <Shield className="h-3 w-3 text-[#C8433A]" />
+              {human.playedKnights}
+              {hasLargestArmy && <span className="text-[9px] font-black">+2</span>}
+            </span>
+            <span
+              className={`tabular-nums inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 ${
+                hasLongestRoad
+                  ? 'border-[#C8922E]/70 bg-[#DFB448]/28 text-[#7C520C]'
+                  : 'border-[#D8CBB8]/70 bg-[#F4ECDC]/85 text-[#4A3F36]'
+              }`}
+              title={
+                hasLongestRoad
+                  ? `${t('award.longestRoad.name')} (+2)`
+                  : t('hud.roadLength', { count: roadLen })
+              }
+            >
+              <Route className="h-3 w-3 text-[#C8922E]" />
+              {roadLen}
+              {hasLongestRoad && <span className="text-[9px] font-black">+2</span>}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 rounded-lg border border-[#D8CBB8]/55 bg-[#F7F1E4]/70 px-2 py-0.5 font-semibold text-[#5A4E44]">
+            <span
+              className="inline-flex items-center gap-0.5 tabular-nums"
               title={t('stock.settlementsLeft', {
                 count: human.remainingPieces.settlement,
               })}
@@ -308,73 +390,43 @@ export function HandAndActions({
               {human.remainingPieces.settlement}
             </span>
             <span
-              className="inline-flex items-center gap-1 tabular-nums"
+              className="inline-flex items-center gap-0.5 tabular-nums"
               title={t('stock.citiesLeft', { count: human.remainingPieces.city })}
             >
               <Castle className="h-3 w-3 text-[#6E6155]" />
               {human.remainingPieces.city}
             </span>
             <span
-              className="inline-flex items-center gap-1 tabular-nums"
+              className="inline-flex items-center gap-0.5 tabular-nums"
               title={t('stock.roadsLeft', { count: human.remainingPieces.road })}
             >
               <Route className="h-3 w-3 text-[#6E6155]" />
               {human.remainingPieces.road}
             </span>
-            <span className="text-[#D8CBB8]">|</span>
-            <span
-              className="inline-flex items-center gap-1 tabular-nums"
-              title={t('hud.knightsCount', { count: human.playedKnights })}
-            >
-              <Shield className="h-3 w-3 text-[#C8433A]" />
-              {human.playedKnights}
-            </span>
-            <span
-              className="inline-flex items-center gap-1 tabular-nums"
-              title={t('hud.roadLength', { count: roadLen })}
-            >
-              <Route className="h-3 w-3 text-[#C8922E]" />
-              {roadLen}
-            </span>
           </div>
-
-          {/* Owned Harbors */}
-          {human.ownedHarbors.length > 0 && (
-            <div className="mt-1.5 flex flex-wrap gap-1">
-              {human.ownedHarbors.map((h) => (
-                <span
-                  key={h}
-                  className="inline-flex items-center gap-1 rounded-md border border-[#D8CBB8]/70 bg-[#EFE6D4]/80 px-1.5 py-0.5 text-[10px] font-semibold text-[#5A4E44]"
-                >
-                  <Anchor className="h-2.5 w-2.5 text-[#2E6DA8]" />
-                  {h === 'generic'
-                    ? t('hud.harborGeneric')
-                    : t('hud.harborResource', { resource: t(`resource.${h}`) })}
-                </span>
-              ))}
-            </div>
-          )}
         </div>
 
-        {/* Owned Award Medallions */}
-        {(hasLongestRoad || hasLargestArmy) && (
-          <div className="flex shrink-0 flex-col gap-1">
-            {hasLongestRoad && (
-              <img
-                src="/cards/award_longest_road.png"
-                alt={t('award.longestRoad.name')}
-                title={t('award.longestRoad.name')}
-                className="h-8 w-8 rounded-lg border border-[#C8922E]/70 object-cover shadow-xs"
-              />
-            )}
-            {hasLargestArmy && (
-              <img
-                src="/cards/award_largest_army.png"
-                alt={t('award.largestArmy.name')}
-                title={t('award.largestArmy.name')}
-                className="h-8 w-8 rounded-lg border border-[#C8922E]/70 object-cover shadow-xs"
-              />
-            )}
+        {/* Owned Harbors */}
+        {human.ownedHarbors.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {human.ownedHarbors.map((h) => (
+              <span
+                key={h}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#D8CBB8]/80 bg-[#EFE6D4]/90 px-1.5 py-0.5 text-[10px] font-bold text-[#3D332A]"
+              >
+                {h === 'generic' ? (
+                  <>
+                    <Anchor className="h-3 w-3 text-[#2E6DA8]" />
+                    <span>3:1</span>
+                  </>
+                ) : (
+                  <>
+                    <ResourceBadgeIcon resource={h} className="h-3.5 w-3.5 rounded-xs" />
+                    <span>2:1</span>
+                  </>
+                )}
+              </span>
+            ))}
           </div>
         )}
       </div>
@@ -552,15 +604,56 @@ export function HandAndActions({
       {/* Bottom-Right: Contextual Turn Actions */}
       <div className="pointer-events-auto flex flex-col items-end gap-2">
         {isHumanTurn && gameState.phase === 'PRE_ROLL' ? (
-          <div className="paper-glass flex items-center gap-2 rounded-2xl p-2">
+          <div className="paper-glass rounded-2xl p-1.5">
             <button
               type="button"
               disabled={!canRollDice}
               onClick={() => dispatchHumanAction({ type: 'ROLL_DICE' })}
-              className="paper-btn-primary inline-flex cursor-pointer items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold tracking-wide disabled:cursor-not-allowed disabled:opacity-45"
+              aria-label={t('action.rollDice')}
+              title={t('action.rollDice')}
+              className="paper-btn-primary group flex h-16 w-16 cursor-pointer items-center justify-center rounded-xl transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
             >
-              <Dices className="h-4 w-4" />
-              <span>{t('action.rollDice')}</span>
+              <svg
+                viewBox="0 0 56 56"
+                className="h-11 w-11 drop-shadow-sm transition-transform duration-200 group-hover:rotate-6"
+                aria-hidden="true"
+              >
+                {/* Back Golden-Yellow Die */}
+                <g transform="translate(27 7) rotate(14)">
+                  <rect
+                    x="0"
+                    y="0"
+                    width="22"
+                    height="22"
+                    rx="5"
+                    fill="#F4C74E"
+                    stroke="#7D4C0E"
+                    strokeWidth="1.8"
+                  />
+                  <circle cx="6.2" cy="6.2" r="2.0" fill="#2C221A" />
+                  <circle cx="15.8" cy="6.2" r="2.0" fill="#2C221A" />
+                  <circle cx="11" cy="11" r="2.0" fill="#2C221A" />
+                  <circle cx="6.2" cy="15.8" r="2.0" fill="#2C221A" />
+                  <circle cx="15.8" cy="15.8" r="2.0" fill="#2C221A" />
+                </g>
+                {/* Front Ivory-Cream Die */}
+                <g transform="translate(6 22) rotate(-10)">
+                  <rect
+                    x="0"
+                    y="0"
+                    width="26"
+                    height="26"
+                    rx="6"
+                    fill="#FFF9EE"
+                    stroke="#6E1E17"
+                    strokeWidth="1.9"
+                  />
+                  <circle cx="7.5" cy="7.5" r="2.4" fill="#B93B32" />
+                  <circle cx="18.5" cy="7.5" r="2.4" fill="#B93B32" />
+                  <circle cx="7.5" cy="18.5" r="2.4" fill="#B93B32" />
+                  <circle cx="18.5" cy="18.5" r="2.4" fill="#B93B32" />
+                </g>
+              </svg>
             </button>
           </div>
         ) : (
