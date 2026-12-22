@@ -1,0 +1,85 @@
+# Hex Tile: Forest (Dorfromantik cozy pine woods + clearing + log pile & stumps)
+# Pointy-top base R = 0.985, top plate y = 0.160
+# Prop ring: 0.33 <= r <= 0.74 (strictly inside [0.305, 0.765])
+
+base_skirt = cyl(0.985, 0.125, segs=6, z0=0)
+  | rot(0, 0, 30)
+  | bevel(top_rim, 0.012, segs=1)
+  | mat("forest_skirt", color=(0.36, 0.29, 0.23), roughness=0.90)
+
+base_top = cyl(0.955, 0.045, segs=6, z0=0.115)
+  | rot(0, 0, 30)
+  | bevel(top_rim, 0.010, segs=1)
+  | mat("forest_clearing", color=(0.36, 0.53, 0.32), roughness=0.84)
+
+# Soft mossy floor pads strictly inside prop ring (r in [0.34, 0.73])
+moss_pads = [
+  cyl(0.18, 0.025, segs=12, z0=0.152) | bevel(top_rim, 0.008) | move(0.49, 0.20, 0),
+  cyl(0.16, 0.022, segs=12, z0=0.152) | bevel(top_rim, 0.008) | move(-0.46, 0.24, 0),
+  cyl(0.17, 0.024, segs=12, z0=0.152) | bevel(top_rim, 0.008) | move(-0.08, -0.52, 0),
+] | mat("forest_moss", color=(0.27, 0.45, 0.27), roughness=0.88)
+
+# Helper macro for multi-tier stylized evergreen trees
+def pine_trunk(x, y, h, r=0.028) = cyl(r, h, segs=8, z0=0.152) | move(x, y, 0)
+
+def pine_crown_3(x, y, z_base, r, h_tier, yaw=0) = [
+  cone(r, r * 0.18, h_tier, segs=7, z0=z_base) | rot(0, 0, yaw),
+  cone(r * 0.80, r * 0.14, h_tier * 0.92, segs=7, z0=z_base + h_tier * 0.58) | rot(0, 0, yaw + 22),
+  cone(r * 0.58, 0.006, h_tier * 0.88, segs=7, z0=z_base + h_tier * 1.15) | rot(0, 0, yaw + 45),
+] | move(x, y, 0)
+
+def pine_crown_4(x, y, z_base, r, h_tier, yaw=0) = [
+  cone(r, r * 0.20, h_tier, segs=8, z0=z_base) | rot(0, 0, yaw),
+  cone(r * 0.84, r * 0.16, h_tier * 0.92, segs=8, z0=z_base + h_tier * 0.52) | rot(0, 0, yaw + 18),
+  cone(r * 0.65, r * 0.12, h_tier * 0.86, segs=8, z0=z_base + h_tier * 1.02) | rot(0, 0, yaw + 36),
+  cone(r * 0.45, 0.006, h_tier * 0.84, segs=8, z0=z_base + h_tier * 1.48) | rot(0, 0, yaw + 54),
+] | move(x, y, 0)
+
+# 9 trees placed in [0.43, 0.61] with max crown radius 0.14 (vertices in [0.33, 0.74])
+trunks = [
+  pine_trunk(0.47, 0.23, 0.14, 0.032),
+  pine_trunk(0.24, 0.50, 0.11, 0.026),
+  pine_trunk(-0.18, 0.52, 0.13, 0.030),
+  pine_trunk(-0.48, 0.24, 0.15, 0.033),
+  pine_trunk(-0.52, -0.14, 0.11, 0.025),
+  pine_trunk(-0.22, -0.50, 0.14, 0.031),
+  pine_trunk(0.16, -0.52, 0.12, 0.027),
+  pine_trunk(0.44, -0.34, 0.10, 0.024),
+  pine_trunk(-0.02, -0.45, 0.12, 0.026),
+] | mat("forest_bark", color=(0.40, 0.26, 0.17), roughness=0.88)
+
+crowns_deep = [
+  pine_crown_4(0.47, 0.23, 0.24, 0.135, 0.15, 10),
+  pine_crown_4(-0.48, 0.24, 0.25, 0.140, 0.16, 35),
+  pine_crown_3(-0.22, -0.50, 0.23, 0.130, 0.15, 15),
+] | mat("forest_pine_deep", color=(0.18, 0.39, 0.26), roughness=0.82)
+
+crowns_mid = [
+  pine_crown_3(-0.18, 0.52, 0.22, 0.125, 0.14, 25),
+  pine_crown_3(0.16, -0.52, 0.21, 0.120, 0.14, 42),
+  pine_crown_3(-0.52, -0.14, 0.20, 0.115, 0.13, 5),
+] | mat("forest_pine_mid", color=(0.23, 0.46, 0.31), roughness=0.80)
+
+crowns_bright = [
+  pine_crown_3(0.24, 0.50, 0.20, 0.115, 0.13, 50),
+  pine_crown_3(0.44, -0.34, 0.19, 0.105, 0.12, 20),
+  pine_crown_3(-0.02, -0.45, 0.21, 0.110, 0.13, 30),
+] | mat("forest_pine_bright", color=(0.30, 0.53, 0.33), roughness=0.78)
+
+# Cozy woodcutter pocket: 2 tree stumps + stacked log pile around (0.48, -0.05) & (0.04, 0.46)
+stumps_bark = [
+  cyl(0.045, 0.055, segs=9, z0=0.152) | move(0.04, 0.46, 0),
+  cyl(0.038, 0.045, segs=9, z0=0.152) | move(0.55, -0.08, 0),
+] | mat("forest_bark", color=(0.40, 0.26, 0.17), roughness=0.88)
+
+stumps_cut = [
+  cyl(0.036, 0.008, segs=9, z0=0.205) | move(0.04, 0.46, 0),
+  cyl(0.030, 0.008, segs=9, z0=0.195) | move(0.55, -0.08, 0),
+] | mat("forest_wood_cut", color=(0.78, 0.64, 0.43), roughness=0.76)
+
+# Log stack (3 logs resting near (0.44, -0.04), length 0.14 along Y, r=0.024)
+log_pile = [
+  cyl(0.024, 0.14, segs=10, axis=y) | rot(0, 0, 15) | move(0.42, -0.02, 0.180),
+  cyl(0.024, 0.14, segs=10, axis=y) | rot(0, 0, 15) | move(0.47, -0.03, 0.180),
+  cyl(0.024, 0.14, segs=10, axis=y) | rot(0, 0, 15) | move(0.445, -0.025, 0.220),
+] | mat("forest_bark", color=(0.40, 0.26, 0.17), roughness=0.88)

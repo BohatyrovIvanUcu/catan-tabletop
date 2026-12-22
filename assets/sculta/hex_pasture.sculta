@@ -1,0 +1,103 @@
+# Hex Tile: Pasture (Dorfromantik soft meadow, timber fences, 3 sculpted sheep & meadow trees)
+# Pointy-top base R = 0.985, top plate y = 0.160
+# Prop ring: 0.33 <= r <= 0.74 (strictly inside [0.305, 0.765])
+
+base_skirt = cyl(0.985, 0.125, segs=6, z0=0)
+  | rot(0, 0, 30)
+  | bevel(top_rim, 0.012, segs=1)
+  | mat("pasture_skirt", color=(0.41, 0.33, 0.25), roughness=0.90)
+
+base_top = cyl(0.955, 0.045, segs=6, z0=0.115)
+  | rot(0, 0, 30)
+  | bevel(top_rim, 0.010, segs=1)
+  | mat("pasture_meadow", color=(0.53, 0.73, 0.34), roughness=0.82)
+
+# Gentle rolling meadow mounds (soft low domes instead of hard steps)
+meadow_mounds = [
+  icosphere(0.17, subdiv=2) | scale(1.15, 0.90, 0.20) | rot(0, 0, 20) | move(-0.46, 0.22, 0.152),
+  icosphere(0.16, subdiv=2) | scale(1.10, 0.85, 0.18) | rot(0, 0, -25) | move(0.46, -0.20, 0.152),
+  icosphere(0.17, subdiv=2) | scale(1.20, 0.88, 0.20) | rot(0, 0, 8) | move(0.10, -0.49, 0.152),
+] | mat("pasture_meadow_light", color=(0.60, 0.79, 0.39), roughness=0.80)
+
+# Two cozy puffy deciduous meadow trees (gives vertical silhouette maxY ~ 0.48 > 0.35)
+tree_trunks = [
+  cyl(0.030, 0.14, segs=8, z0=0.152) | move(-0.48, 0.24, 0),
+  cyl(0.025, 0.11, segs=8, z0=0.152) | move(0.49, 0.22, 0),
+] | mat("pasture_bark", color=(0.46, 0.31, 0.20), roughness=0.88)
+
+def meadow_canopy(x, y, z, s=1.0) = union([
+  icosphere(0.105 * s, subdiv=1) | move(0, 0, z),
+  icosphere(0.075 * s, subdiv=1) | move(0.055 * s, 0.03 * s, z - 0.02 * s),
+  icosphere(0.072 * s, subdiv=1) | move(-0.05 * s, -0.035 * s, z - 0.015 * s),
+  icosphere(0.068 * s, subdiv=1) | move(0.01 * s, -0.045 * s, z + 0.045 * s),
+]) | move(x, y, 0)
+
+tree_canopies = [
+  meadow_canopy(-0.48, 0.24, 0.34, 1.05),
+  meadow_canopy(0.49, 0.22, 0.31, 0.88),
+] | mat("pasture_foliage", color=(0.42, 0.65, 0.30), roughness=0.80)
+
+# Wooden post-and-rail fence segments around outer ring (r ~ 0.60..0.66)
+def fence_span(p1x, p1y, p2x, p2y, z0=0.152) = union([
+  box(0.022, 0.022, 0.082, z0=z0) | move(p1x, p1y, 0),
+  box(0.022, 0.022, 0.082, z0=z0) | move(p2x, p2y, 0),
+  tube([(p1x, p1y, z0 + 0.032), (p2x, p2y, z0 + 0.032)], r=0.008),
+  tube([(p1x, p1y, z0 + 0.062), (p2x, p2y, z0 + 0.062)], r=0.008),
+])
+
+fences = [
+  fence_span(-0.24, 0.56, -0.04, 0.61),
+  fence_span(-0.04, 0.61, 0.16, 0.58),
+  fence_span(0.32, -0.52, 0.48, -0.40),
+  fence_span(0.48, -0.40, 0.58, -0.24),
+  fence_span(-0.56, -0.24, -0.46, -0.42),
+] | mat("pasture_fence", color=(0.56, 0.39, 0.24), roughness=0.86)
+
+# 3 cute sculpted round cream sheep with charcoal heads, ears & 4 tiny legs
+def sheep_wool(x, y, z0, yaw=0, s=1.0) = union([
+  icosphere(0.048 * s, subdiv=1) | scale(1.25, 0.95, 0.95) | move(0, 0, 0.062 * s),
+  icosphere(0.034 * s, subdiv=1) | move(-0.024 * s, 0.018 * s, 0.072 * s),
+  icosphere(0.034 * s, subdiv=1) | move(0.022 * s, -0.018 * s, 0.070 * s),
+  icosphere(0.028 * s, subdiv=1) | move(-0.038 * s, 0, 0.066 * s),
+]) | rot(0, 0, yaw) | move(x, y, z0)
+
+def sheep_dark(x, y, z0, yaw=0, s=1.0) = union([
+  # Head + 2 floppy ears + 4 legs
+  sphere(0.024 * s, segs=10, rings=6) | scale(1.2, 0.9, 0.9) | move(0.060 * s, 0, 0.070 * s),
+  box(0.012 * s, 0.024 * s, 0.008 * s) | rot(25, 0, 0) | move(0.052 * s, 0.024 * s, 0.074 * s),
+  box(0.012 * s, 0.024 * s, 0.008 * s) | rot(-25, 0, 0) | move(0.052 * s, -0.024 * s, 0.074 * s),
+  cyl(0.008 * s, 0.042 * s, segs=6, z0=0) | move(0.026 * s, 0.018 * s, 0),
+  cyl(0.008 * s, 0.042 * s, segs=6, z0=0) | move(0.026 * s, -0.018 * s, 0),
+  cyl(0.008 * s, 0.042 * s, segs=6, z0=0) | move(-0.026 * s, 0.018 * s, 0),
+  cyl(0.008 * s, 0.042 * s, segs=6, z0=0) | move(-0.026 * s, -0.018 * s, 0),
+]) | rot(0, 0, yaw) | move(x, y, z0)
+
+flock_wool = [
+  sheep_wool(0.03, -0.49, 0.178, 18, 1.08),
+  sheep_wool(0.22, -0.44, 0.168, 148, 0.96),
+  sheep_wool(-0.18, 0.44, 0.154, -25, 1.02),
+] | mat("sheep_wool", color=(0.96, 0.94, 0.89), roughness=0.90)
+
+flock_dark = [
+  sheep_dark(0.03, -0.49, 0.178, 18, 1.08),
+  sheep_dark(0.22, -0.44, 0.168, 148, 0.96),
+  sheep_dark(-0.18, 0.44, 0.154, -25, 1.02),
+] | mat("sheep_charcoal", color=(0.20, 0.19, 0.18), roughness=0.82)
+
+# Small golden hay bale beside the meadow fence
+hay_bale = cyl(0.042, 0.068, segs=12, axis=x)
+  | rot(0, 0, -28)
+  | move(0.38, -0.35, 0.196)
+  | mat("pasture_hay", color=(0.86, 0.72, 0.34), roughness=0.88)
+
+# Wooden water trough near (-0.36, -0.34)
+trough = box(0.11, 0.055, 0.040, z0=0.155)
+  | cut(box(0.088, 0.035, 0.030, z0=0.172))
+  | rot(0, 0, 40)
+  | move(-0.36, -0.34, 0)
+  | mat("pasture_fence", color=(0.56, 0.39, 0.24), roughness=0.86)
+
+trough_water = box(0.086, 0.033, 0.012, z0=0.172)
+  | rot(0, 0, 40)
+  | move(-0.36, -0.34, 0)
+  | mat("pasture_water", color=(0.32, 0.65, 0.68), roughness=0.18)
