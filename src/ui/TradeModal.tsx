@@ -194,7 +194,7 @@ export function TradeModal(): React.JSX.Element | null {
                       key={res}
                       type="button"
                       onClick={() => handleSelectBankGive(res)}
-                      className={`flex cursor-pointer flex-col items-center rounded-sm border-2 p-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gold ${
+                      className={`flex cursor-pointer flex-col items-center rounded-sm border-2 p-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson ${
                         selected
                           ? 'bevel-vellum border-crimson bg-vellum ring-1 ring-crimson/40'
                           : 'border-gold/55 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'
@@ -232,7 +232,7 @@ export function TradeModal(): React.JSX.Element | null {
                       type="button"
                       disabled={disabled}
                       onClick={() => setBankWant(res)}
-                      className={`flex flex-col items-center rounded-sm border-2 p-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gold ${
+                      className={`flex flex-col items-center rounded-sm border-2 p-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson ${
                         disabled
                           ? 'cursor-not-allowed border-gold/30 bg-vellum-deep/45 opacity-45'
                           : selected

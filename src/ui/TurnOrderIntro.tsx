@@ -51,7 +51,7 @@ export function TurnOrderIntro(): React.JSX.Element | null {
         as="section"
         aria-label={t('turnOrder.title')}
         outerClassName="animate-soft-in w-full max-w-md"
-        innerClassName="p-5 sm:p-6"
+        innerClassName="artisan-scroll max-h-[88vh] overflow-y-auto p-5 sm:p-6"
       >
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border-2 border-gold-bright bg-crimson text-vellum shadow-xs">

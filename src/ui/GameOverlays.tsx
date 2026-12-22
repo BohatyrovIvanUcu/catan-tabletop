@@ -443,7 +443,7 @@ export function GameOverlays({
             as="section"
             aria-label={t('discard.title')}
             outerClassName="animate-soft-in w-full max-w-md"
-            innerClassName="p-5 sm:p-6"
+            innerClassName="artisan-scroll max-h-[88vh] overflow-y-auto p-5 sm:p-6"
           >
             <h2 className="font-headline text-headline-md font-bold text-ink">
               {t('discard.title')}
@@ -553,7 +553,7 @@ export function GameOverlays({
             as="section"
             aria-label={t('steal.title')}
             outerClassName="animate-soft-in w-full max-w-sm"
-            innerClassName="p-5 sm:p-6"
+            innerClassName="artisan-scroll max-h-[88vh] overflow-y-auto p-5 sm:p-6"
           >
             <h2 className="font-headline text-headline-md font-bold text-ink">
               {t('steal.title')}
@@ -605,7 +605,7 @@ export function GameOverlays({
             aria-label={t('yearOfPlenty.title')}
             onClick={(e) => e.stopPropagation()}
             outerClassName="animate-soft-in w-full max-w-md"
-            innerClassName="p-5 sm:p-6"
+            innerClassName="artisan-scroll max-h-[88vh] overflow-y-auto p-5 sm:p-6"
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-headline text-headline-md font-bold text-ink">
@@ -725,7 +725,7 @@ export function GameOverlays({
             aria-label={t('monopoly.title')}
             onClick={(e) => e.stopPropagation()}
             outerClassName="animate-soft-in w-full max-w-md"
-            innerClassName="p-5 sm:p-6"
+            innerClassName="artisan-scroll max-h-[88vh] overflow-y-auto p-5 sm:p-6"
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-headline text-headline-md font-bold text-ink">
@@ -755,7 +755,7 @@ export function GameOverlays({
                     key={res}
                     type="button"
                     onClick={() => setMonopolyResource(res)}
-                    className={`relative flex cursor-pointer flex-col items-center rounded-sm border-2 p-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gold ${
+                    className={`relative flex cursor-pointer flex-col items-center rounded-sm border-2 p-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson ${
                       selected
                         ? 'bevel-vellum border-crimson bg-vellum ring-1 ring-crimson/35'
                         : 'border-gold/55 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'

@@ -213,7 +213,7 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
   if (!gameState) return null;
 
   return (
-    <aside className="pointer-events-none fixed right-3 top-[3.75rem] z-10 flex w-[16.5rem] flex-col items-end gap-2 sm:right-4 sm:top-[4.15rem] sm:w-[17.6rem]">
+    <aside className="pointer-events-none fixed right-3 top-[5.2rem] z-10 flex w-[16.5rem] flex-col items-end gap-2 sm:right-4 sm:top-[5.5rem] sm:w-[17.6rem]">
       {/* Collapsible 4-line Island Chronicle */}
       <ArtisanPanel
         outerClassName={`pointer-events-auto transition-all ${
@@ -227,7 +227,7 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
           type="button"
           onClick={() => setCollapsed((v) => !v)}
           aria-expanded={!collapsed}
-          className={`flex w-full cursor-pointer items-center justify-between gap-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${
+          className={`flex w-full cursor-pointer items-center justify-between gap-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson ${
             collapsed ? '' : 'mb-2 border-b border-gold/40 pb-1.5'
           }`}
         >

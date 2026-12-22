@@ -59,7 +59,7 @@ export function AudioSettingsPanel(): React.JSX.Element {
           type="button"
           onClick={toggleMute}
           aria-pressed={muted}
-          className={`inline-flex cursor-pointer items-center gap-1 rounded-sm border px-2 py-1 font-body text-[0.611rem] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gold ${
+          className={`inline-flex cursor-pointer items-center gap-1 rounded-sm border px-2 py-1 font-body text-[0.611rem] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson ${
             muted
               ? 'border-crimson bg-crimson/15 text-crimson hover:bg-crimson/22'
               : 'border-gold/70 bg-vellum text-ink hover:bg-vellum-deep'

@@ -257,7 +257,7 @@ export function TopBar({
 
       {/* Top-Center: Dark Forest Tapestry Phase Banner */}
       <div className="pointer-events-auto flex min-w-0 justify-center">
-        <div className="bg-forest-tapestry bevel-gold flex max-w-[26rem] items-center gap-2.5 rounded-md border-2 border-gold px-3 py-1.5 text-vellum">
+        <div className="bg-forest-tapestry bevel-gold flex max-w-[22.5rem] items-center gap-2.5 rounded-md border-2 border-gold px-3 py-1.5 text-vellum xl:max-w-[26rem]">
           {showDicePill && gameState.diceRoll ? (
             <div className="flex shrink-0 items-center gap-1.5">
               <ArtisanDie

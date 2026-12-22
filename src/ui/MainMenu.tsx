@@ -277,7 +277,7 @@ export function MainMenu({
                         aria-pressed={selected}
                         title={label}
                         onClick={() => setPlayerColor(c)}
-                        className={`relative flex cursor-pointer flex-col items-center justify-center rounded-sm border-2 py-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${
+                        className={`relative flex cursor-pointer flex-col items-center justify-center rounded-sm border-2 py-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson ${
                           selected
                             ? 'bg-forest-tapestry bevel-gold border-gold-bright'
                             : 'border-gold/50 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'

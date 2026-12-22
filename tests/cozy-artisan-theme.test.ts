@@ -95,4 +95,56 @@ describe('Cozy Artisan offline typography & CSS design tokens', () => {
       expect(content, `${file} should not use #FFFFFF`).not.toMatch(/#ffffff/i);
     }
   });
+
+  it('layers Cozy Artisan component utilities under @layer components so Tailwind utilities can override them', () => {
+    const css = fs.readFileSync(path.join(ROOT, 'src/index.css'), 'utf8');
+    const layerIdx = css.indexOf('@layer components {');
+    const btnVellumIdx = css.indexOf('.artisan-btn-vellum {');
+    const parchmentIdx = css.indexOf('.bg-parchment-tapestry {');
+
+    expect(layerIdx).toBeGreaterThan(-1);
+    expect(parchmentIdx).toBeGreaterThan(layerIdx);
+    expect(btnVellumIdx).toBeGreaterThan(layerIdx);
+  });
+
+  it('provides high-contrast adaptive :focus-visible rings on parchment and dark forest surfaces', () => {
+    const css = fs.readFileSync(path.join(ROOT, 'src/index.css'), 'utf8');
+    expect(css).toContain('--artisan-focus-ring: #8C231D');
+    expect(css).toContain('--artisan-focus-ring: #E8BE6B');
+    expect(css).toContain('outline: 2px solid var(--artisan-focus-ring');
+
+    const uiDir = path.join(ROOT, 'src/ui');
+    for (const file of fs.readdirSync(uiDir).filter((f) => f.endsWith('.tsx'))) {
+      const content = fs.readFileSync(path.join(uiDir, file), 'utf8');
+      expect(
+        content,
+        `${file} should not use low-contrast focus-visible:outline-gold on parchment`,
+      ).not.toMatch(/focus-visible:outline-gold(?!-bright)\b/);
+    }
+  });
+
+  it('positions Island Chronicle below a 2-line phase banner and keeps all modals scroll-safe', () => {
+    const chronicle = fs.readFileSync(
+      path.join(ROOT, 'src/ui/EventFeedAndCostCard.tsx'),
+      'utf8',
+    );
+    expect(chronicle).not.toContain('top-[3.75rem]');
+    expect(chronicle).not.toContain('top-[4.15rem]');
+    expect(chronicle).toContain('top-[5.2rem]');
+
+    const turnOrder = fs.readFileSync(
+      path.join(ROOT, 'src/ui/TurnOrderIntro.tsx'),
+      'utf8',
+    );
+    expect(turnOrder).toContain('artisan-scroll');
+    expect(turnOrder).toContain('overflow-y-auto');
+
+    const overlays = fs.readFileSync(
+      path.join(ROOT, 'src/ui/GameOverlays.tsx'),
+      'utf8',
+    );
+    // Victory, Discard, Steal, Year of Plenty, Monopoly, Pause => all 6 modal panels scroll-safe
+    const scrollablePanels = overlays.match(/artisan-scroll max-h-\[8[89]vh\] overflow-y-auto|artisan-scroll max-h-\[90vh\] overflow-y-auto/g) ?? [];
+    expect(scrollablePanels.length).toBeGreaterThanOrEqual(6);
+  });
 });

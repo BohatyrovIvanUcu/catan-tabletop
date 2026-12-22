@@ -69,6 +69,7 @@
   font-size: 18px;
   color: var(--color-ink);
   background-color: var(--color-walnut);
+  --artisan-focus-ring: #8C231D;
 }
 
 @media (max-width: 1180px) {
@@ -105,226 +106,230 @@ body,
   -webkit-font-smoothing: antialiased;
 }
 
-/* --- Cozy Artisan Tapestry Surfaces & Bevels --- */
+@layer components {
+  /* --- Cozy Artisan Tapestry Surfaces & Bevels --- */
 
-.bg-parchment-tapestry {
-  background-color: #FAF1DE;
-  background-image:
-    linear-gradient(rgba(250, 241, 222, 0.88), rgba(244, 230, 202, 0.90)),
-    url('/patterns/cozy_parchment_pattern.webp');
-  background-size: 260px 260px;
-  background-repeat: repeat;
-}
+  .bg-parchment-tapestry {
+    --artisan-focus-ring: #8C231D;
+    background-color: #FAF1DE;
+    background-image:
+      linear-gradient(rgba(250, 241, 222, 0.88), rgba(244, 230, 202, 0.90)),
+      url('/patterns/cozy_parchment_pattern.webp');
+    background-size: 260px 260px;
+    background-repeat: repeat;
+  }
 
-.bg-forest-tapestry {
-  background-color: #1B2E24;
-  background-image:
-    linear-gradient(rgba(27, 46, 36, 0.84), rgba(21, 36, 28, 0.88)),
-    url('/patterns/cozy_forest_pattern.webp');
-  background-size: 240px 240px;
-  background-repeat: repeat;
-}
+  .bg-forest-tapestry {
+    --artisan-focus-ring: #E8BE6B;
+    background-color: #1B2E24;
+    background-image:
+      linear-gradient(rgba(27, 46, 36, 0.84), rgba(21, 36, 28, 0.88)),
+      url('/patterns/cozy_forest_pattern.webp');
+    background-size: 240px 240px;
+    background-repeat: repeat;
+  }
 
-.bevel-gold {
-  box-shadow:
-    inset 0 1px 0 rgba(232, 190, 107, 0.45),
-    inset 0 -2px 0 rgba(36, 25, 18, 0.35),
-    0 8px 20px rgba(18, 12, 8, 0.42);
-}
+  .bevel-gold {
+    box-shadow:
+      inset 0 1px 0 rgba(232, 190, 107, 0.45),
+      inset 0 -2px 0 rgba(36, 25, 18, 0.35),
+      0 8px 20px rgba(18, 12, 8, 0.42);
+  }
 
-.bevel-vellum {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 250, 240, 0.65),
-    inset 0 -2px 0 rgba(160, 130, 90, 0.25),
-    0 8px 20px rgba(18, 12, 8, 0.36);
-}
+  .bevel-vellum {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 250, 240, 0.65),
+      inset 0 -2px 0 rgba(160, 130, 90, 0.25),
+      0 8px 20px rgba(18, 12, 8, 0.36);
+  }
 
-/* --- Cozy Artisan Action Buttons --- */
+  /* --- Cozy Artisan Action Buttons --- */
 
-.artisan-btn-crimson {
-  background: linear-gradient(180deg, #9A2922 0%, #8C231D 100%);
-  border: 2px solid #E8BE6B;
-  color: #FAF1DE;
-  box-shadow:
-    inset 0 1px 0 rgba(250, 241, 222, 0.26),
-    inset 0 -2px 0 rgba(36, 25, 18, 0.38),
-    0 4px 12px rgba(18, 12, 8, 0.34);
-  transition: background-color 140ms ease, filter 140ms ease, transform 120ms ease, box-shadow 140ms ease;
-}
+  .artisan-btn-crimson {
+    background: linear-gradient(180deg, #9A2922 0%, #8C231D 100%);
+    border: 2px solid #E8BE6B;
+    color: #FAF1DE;
+    box-shadow:
+      inset 0 1px 0 rgba(250, 241, 222, 0.26),
+      inset 0 -2px 0 rgba(36, 25, 18, 0.38),
+      0 4px 12px rgba(18, 12, 8, 0.34);
+    transition: filter 140ms ease, transform 120ms ease, box-shadow 140ms ease;
+  }
 
-.artisan-btn-crimson:hover:not(:disabled) {
-  background: linear-gradient(180deg, #B43830 0%, #A8322B 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(250, 241, 222, 0.34),
-    inset 0 -2px 0 rgba(36, 25, 18, 0.36),
-    0 6px 16px rgba(18, 12, 8, 0.42);
-}
+  .artisan-btn-crimson:hover:not(:disabled) {
+    background: linear-gradient(180deg, #B43830 0%, #A8322B 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(250, 241, 222, 0.34),
+      inset 0 -2px 0 rgba(36, 25, 18, 0.36),
+      0 6px 16px rgba(18, 12, 8, 0.42);
+  }
 
-.artisan-btn-crimson:focus-visible,
-.artisan-btn-vellum:focus-visible,
-.artisan-btn-forest:focus-visible {
-  outline: 2px solid #E8BE6B;
-  outline-offset: 2px;
-}
+  .artisan-btn-crimson:focus-visible,
+  .artisan-btn-vellum:focus-visible,
+  .artisan-btn-forest:focus-visible {
+    outline: 2px solid var(--artisan-focus-ring, #8C231D);
+    outline-offset: 2px;
+  }
 
-.artisan-btn-vellum {
-  background-color: #FAF1DE;
-  background-image:
-    linear-gradient(rgba(250, 241, 222, 0.90), rgba(242, 228, 200, 0.92)),
-    url('/patterns/cozy_parchment_pattern.webp');
-  background-size: 260px 260px;
-  border: 1px solid #C8963E;
-  color: #241912;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 250, 240, 0.65),
-    inset 0 -1px 0 rgba(160, 130, 90, 0.3),
-    0 2px 6px rgba(18, 12, 8, 0.18);
-  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
-}
+  .artisan-btn-vellum {
+    background-color: #FAF1DE;
+    background-image:
+      linear-gradient(rgba(250, 241, 222, 0.90), rgba(242, 228, 200, 0.92)),
+      url('/patterns/cozy_parchment_pattern.webp');
+    background-size: 260px 260px;
+    border: 1px solid #C8963E;
+    color: #241912;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 250, 240, 0.65),
+      inset 0 -1px 0 rgba(160, 130, 90, 0.3),
+      0 2px 6px rgba(18, 12, 8, 0.18);
+    transition: border-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
+  }
 
-.artisan-btn-vellum:hover:not(:disabled) {
-  background-image:
-    linear-gradient(rgba(239, 224, 196, 0.94), rgba(232, 214, 180, 0.96)),
-    url('/patterns/cozy_parchment_pattern.webp');
-  border-color: #B4822D;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 250, 240, 0.55),
-    0 3px 10px rgba(18, 12, 8, 0.24);
-}
+  .artisan-btn-vellum:hover:not(:disabled) {
+    background-image:
+      linear-gradient(rgba(239, 224, 196, 0.94), rgba(232, 214, 180, 0.96)),
+      url('/patterns/cozy_parchment_pattern.webp');
+    border-color: #B4822D;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 250, 240, 0.55),
+      0 3px 10px rgba(18, 12, 8, 0.24);
+  }
 
-.artisan-btn-forest {
-  background: linear-gradient(180deg, #2D4A3B 0%, #263F32 100%);
-  border: 1px solid #C8963E;
-  color: #FAF1DE;
-  box-shadow:
-    inset 0 1px 0 rgba(232, 190, 107, 0.32),
-    inset 0 -2px 0 rgba(18, 12, 8, 0.35),
-    0 4px 12px rgba(18, 12, 8, 0.32);
-  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
-}
+  .artisan-btn-forest {
+    background: linear-gradient(180deg, #2D4A3B 0%, #263F32 100%);
+    border: 1px solid #C8963E;
+    color: #FAF1DE;
+    box-shadow:
+      inset 0 1px 0 rgba(232, 190, 107, 0.32),
+      inset 0 -2px 0 rgba(18, 12, 8, 0.35),
+      0 4px 12px rgba(18, 12, 8, 0.32);
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
 
-.artisan-btn-forest:hover:not(:disabled) {
-  background: linear-gradient(180deg, #355846 0%, #2B4839 100%);
-  border-color: #E8BE6B;
-}
+  .artisan-btn-forest:hover:not(:disabled) {
+    background: linear-gradient(180deg, #355846 0%, #2B4839 100%);
+    border-color: #E8BE6B;
+  }
 
-/* --- Cozy Artisan Scrollbars (Standard + WebKitGTK Fallback) --- */
+  /* --- Cozy Artisan Scrollbars (Standard + WebKitGTK Fallback) --- */
 
-.artisan-scroll {
-  --scrollbar-thumb: #9A7538;
-  --scrollbar-track: #EFE0C4;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-}
-
-@supports not (scrollbar-color: auto) {
   .artisan-scroll {
-    scrollbar-width: auto;
+    --scrollbar-thumb: #9A7538;
+    --scrollbar-track: #EFE0C4;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   }
 
-  .artisan-scroll::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+  @supports not (scrollbar-color: auto) {
+    .artisan-scroll {
+      scrollbar-width: auto;
+    }
+
+    .artisan-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    .artisan-scroll::-webkit-scrollbar-track {
+      background: var(--scrollbar-track);
+      border-radius: 2px;
+    }
+
+    .artisan-scroll::-webkit-scrollbar-thumb {
+      background: var(--scrollbar-thumb);
+      border-radius: 2px;
+      border: 1px solid #EFE0C4;
+    }
+
+    .artisan-scroll::-webkit-scrollbar-thumb:hover {
+      background: #7A5922;
+    }
   }
 
-  .artisan-scroll::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
+  /* --- Cozy Artisan Brass Range Slider --- */
+
+  .artisan-range {
+    --slider-track-size: 0.333rem;
+    --slider-thumb-size: 0.889rem;
+    --slider-track-color: rgba(92, 73, 58, 0.38);
+    --slider-fill-color: #C8963E;
+    --slider-thumb-color: #1B2E24;
+    --slider-progress: 50%;
+
+    -webkit-appearance: none;
+    appearance: none;
+    inline-size: 100%;
+    block-size: 1.5rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .artisan-range:focus-visible {
+    outline: 2px solid var(--artisan-focus-ring, #8C231D);
+    outline-offset: 2px;
     border-radius: 2px;
   }
 
-  .artisan-scroll::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
+  .artisan-range::-webkit-slider-runnable-track {
+    block-size: var(--slider-track-size);
+    border: 1px solid rgba(36, 25, 18, 0.35);
     border-radius: 2px;
-    border: 1px solid #EFE0C4;
+    background: linear-gradient(
+      to right,
+      var(--slider-fill-color) var(--slider-progress),
+      var(--slider-track-color) var(--slider-progress)
+    );
   }
 
-  .artisan-scroll::-webkit-scrollbar-thumb:hover {
-    background: #7A5922;
+  .artisan-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    inline-size: var(--slider-thumb-size);
+    block-size: var(--slider-thumb-size);
+    margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2 - 1px);
+    border-radius: 3px;
+    background: var(--slider-thumb-color);
+    border: 2px solid #E8BE6B;
+    box-shadow: 0 2px 5px rgba(18, 12, 8, 0.38);
+    transition: transform 120ms ease, background-color 120ms ease;
   }
-}
 
-/* --- Cozy Artisan Brass Range Slider --- */
+  .artisan-range::-webkit-slider-thumb:hover {
+    transform: scale(1.08);
+    background: #8C231D;
+  }
 
-.artisan-range {
-  --slider-track-size: 0.333rem;
-  --slider-thumb-size: 0.889rem;
-  --slider-track-color: rgba(92, 73, 58, 0.38);
-  --slider-fill-color: #C8963E;
-  --slider-thumb-color: #1B2E24;
-  --slider-progress: 50%;
+  .artisan-range::-moz-range-track {
+    block-size: var(--slider-track-size);
+    border: 1px solid rgba(36, 25, 18, 0.35);
+    border-radius: 2px;
+    background: var(--slider-track-color);
+  }
 
-  -webkit-appearance: none;
-  appearance: none;
-  inline-size: 100%;
-  block-size: 1.5rem;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
+  .artisan-range::-moz-range-progress {
+    block-size: var(--slider-track-size);
+    border-radius: 2px;
+    background: var(--slider-fill-color);
+  }
 
-.artisan-range:focus-visible {
-  outline: 2px solid #8C231D;
-  outline-offset: 2px;
-  border-radius: 2px;
-}
+  .artisan-range::-moz-range-thumb {
+    inline-size: var(--slider-thumb-size);
+    block-size: var(--slider-thumb-size);
+    border-radius: 3px;
+    background: var(--slider-thumb-color);
+    border: 2px solid #E8BE6B;
+    box-shadow: 0 2px 5px rgba(18, 12, 8, 0.38);
+    transition: transform 120ms ease, background-color 120ms ease;
+  }
 
-.artisan-range::-webkit-slider-runnable-track {
-  block-size: var(--slider-track-size);
-  border: 1px solid rgba(36, 25, 18, 0.35);
-  border-radius: 2px;
-  background: linear-gradient(
-    to right,
-    var(--slider-fill-color) var(--slider-progress),
-    var(--slider-track-color) var(--slider-progress)
-  );
-}
-
-.artisan-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  inline-size: var(--slider-thumb-size);
-  block-size: var(--slider-thumb-size);
-  margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2 - 1px);
-  border-radius: 3px;
-  background: var(--slider-thumb-color);
-  border: 2px solid #E8BE6B;
-  box-shadow: 0 2px 5px rgba(18, 12, 8, 0.38);
-  transition: transform 120ms ease, background-color 120ms ease;
-}
-
-.artisan-range::-webkit-slider-thumb:hover {
-  transform: scale(1.08);
-  background: #8C231D;
-}
-
-.artisan-range::-moz-range-track {
-  block-size: var(--slider-track-size);
-  border: 1px solid rgba(36, 25, 18, 0.35);
-  border-radius: 2px;
-  background: var(--slider-track-color);
-}
-
-.artisan-range::-moz-range-progress {
-  block-size: var(--slider-track-size);
-  border-radius: 2px;
-  background: var(--slider-fill-color);
-}
-
-.artisan-range::-moz-range-thumb {
-  inline-size: var(--slider-thumb-size);
-  block-size: var(--slider-thumb-size);
-  border-radius: 3px;
-  background: var(--slider-thumb-color);
-  border: 2px solid #E8BE6B;
-  box-shadow: 0 2px 5px rgba(18, 12, 8, 0.38);
-  transition: transform 120ms ease, background-color 120ms ease;
-}
-
-.artisan-range::-moz-range-thumb:hover {
-  transform: scale(1.08);
-  background: #8C231D;
+  .artisan-range::-moz-range-thumb:hover {
+    transform: scale(1.08);
+    background: #8C231D;
+  }
 }
 
 /* --- Animations --- */
