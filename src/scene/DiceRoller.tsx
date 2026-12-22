@@ -1,6 +1,6 @@
 import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useGameStore } from '../store/gameStore.ts';
 import { cloneDieModel } from './materials.ts';
@@ -88,6 +88,21 @@ export function DiceRoller(): React.JSX.Element {
     yellowSpinAxis: new THREE.Vector3(-0.8, 1.0, 0.7).normalize(),
   });
 
+  const initializedRef = useRef(false);
+
+  useLayoutEffect(() => {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
+    if (redRef.current) {
+      redRef.current.position.copy(RED_END);
+      redRef.current.quaternion.copy(animStateRef.current.redFinalQuat);
+    }
+    if (yellowRef.current) {
+      yellowRef.current.position.copy(YELLOW_END);
+      yellowRef.current.quaternion.copy(animStateRef.current.yellowFinalQuat);
+    }
+  }, []);
+
   useEffect(() => {
     if (!diceAnimation) {
       animStateRef.current.rollId = -1;
@@ -171,16 +186,10 @@ export function DiceRoller(): React.JSX.Element {
 
   return (
     <group name="dice-roller">
-      <group
-        ref={redRef}
-        position={[RED_END.x, RED_END.y, RED_END.z]}
-      >
+      <group ref={redRef}>
         <primitive object={redModel} />
       </group>
-      <group
-        ref={yellowRef}
-        position={[YELLOW_END.x, YELLOW_END.y, YELLOW_END.z]}
-      >
+      <group ref={yellowRef}>
         <primitive object={yellowModel} />
       </group>
     </group>

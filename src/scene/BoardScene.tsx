@@ -176,13 +176,17 @@ const RoadPiece = React.memo(function RoadPiece({
   });
 
   useLayoutEffect(() => {
+    const grp = groupRef.current;
+    if (!grp) return;
+
     if (dropKey !== null && dropKey !== animRef.current.lastKey) {
       animRef.current = { active: true, elapsed: 0, lastKey: dropKey };
-      if (groupRef.current) {
-        groupRef.current.position.y = TILE_HEIGHT + 0.48;
-      }
+      grp.position.set(edge.x, TILE_HEIGHT + 0.48, edge.z);
+    } else if (!animRef.current.active) {
+      grp.position.set(edge.x, TILE_HEIGHT, edge.z);
     }
-  }, [dropKey]);
+    grp.rotation.set(0, -edge.angleRad, 0);
+  }, [dropKey, edge.x, edge.z, edge.angleRad]);
 
   useFrame((_, delta) => {
     const grp = groupRef.current;
@@ -214,11 +218,7 @@ const RoadPiece = React.memo(function RoadPiece({
 
   return (
     <group>
-      <group
-        ref={groupRef}
-        position={[edge.x, TILE_HEIGHT, edge.z]}
-        rotation={[0, -edge.angleRad, 0]}
-      >
+      <group ref={groupRef}>
         <primitive object={model} />
       </group>
       <mesh
@@ -265,13 +265,17 @@ const BuildingPiece = React.memo(function BuildingPiece({
   }, [vertex.id, vertex.x, vertex.z]);
 
   useLayoutEffect(() => {
+    const grp = groupRef.current;
+    if (!grp) return;
+
     if (dropKey !== null && dropKey !== animRef.current.lastKey) {
       animRef.current = { active: true, elapsed: 0, lastKey: dropKey };
-      if (groupRef.current) {
-        groupRef.current.position.y = TILE_HEIGHT + 0.48;
-      }
+      grp.position.set(vertex.x, TILE_HEIGHT + 0.56, vertex.z);
+    } else if (!animRef.current.active) {
+      grp.position.set(vertex.x, TILE_HEIGHT, vertex.z);
     }
-  }, [dropKey]);
+    grp.rotation.set(0, facingY, 0);
+  }, [dropKey, vertex.x, vertex.z, facingY]);
 
   useFrame((_, delta) => {
     const grp = groupRef.current;
@@ -303,11 +307,7 @@ const BuildingPiece = React.memo(function BuildingPiece({
 
   return (
     <group>
-      <group
-        ref={groupRef}
-        position={[vertex.x, TILE_HEIGHT, vertex.z]}
-        rotation={[0, facingY, 0]}
-      >
+      <group ref={groupRef}>
         <primitive object={model} />
       </group>
       <mesh
@@ -336,6 +336,7 @@ function RobberPiece({ hex }: RobberPieceProps): React.JSX.Element {
 
   const targetY = hex.number !== null ? TILE_HEIGHT + 0.045 : TILE_HEIGHT;
   const groupRef = useRef<THREE.Group | null>(null);
+  const initializedRef = useRef(false);
   const hopRef = useRef<{
     active: boolean;
     elapsed: number;
@@ -347,6 +348,13 @@ function RobberPiece({ hex }: RobberPieceProps): React.JSX.Element {
     from: new THREE.Vector3(hex.x, targetY, hex.z),
     to: new THREE.Vector3(hex.x, targetY, hex.z),
   });
+
+  useLayoutEffect(() => {
+    const grp = groupRef.current;
+    if (!grp || initializedRef.current) return;
+    initializedRef.current = true;
+    grp.position.set(hex.x, targetY, hex.z);
+  }, [hex.x, hex.z, targetY]);
 
   useEffect(() => {
     const nextTo = new THREE.Vector3(hex.x, targetY, hex.z);
@@ -380,7 +388,7 @@ function RobberPiece({ hex }: RobberPieceProps): React.JSX.Element {
   });
 
   return (
-    <group ref={groupRef} position={[hex.x, targetY, hex.z]}>
+    <group ref={groupRef}>
       <primitive object={model} />
       {hex.number !== null && (
         <Html
@@ -532,26 +540,52 @@ export function BoardScene(): React.JSX.Element {
 
   const [highlightedSum, setHighlightedSum] = useState<number | null>(null);
   const lastRollHighlightRef = useRef<number>(-1);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const diceRollId = diceAnimation?.rollId ?? null;
+  const diceD1 = diceAnimation?.d1 ?? 0;
+  const diceD2 = diceAnimation?.d2 ?? 0;
 
   useEffect(() => {
-    if (!diceAnimation) {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (diceRollId === null) {
+      if (highlightTimerRef.current !== null) {
+        clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = null;
+      }
+      lastRollHighlightRef.current = -1;
       setHighlightedSum(null);
       return;
     }
-    if (diceAnimation.rollId !== lastRollHighlightRef.current) {
-      lastRollHighlightRef.current = diceAnimation.rollId;
-      const sum = diceAnimation.d1 + diceAnimation.d2;
+
+    if (diceRollId !== lastRollHighlightRef.current) {
+      lastRollHighlightRef.current = diceRollId;
+      if (highlightTimerRef.current !== null) {
+        clearTimeout(highlightTimerRef.current);
+        highlightTimerRef.current = null;
+      }
+
+      const sum = diceD1 + diceD2;
       if (sum === 7) {
         setHighlightedSum(null);
         return;
       }
+
       setHighlightedSum(sum);
-      const timer = setTimeout(() => {
+      highlightTimerRef.current = setTimeout(() => {
+        highlightTimerRef.current = null;
         setHighlightedSum((curr) => (curr === sum ? null : curr));
       }, 900);
-      return () => clearTimeout(timer);
     }
-  }, [diceAnimation]);
+  }, [diceRollId, diceD1, diceD2]);
 
   const activeBoard = screen === 'playing' && gameState ? gameState.board : menuPreviewBoard;
   const robberHexId =
