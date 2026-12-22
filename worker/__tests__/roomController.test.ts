@@ -1,0 +1,428 @@
+import { describe, expect, it } from 'vitest';
+import { getLegalActions, getTotalResourceCount } from '../../src/engine/rules.ts';
+import type { ResourceBundle } from '../../src/engine/types.ts';
+import type { ServerMessage } from '../../src/multiplayer/protocol.ts';
+import {
+  BOT_INITIAL_DELAY_MS,
+  BOT_TRADE_TIMEOUT_MS,
+  IDLE_GC_MS,
+  RoomController,
+  type RoomEffect,
+} from '../roomController.ts';
+
+function zeroBundle(): ResourceBundle {
+  return { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 };
+}
+
+function findWelcome(effects: RoomEffect[], connId: string) {
+  const found = effects.find(
+    (e): e is Extract<RoomEffect, { kind: 'SEND' }> =>
+      e.kind === 'SEND' && e.connId === connId && e.message.type === 'WELCOME',
+  );
+  if (!found || found.message.type !== 'WELCOME') {
+    throw new Error(`Expected WELCOME for ${connId}`);
+  }
+  return found.message;
+}
+
+function findMessage<T extends ServerMessage['type']>(
+  effects: RoomEffect[],
+  connId: string,
+  type: T,
+): Extract<ServerMessage, { type: T }> | undefined {
+  const found = effects.find(
+    (e): e is Extract<RoomEffect, { kind: 'SEND' }> =>
+      e.kind === 'SEND' && e.connId === connId && e.message.type === type,
+  );
+  return found?.message as Extract<ServerMessage, { type: T }> | undefined;
+}
+
+function makeClock(start = 1_700_000_000_000) {
+  let now = start;
+  let seq = 1;
+  return {
+    now: () => now,
+    advance: (ms: number) => {
+      now += ms;
+    },
+    uuid: () => `uuid-${seq++}`,
+    seed: () => 42,
+  };
+}
+
+describe('RoomController', () => {
+  it('manages lobby joins, unique colors, host authority, and START_GAME auto-fill bots', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+
+    const e1 = ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Іван' });
+    const w1 = findWelcome(e1, 'c1');
+    expect(w1.seatIndex).toBe(0);
+    expect(ctrl.buildPublicRoomSnapshot().hostSeatIndex).toBe(0);
+
+    const e2 = ctrl.handleMessage('c2', { type: 'HELLO', nickname: 'Саша' });
+    const w2 = findWelcome(e2, 'c2');
+    expect(w2.seatIndex).toBe(1);
+    expect(ctrl.buildPublicRoomSnapshot().seats[0].color).not.toBe(
+      ctrl.buildPublicRoomSnapshot().seats[1].color,
+    );
+
+    // Non-host UPDATE_LOBBY rejected
+    const nonHostUpdate = ctrl.handleMessage('c2', {
+      type: 'UPDATE_LOBBY',
+      playerCount: 3,
+    });
+    expect(findMessage(nonHostUpdate, 'c2', 'ACTION_REJECTED')).toBeDefined();
+
+    // Color conflict with another human rejected; swap with empty/bot seat succeeds
+    const hostColor = ctrl.buildPublicRoomSnapshot().seats[0].color;
+    const conflict = ctrl.handleMessage('c2', { type: 'SELECT_COLOR', color: hostColor });
+    expect(findMessage(conflict, 'c2', 'ACTION_REJECTED')).toBeDefined();
+
+    ctrl.handleMessage('c2', { type: 'SELECT_COLOR', color: 'orange' });
+    expect(ctrl.buildPublicRoomSnapshot().seats[1].color).toBe('orange');
+
+    // Host configures 3 players and starts match (seat 2 auto-fills as bot)
+    ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', playerCount: 3, botSpeed: 2 });
+    const started = ctrl.handleMessage('c1', { type: 'START_GAME' });
+    expect(started.some((e) => e.kind === 'BROADCAST_STATE')).toBe(true);
+
+    const snap = ctrl.buildPublicRoomSnapshot();
+    expect(snap.status).toBe('playing');
+    expect(snap.seats).toHaveLength(3);
+    expect(snap.seats[2].kind).toBe('bot');
+
+    const gs = ctrl.getPersistedState().gameState!;
+    expect(gs.players).toHaveLength(3);
+    expect(gs.players[0].name).toBe('Іван');
+    expect(gs.players[1].name).toBe('Саша');
+
+    // If first player in turn order is the bot, alarm uses initial 4500ms intro delay
+    if (gs.currentPlayerIndex === 2) {
+      expect(ctrl.getNextAlarmTimestamp()).toBe(clock.now() + BOT_INITIAL_DELAY_MS);
+    }
+  });
+
+  it('ignores stale socket disconnect after rapid reconnect with same playerToken (Review Focus #1)', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+
+    const w1 = findWelcome(ctrl.handleMessage('connA', { type: 'HELLO', nickname: 'Іван' }), 'connA');
+    ctrl.handleMessage('connOther', { type: 'HELLO', nickname: 'Саша' });
+
+    const rejoinEffects = ctrl.handleMessage('connB', {
+      type: 'HELLO',
+      nickname: 'Іван',
+      playerToken: w1.playerToken,
+    });
+    expect(
+      rejoinEffects.some(
+        (e) => e.kind === 'CLOSE' && e.connId === 'connA' && e.code === 4001,
+      ),
+    ).toBe(true);
+
+    // Delayed close of connA must NOT mark seat 0 offline or transfer host
+    const staleClose = ctrl.handleDisconnect('connA');
+    expect(staleClose).toEqual([]);
+    expect(ctrl.buildPublicRoomSnapshot().seats[0].connected).toBe(true);
+    expect(ctrl.buildPublicRoomSnapshot().hostSeatIndex).toBe(0);
+    expect(ctrl.getSeatForConn('connB')).toBe(0);
+  });
+
+  it('enforces turn authorization, blocks spoofed DISCARD_RESOURCES, and rejects raw EXECUTE_TRADE', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+    ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Іван' });
+    ctrl.handleMessage('c2', { type: 'HELLO', nickname: 'Саша' });
+    ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', playerCount: 3 });
+    ctrl.handleMessage('c1', { type: 'START_GAME' });
+
+    const persisted = ctrl.getPersistedState();
+    const gs = persisted.gameState!;
+    gs.phase = 'MAIN';
+    gs.currentPlayerIndex = 0;
+    gs.players[0].resources = { lumber: 2, brick: 2, wool: 0, grain: 0, ore: 0 };
+    gs.players[1].resources = { lumber: 0, brick: 0, wool: 2, grain: 2, ore: 0 };
+
+    // Out-of-turn action by seat 1 rejected
+    const outOfTurn = ctrl.handleMessage('c2', {
+      type: 'GAME_ACTION',
+      action: { type: 'END_TURN' },
+      clientSeq: 7,
+    });
+    expect(findMessage(outOfTurn, 'c2', 'ACTION_REJECTED')?.clientSeq).toBe(7);
+
+    // Raw EXECUTE_TRADE rejected even on active player's turn
+    const rawTrade = ctrl.handleMessage('c1', {
+      type: 'GAME_ACTION',
+      action: {
+        type: 'EXECUTE_TRADE',
+        partnerId: 1,
+        give: { ...zeroBundle(), lumber: 1 },
+        want: { ...zeroBundle(), wool: 1 },
+      },
+    });
+    expect(findMessage(rawTrade, 'c1', 'ACTION_REJECTED')).toBeDefined();
+
+    // Spoofed DISCARD_RESOURCES targeting another seat rejected
+    gs.phase = 'DISCARD';
+    gs.pendingDiscardPlayerIds = [0, 1];
+    gs.players[0].resources = { lumber: 4, brick: 4, wool: 0, grain: 0, ore: 0 };
+    gs.players[1].resources = { lumber: 0, brick: 0, wool: 4, grain: 4, ore: 0 };
+
+    const spoofDiscard = ctrl.handleMessage('c2', {
+      type: 'GAME_ACTION',
+      action: {
+        type: 'DISCARD_RESOURCES',
+        playerId: 0,
+        resources: { ...zeroBundle(), lumber: 4 },
+      },
+    });
+    expect(findMessage(spoofDiscard, 'c2', 'ACTION_REJECTED')).toBeDefined();
+  });
+
+  it('handles open-table human trade, rejects unaffordable accepts & stale offerIds, and auto-cancels on action (Review Focus #2)', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+    ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Іван' });
+    ctrl.handleMessage('c2', { type: 'HELLO', nickname: 'Саша' });
+    ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', playerCount: 3 });
+    ctrl.handleMessage('c1', { type: 'START_GAME' });
+
+    const gs = ctrl.getPersistedState().gameState!;
+    gs.phase = 'MAIN';
+    gs.currentPlayerIndex = 0;
+    gs.players[0].resources = { lumber: 2, brick: 0, wool: 0, grain: 0, ore: 0 };
+    gs.players[1].resources = { lumber: 0, brick: 0, wool: 1, grain: 0, ore: 0 };
+
+    // Propose lumber -> ore (seat 1 cannot afford ore, yet status stays PENDING — zero hand leak!)
+    ctrl.handleMessage('c1', {
+      type: 'PROPOSE_TRADE',
+      give: { ...zeroBundle(), lumber: 1 },
+      want: { ...zeroBundle(), ore: 1 },
+    });
+    const offer1 = ctrl.getPersistedState().activeTrade!;
+    expect(offer1.responses[1]).toEqual({ kind: 'PENDING' });
+
+    // Seat 1 crafted accept without ore is rejected
+    const badAccept = ctrl.handleMessage('c2', {
+      type: 'RESPOND_TRADE',
+      offerId: offer1.offerId,
+      accept: true,
+    });
+    expect(findMessage(badAccept, 'c2', 'ACTION_REJECTED')).toBeDefined();
+    expect(ctrl.getPersistedState().activeTrade!.responses[1]).toEqual({ kind: 'PENDING' });
+
+    // Propose lumber -> wool (seat 1 has wool)
+    ctrl.handleMessage('c1', {
+      type: 'PROPOSE_TRADE',
+      give: { ...zeroBundle(), lumber: 1 },
+      want: { ...zeroBundle(), wool: 1 },
+    });
+    const offer2 = ctrl.getPersistedState().activeTrade!;
+    expect(offer2.offerId).not.toBe(offer1.offerId);
+
+    // Stale offerId rejected
+    const staleResp = ctrl.handleMessage('c2', {
+      type: 'RESPOND_TRADE',
+      offerId: offer1.offerId,
+      accept: true,
+    });
+    expect(findMessage(staleResp, 'c2', 'ACTION_REJECTED')).toBeDefined();
+
+    // Valid accept + execute transfers resources
+    ctrl.handleMessage('c2', { type: 'RESPOND_TRADE', offerId: offer2.offerId, accept: true });
+    expect(ctrl.getPersistedState().activeTrade!.responses[1]).toEqual({ kind: 'ACCEPT' });
+
+    ctrl.handleMessage('c1', {
+      type: 'EXECUTE_TRADE_OFFER',
+      offerId: offer2.offerId,
+      partnerId: 1,
+    });
+    expect(ctrl.getPersistedState().activeTrade).toBeNull();
+    expect(ctrl.getPersistedState().gameState!.players[0].resources.wool).toBe(1);
+    expect(ctrl.getPersistedState().gameState!.players[1].resources.lumber).toBe(1);
+
+    // Non-trade action auto-cancels active trade
+    ctrl.handleMessage('c1', {
+      type: 'PROPOSE_TRADE',
+      give: { ...zeroBundle(), wool: 1 },
+      want: { ...zeroBundle(), brick: 1 },
+    });
+    expect(ctrl.getPersistedState().activeTrade).not.toBeNull();
+    ctrl.handleMessage('c1', { type: 'GAME_ACTION', action: { type: 'END_TURN' } });
+    expect(ctrl.getPersistedState().activeTrade).toBeNull();
+  });
+
+  it('publishes bot trade strictly by public card count (zero leak), executes first-to-accept, and expires at 15s (Review Focus #4)', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+    ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Іван' });
+    ctrl.handleMessage('c2', { type: 'HELLO', nickname: 'Саша' });
+    ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', playerCount: 3 });
+    ctrl.handleMessage('c1', { type: 'START_GAME' });
+
+    const persisted = ctrl.getPersistedState();
+    const gs = persisted.gameState!;
+    // Give bot (seat 2) a settlement + road on the board so it wants brick/lumber with surplus wool
+    gs.phase = 'MAIN';
+    gs.currentPlayerIndex = 2;
+    gs.turnNumber = 3;
+    const v0 = gs.board.vertices[0];
+    v0.building = { playerId: 2, kind: 'settlement' };
+    gs.players[2].remainingPieces.settlement = 4;
+    gs.board.edges[v0.edgeIds[0]].roadPlayerId = 2;
+    gs.players[2].remainingPieces.road = 14;
+    gs.players[2].resources = { lumber: 1, brick: 0, wool: 3, grain: 1, ore: 0 };
+    // Human 0 has 2 ore (cannot fulfill brick), Human 1 has 2 grain (cannot fulfill brick) — neither has brick!
+    gs.players[0].resources = { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 2 };
+    gs.players[1].resources = { lumber: 0, brick: 0, wool: 0, grain: 2, ore: 0 };
+    persisted.botTurnReadyAt = null;
+
+    clock.advance(5000);
+    ctrl.handleAlarm();
+
+    const active = ctrl.getPersistedState().activeTrade;
+    expect(active).not.toBeNull();
+    expect(active!.proposerId).toBe(2);
+    expect(active!.expiresAt).toBe(clock.now() + BOT_TRADE_TIMEOUT_MS);
+    expect(ctrl.getNextAlarmTimestamp()).toBe(active!.expiresAt);
+
+    // Human 0 crafted accept when lacking want is rejected
+    const badRes = ctrl.handleMessage('c1', {
+      type: 'RESPOND_TRADE',
+      offerId: active!.offerId,
+      accept: true,
+    });
+    expect(findMessage(badRes, 'c1', 'ACTION_REJECTED')).toBeDefined();
+
+    // Give seat 1 the wanted cards and verify First-to-Accept executes immediately
+    for (const [k, v] of Object.entries(active!.want)) {
+      gs.players[1].resources[k as keyof ResourceBundle] += v;
+    }
+    const beforeTrades = ctrl.getPersistedState().botTurnContext.tradesExecuted;
+    const acceptEffects = ctrl.handleMessage('c2', {
+      type: 'RESPOND_TRADE',
+      offerId: active!.offerId,
+      accept: true,
+    });
+    expect(acceptEffects.some((e) => e.kind === 'BROADCAST_STATE')).toBe(true);
+    expect(ctrl.getPersistedState().activeTrade).toBeNull();
+    expect(ctrl.getPersistedState().botTurnContext.tradesExecuted).toBe(beforeTrades + 1);
+
+    // Also test explicit bot-trade timeout expiry at 15s when humans don't respond
+    ctrl.getPersistedState().activeTrade = {
+      offerId: 'bot-offer-timeout',
+      proposerId: 2,
+      give: { ...zeroBundle(), wool: 1 },
+      want: { ...zeroBundle(), brick: 1 },
+      responses: { 0: { kind: 'PENDING' }, 1: { kind: 'PENDING' } },
+      expiresAt: clock.now() + BOT_TRADE_TIMEOUT_MS,
+    };
+    clock.advance(BOT_TRADE_TIMEOUT_MS);
+    ctrl.handleAlarm();
+    expect(ctrl.getPersistedState().activeTrade).toBeNull();
+  });
+
+  it('migrates host immediately on mid-match disconnect, allows bot takeover, and reclaims seat on reconnect (Review Focus #3 & #5)', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+    const w1 = findWelcome(ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Іван' }), 'c1');
+    ctrl.handleMessage('c2', { type: 'HELLO', nickname: 'Саша' });
+    ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', playerCount: 3 });
+    ctrl.handleMessage('c1', { type: 'START_GAME' });
+
+    const gs = ctrl.getPersistedState().gameState!;
+    gs.phase = 'MAIN';
+    gs.currentPlayerIndex = 0;
+    gs.players[0].resources = { lumber: 2, brick: 1, wool: 1, grain: 1, ore: 0 };
+
+    // Host (seat 0) disconnects on their own turn -> seat 1 immediately becomes host
+    ctrl.handleDisconnect('c1');
+    expect(ctrl.buildPublicRoomSnapshot().hostSeatIndex).toBe(1);
+    expect(ctrl.buildPublicRoomSnapshot().seats[0].connected).toBe(false);
+
+    // New host toggles bot takeover on disconnected seat 0
+    ctrl.handleMessage('c2', { type: 'SET_BOT_TAKEOVER', seatIndex: 0, enabled: true });
+    expect(ctrl.buildPublicRoomSnapshot().seats[0].botTakeover).toBe(true);
+    expect(ctrl.getNextAlarmTimestamp()).not.toBeNull();
+
+    // Seat 0 reconnects during DISCARD with valid token -> immediately clears botTakeover and exposes real hand
+    gs.phase = 'DISCARD';
+    gs.pendingDiscardPlayerIds = [0];
+    gs.players[0].resources = { lumber: 4, brick: 4, wool: 0, grain: 0, ore: 0 };
+    const rejoin = ctrl.handleMessage('c1-new', {
+      type: 'HELLO',
+      nickname: 'Іван',
+      playerToken: w1.playerToken,
+    });
+    expect(ctrl.buildPublicRoomSnapshot().seats[0].botTakeover).toBe(false);
+    expect(ctrl.buildPublicRoomSnapshot().seats[0].connected).toBe(true);
+    // No bot alarm should run for seat 0 anymore
+    expect(ctrl.getNextAlarmTimestamp()).toBeNull();
+
+    const msgForSeat0 = ctrl.buildRoomStateMessageForSeat(0);
+    expect(getTotalResourceCount(msgForSeat0.gameState!.players[0].resources)).toBe(8);
+    expect(msgForSeat0.gameState!.players[1].resources).toEqual(zeroBundle());
+    expect(rejoin.some((e) => e.kind === 'SEND' && e.connId === 'c1-new')).toBe(true);
+  });
+
+  it('supports simultaneous multi-human DISCARD, RETURN_TO_LOBBY rematch, and 2h idle GC', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+    ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Іван' });
+    ctrl.handleMessage('c2', { type: 'HELLO', nickname: 'Саша' });
+    ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', playerCount: 3 });
+    ctrl.handleMessage('c1', { type: 'START_GAME' });
+
+    const gs = ctrl.getPersistedState().gameState!;
+    gs.phase = 'DISCARD';
+    gs.currentPlayerIndex = 0;
+    gs.pendingDiscardPlayerIds = [0, 1];
+    gs.players[0].resources = { lumber: 4, brick: 4, wool: 0, grain: 0, ore: 0 };
+    gs.players[1].resources = { lumber: 0, brick: 0, wool: 4, grain: 4, ore: 0 };
+
+    // Seat 1 discards first, then seat 0 discards -> transitions to MOVE_ROBBER
+    ctrl.handleMessage('c2', {
+      type: 'GAME_ACTION',
+      action: {
+        type: 'DISCARD_RESOURCES',
+        playerId: 1,
+        resources: { ...zeroBundle(), wool: 4 },
+      },
+    });
+    expect(ctrl.getPersistedState().gameState!.phase).toBe('DISCARD');
+    expect(ctrl.getPersistedState().gameState!.pendingDiscardPlayerIds).toEqual([0]);
+
+    ctrl.handleMessage('c1', {
+      type: 'GAME_ACTION',
+      action: {
+        type: 'DISCARD_RESOURCES',
+        playerId: 0,
+        resources: { ...zeroBundle(), lumber: 4 },
+      },
+    });
+    expect(ctrl.getPersistedState().gameState!.phase).toBe('MOVE_ROBBER');
+    expect(getLegalActions(ctrl.getPersistedState().gameState!).length).toBeGreaterThan(0);
+
+    // Finish match and return to lobby
+    ctrl.getPersistedState().gameState!.phase = 'GAME_OVER';
+    ctrl.getPersistedState().gameState!.winnerId = 0;
+    ctrl.getPersistedState().status = 'finished';
+
+    ctrl.handleMessage('c1', { type: 'RETURN_TO_LOBBY' });
+    expect(ctrl.buildPublicRoomSnapshot().status).toBe('lobby');
+    expect(ctrl.getPersistedState().gameState).toBeNull();
+    expect(ctrl.buildPublicRoomSnapshot().seats[0].nickname).toBe('Іван');
+    expect(ctrl.buildPublicRoomSnapshot().seats[1].nickname).toBe('Саша');
+
+    // All humans disconnect -> 2h GC deletes storage
+    ctrl.handleDisconnect('c1');
+    ctrl.handleDisconnect('c2');
+    const gcTime = ctrl.getNextAlarmTimestamp();
+    expect(gcTime).toBe(clock.now() + IDLE_GC_MS);
+    clock.advance(IDLE_GC_MS);
+    const gcEffects = ctrl.handleAlarm();
+    expect(gcEffects).toContainEqual({ kind: 'DELETE_STORAGE' });
+  });
+});
