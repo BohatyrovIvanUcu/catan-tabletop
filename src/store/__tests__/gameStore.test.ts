@@ -1,0 +1,682 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SoundEngine, SoundId } from '../../audio/soundEngine.ts';
+import {
+  applyAction,
+  createInitialState,
+  getLegalActions,
+} from '../../engine/rules.ts';
+import type { GameConfig, GameState, ResourceBundle } from '../../engine/types.ts';
+import { createSaveStore, type StorageAdapter } from '../../persistence/saveStore.ts';
+import {
+  resetGameStore,
+  useGameStore,
+} from '../gameStore.ts';
+
+function createMemoryStorageAdapter(): StorageAdapter {
+  let stored: string | null = null;
+  return {
+    async readText() {
+      return stored;
+    },
+    async writeText(data: string) {
+      stored = data;
+    },
+    async remove() {
+      stored = null;
+    },
+  };
+}
+
+function createSpySoundEngine(initialMuted = false): SoundEngine & { played: SoundId[] } {
+  let muted = initialMuted;
+  const played: SoundId[] = [];
+  return {
+    played,
+    play(id: SoundId) {
+      if (!muted) {
+        played.push(id);
+      }
+    },
+    setMuted(nextMuted: boolean) {
+      muted = Boolean(nextMuted);
+    },
+    isMuted() {
+      return muted;
+    },
+  };
+}
+
+function makeConfig(overrides: Partial<GameConfig> = {}): GameConfig {
+  return {
+    mapPreset: 'classic',
+    seed: 101,
+    players: [
+      { name: 'Human', color: 'red', isHuman: true, difficulty: 'medium' },
+      { name: 'Bot 1', color: 'blue', isHuman: false, difficulty: 'medium' },
+      { name: 'Bot 2', color: 'orange', isHuman: false, difficulty: 'medium' },
+      { name: 'Bot 3', color: 'white', isHuman: false, difficulty: 'medium' },
+    ],
+    ...overrides,
+  };
+}
+
+function emptyBundle(): ResourceBundle {
+  return { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 };
+}
+
+function advanceThroughSetup(config: GameConfig): GameState {
+  let state = createInitialState(config);
+  while (state.phase === 'SETUP_SETTLEMENT' || state.phase === 'SETUP_ROAD') {
+    const legal = getLegalActions(state);
+    const chosen = legal[0];
+    state = applyAction(state, chosen).state;
+  }
+  return state;
+}
+
+describe('useGameStore', () => {
+  let memorySave = createSaveStore(createMemoryStorageAdapter());
+  let spySound = createSpySoundEngine();
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    memorySave = createSaveStore(createMemoryStorageAdapter());
+    spySound = createSpySoundEngine();
+    resetGameStore({ saveStore: memorySave, soundEngine: spySound });
+  });
+
+  afterEach(() => {
+    resetGameStore();
+    vi.useRealTimers();
+  });
+
+  it('initializes with a classic seed-42 menuPreviewBoard and default settings', () => {
+    const state = useGameStore.getState();
+    expect(state.screen).toBe('menu');
+    expect(state.locale).toBe('ua');
+    expect(state.cameraPreset).toBe('table45');
+    expect(state.botSpeed).toBe(1);
+    expect(state.gameState).toBeNull();
+    expect(state.interactionMode).toBe('idle');
+    expect(state.menuPreviewBoard.hexes).toHaveLength(19);
+    expect(state.menuPreviewBoard.vertices).toHaveLength(54);
+    expect(state.menuPreviewBoard.edges).toHaveLength(72);
+  });
+
+  it('auto-saves on startNewGame, detects save in initApp, restores via continueSavedGame, and clears on GAME_OVER', async () => {
+    const config = makeConfig();
+    useGameStore.getState().startNewGame(config);
+
+    // Let fire-and-forget save resolve
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const started = useGameStore.getState();
+    expect(started.screen).toBe('playing');
+    expect(started.hasSavedMatch).toBe(true);
+    expect(started.interactionMode).toBe('build_settlement');
+    expect(started.eventFeed).toHaveLength(1);
+    expect(started.eventFeed[0].type).toBe('GAME_STARTED');
+    expect(await memorySave.hasSave()).toBe(true);
+
+    const savedSnapshot = started.gameState!;
+
+    // Simulate fresh app boot sharing the same saveStore
+    resetGameStore({ saveStore: memorySave, soundEngine: spySound });
+    expect(useGameStore.getState().hasSavedMatch).toBe(false);
+
+    await useGameStore.getState().initApp();
+    expect(useGameStore.getState().hasSavedMatch).toBe(true);
+
+    await useGameStore.getState().continueSavedGame();
+    const restored = useGameStore.getState();
+    expect(restored.screen).toBe('playing');
+    expect(restored.gameState).toEqual(savedSnapshot);
+    expect(restored.interactionMode).toBe('build_settlement');
+
+    // Prepare a state 1 VP away from victory via settlement build for human
+    const base = advanceThroughSetup(config);
+    // Give human 9 VP (2 setup settlements + 3 cities + 1 settlement = 2 + 6 + 1 = 9)
+    // Wait: let's simply grant 7 victory_point dev cards + 2 setup settlements = 9 VP, and build 1 city!
+    const nearWin: GameState = {
+      ...base,
+      phase: 'MAIN',
+      currentPlayerIndex: 0,
+      turnNumber: 5,
+      players: base.players.map((p, idx) =>
+        idx === 0
+          ? {
+              ...p,
+              resources: { lumber: 0, brick: 0, wool: 0, grain: 2, ore: 3 },
+              devCards: Array.from({ length: 7 }, () => ({
+                type: 'victory_point' as const,
+                boughtTurn: 1,
+              })),
+            }
+          : p,
+      ),
+    };
+
+    const humanSettlementVertex = nearWin.board.vertices.find(
+      (v) => v.building?.playerId === 0 && v.building.kind === 'settlement',
+    )!;
+
+    useGameStore.setState({
+      screen: 'playing',
+      gameState: nearWin,
+      hasSavedMatch: true,
+    });
+
+    useGameStore.getState().dispatchHumanAction({
+      type: 'BUILD_CITY',
+      vertexId: humanSettlementVertex.id,
+    });
+
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const afterWin = useGameStore.getState();
+    expect(afterWin.gameState?.phase).toBe('GAME_OVER');
+    expect(afterWin.gameState?.winnerId).toBe(0);
+    expect(afterWin.hasSavedMatch).toBe(false);
+    expect(await memorySave.hasSave()).toBe(false);
+    expect(spySound.played).toContain('placeCity');
+    expect(spySound.played).toContain('victoryFanfare');
+  });
+
+  it('applies UX trade courtesy filter: prompts human once when human can afford, otherwise resolves directly with other bots', () => {
+    const base = advanceThroughSetup(makeConfig({ seed: 202 }));
+    // Put Bot 1 in MAIN phase wanting 1 ore (for city) and offering 1 brick (surplus).
+    // Give Bot 1 a settlement on a vertex and 2 grain + 2 ore so +1 ore completes a city (+14.5 score!).
+    // Give Bot 2 plenty of ore and 0 grain/brick so Bot 2 likes receiving brick/lumber or finds offer attractive.
+    // Let's craft a clean scenario:
+    // Bot 1 has: 2 grain, 2 ore, 3 brick (wants 1 ore to afford city!).
+    // Give Bot 2: 2 ore, 1 lumber, 0 brick, and enough resources/harbor or road/settlement synergy so Bot 2 accepts brick for ore!
+    // Give Bot 2 a settlement? Bot 2 already has 2 setup settlements. If Bot 2 has 1 lumber, 1 wool, 1 grain, 2 ore (missing brick for settlement!), then receiving 1 brick completes a settlement (+13.5 score) while giving 1 ore still leaves 1 ore -> huge positive delta!
+    const customState: GameState = {
+      ...base,
+      phase: 'MAIN',
+      currentPlayerIndex: 1,
+      turnNumber: 4,
+      players: base.players.map((p) => {
+        if (p.id === 0) {
+          // Human HAS 1 ore (and >=2 total cards so bot believes supply is plausible)
+          return {
+            ...p,
+            resources: { lumber: 0, brick: 0, wool: 1, grain: 0, ore: 1 },
+          };
+        }
+        if (p.id === 1) {
+          return {
+            ...p,
+            resources: { lumber: 0, brick: 3, wool: 0, grain: 2, ore: 2 },
+          };
+        }
+        if (p.id === 2) {
+          // Surplus ore, needs brick for road/settlement -> huge positive delta on brick-for-ore
+          return {
+            ...p,
+            resources: { lumber: 1, brick: 0, wool: 1, grain: 1, ore: 4 },
+          };
+        }
+        return {
+          ...p,
+          resources: emptyBundle(),
+        };
+      }),
+    };
+
+    // Case 1: Human has 1 ore -> incomingBotTrade MUST be set and timer paused
+    useGameStore.setState({ screen: 'playing', gameState: customState });
+    useGameStore.getState().stepBotOnce();
+
+    const afterPrompt = useGameStore.getState();
+    expect(afterPrompt.incomingBotTrade).not.toBeNull();
+    expect(afterPrompt.incomingBotTrade?.botId).toBe(1);
+    expect(afterPrompt.incomingBotTrade?.want.ore).toBe(1);
+    expect(afterPrompt.gameState?.players[1].resources.ore).toBe(2); // trade NOT yet executed
+
+    // Case 2: If human could NOT afford `want` (0 ore), incomingBotTrade stays null & Bot 2 accepts immediately
+    const noOreHumanState: GameState = {
+      ...customState,
+      turnNumber: 5, // new turn resets tradeContext
+      players: customState.players.map((p) =>
+        p.id === 0 ? { ...p, resources: { ...emptyBundle(), lumber: 2 } } : p,
+      ),
+    };
+
+    useGameStore.setState({
+      screen: 'playing',
+      gameState: noOreHumanState,
+      incomingBotTrade: null,
+    });
+    useGameStore.getState().stepBotOnce();
+
+    const afterAutoBotTrade = useGameStore.getState();
+    expect(afterAutoBotTrade.incomingBotTrade).toBeNull();
+    const tradeEv = afterAutoBotTrade.eventFeed.find((e) => e.type === 'TRADE_EXECUTED');
+    expect(tradeEv).toBeDefined();
+    if (tradeEv?.type === 'TRADE_EXECUTED') {
+      expect(tradeEv.proposerId).toBe(1);
+      expect(tradeEv.partnerId).toBe(2);
+      expect(tradeEv.want.ore).toBe(1);
+    }
+    expect(spySound.played).toContain('tradeChime');
+  });
+
+  it('does not prompt human a second time in the same bot turn once already prompted', () => {
+    const base = advanceThroughSetup(makeConfig({ seed: 203 }));
+    const state: GameState = {
+      ...base,
+      phase: 'MAIN',
+      currentPlayerIndex: 1,
+      turnNumber: 6,
+      players: base.players.map((p) => {
+        if (p.id === 0) {
+          // Human has ore AND wool
+          return {
+            ...p,
+            resources: { lumber: 0, brick: 0, wool: 1, grain: 0, ore: 1 },
+          };
+        }
+        if (p.id === 1) {
+          return {
+            ...p,
+            resources: { lumber: 0, brick: 3, wool: 0, grain: 2, ore: 2 },
+          };
+        }
+        if (p.id === 2) {
+          return {
+            ...p,
+            resources: { lumber: 1, brick: 0, wool: 1, grain: 1, ore: 2 },
+          };
+        }
+        return { ...p, resources: emptyBundle() };
+      }),
+    };
+
+    useGameStore.setState({ screen: 'playing', gameState: state });
+    // First offer prompts human
+    useGameStore.getState().stepBotOnce();
+    expect(useGameStore.getState().incomingBotTrade).not.toBeNull();
+
+    // Human accepts first trade -> Bot 1 gets 1 ore (now has 2 grain, 3 ore, 2 brick) and builds city or trades again
+    useGameStore.getState().respondToIncomingBotTrade(true);
+    expect(useGameStore.getState().incomingBotTrade).toBeNull();
+    expect(useGameStore.getState().gameState?.players[1].resources.ore).toBe(3);
+
+    // Even if we manually give Bot 1 another tradeable surplus on the SAME turn (turnNumber: 6, player 1),
+    // humanPrompted is true so a second stepBotOnce MUST NOT reopen incomingBotTrade!
+    const sameTurnAfterFirstTrade = useGameStore.getState().gameState!;
+    const secondTradeSetup: GameState = {
+      ...sameTurnAfterFirstTrade,
+      players: sameTurnAfterFirstTrade.players.map((p) =>
+        p.id === 1
+          ? { ...p, resources: { lumber: 3, brick: 0, wool: 0, grain: 1, ore: 0 } }
+          : p.id === 2
+            ? { ...p, resources: { lumber: 0, brick: 1, wool: 1, grain: 1, ore: 1 } }
+            : p,
+      ),
+    };
+    useGameStore.setState({ gameState: secondTradeSetup });
+    useGameStore.getState().stepBotOnce();
+    expect(useGameStore.getState().incomingBotTrade).toBeNull();
+  });
+
+  it('when human declines incomingBotTrade, immediately checks remaining bots clockwise and executes first ACCEPT', () => {
+    const base = advanceThroughSetup(makeConfig({ seed: 204 }));
+    const customState: GameState = {
+      ...base,
+      phase: 'MAIN',
+      currentPlayerIndex: 1,
+      turnNumber: 7,
+      players: base.players.map((p) => {
+        if (p.id === 0) {
+          return {
+            ...p,
+            resources: { lumber: 0, brick: 0, wool: 1, grain: 0, ore: 1 },
+          };
+        }
+        if (p.id === 1) {
+          return {
+            ...p,
+            resources: { lumber: 0, brick: 3, wool: 0, grain: 2, ore: 2 },
+          };
+        }
+        if (p.id === 2) {
+          // Bot 2 (next clockwise after 1) accepts brick for ore!
+          return {
+            ...p,
+            resources: { lumber: 1, brick: 0, wool: 1, grain: 1, ore: 4 },
+          };
+        }
+        return { ...p, resources: emptyBundle() };
+      }),
+    };
+
+    useGameStore.setState({ screen: 'playing', gameState: customState });
+    useGameStore.getState().stepBotOnce();
+    expect(useGameStore.getState().incomingBotTrade?.botId).toBe(1);
+
+    // Human declines
+    useGameStore.getState().respondToIncomingBotTrade(false);
+
+    const afterDecline = useGameStore.getState();
+    expect(afterDecline.incomingBotTrade).toBeNull();
+    const tradeEv = afterDecline.eventFeed.find((e) => e.type === 'TRADE_EXECUTED');
+    expect(tradeEv).toBeDefined();
+    if (tradeEv?.type === 'TRADE_EXECUTED') {
+      expect(tradeEv.proposerId).toBe(1);
+      expect(tradeEv.partnerId).toBe(2);
+    }
+    expect(spySound.played).toContain('tradeChime');
+  });
+
+  it('does not stall or re-propose when both human and all bots decline a trade', () => {
+    const base = advanceThroughSetup(makeConfig({ seed: 205 }));
+    const customState: GameState = {
+      ...base,
+      phase: 'MAIN',
+      currentPlayerIndex: 1,
+      turnNumber: 8,
+      players: base.players.map((p) => {
+        if (p.id === 0) {
+          return {
+            ...p,
+            resources: { lumber: 0, brick: 0, wool: 1, grain: 0, ore: 1 },
+          };
+        }
+        if (p.id === 1) {
+          return {
+            ...p,
+            resources: { lumber: 0, brick: 3, wool: 0, grain: 2, ore: 2 },
+          };
+        }
+        // Bots 2 and 3 have 0 ore -> cannot accept!
+        return { ...p, resources: emptyBundle() };
+      }),
+    };
+
+    useGameStore.setState({ screen: 'playing', gameState: customState });
+    useGameStore.getState().stepBotOnce();
+    expect(useGameStore.getState().incomingBotTrade).not.toBeNull();
+
+    // Human declines, and Bots 2 & 3 cannot accept
+    useGameStore.getState().respondToIncomingBotTrade(false);
+    expect(useGameStore.getState().incomingBotTrade).toBeNull();
+    expect(useGameStore.getState().eventFeed.some((e) => e.type === 'TRADE_EXECUTED')).toBe(false);
+
+    // Next stepBotOnce MUST NOT re-prompt or stall; it must progress the bot turn
+    let guard = 0;
+    while (
+      useGameStore.getState().gameState?.currentPlayerIndex === 1 &&
+      guard < 15
+    ) {
+      useGameStore.getState().stepBotOnce();
+      expect(useGameStore.getState().incomingBotTrade).toBeNull();
+      guard++;
+    }
+    expect(useGameStore.getState().gameState?.currentPlayerIndex).not.toBe(1);
+  });
+
+  it('advances through bot setup and full turns cleanly without stalling via stepBotOnce()', () => {
+    // 4-bot game to exercise full setup + 40+ bot steps deterministically
+    const botOnlyConfig = makeConfig({
+      seed: 303,
+      players: [
+        { name: 'Bot 0', color: 'red', isHuman: false, difficulty: 'easy' },
+        { name: 'Bot 1', color: 'blue', isHuman: false, difficulty: 'medium' },
+        { name: 'Bot 2', color: 'orange', isHuman: false, difficulty: 'hard' },
+        { name: 'Bot 3', color: 'white', isHuman: false, difficulty: 'medium' },
+      ],
+    });
+
+    useGameStore.getState().startNewGame(botOnlyConfig);
+    expect(useGameStore.getState().gameState?.phase).toBe('SETUP_SETTLEMENT');
+
+    // 4 players * 2 rounds * 2 placements = 16 setup steps
+    for (let i = 0; i < 16; i++) {
+      useGameStore.getState().stepBotOnce();
+    }
+
+    const afterSetup = useGameStore.getState().gameState!;
+    expect(afterSetup.turnNumber).toBe(1);
+    expect(afterSetup.phase).toBe('PRE_ROLL');
+
+    // Advance 60 more steps and ensure turnNumber progresses cleanly without stalling
+    for (let i = 0; i < 60; i++) {
+      if (useGameStore.getState().gameState?.phase === 'GAME_OVER') break;
+      useGameStore.getState().stepBotOnce();
+    }
+
+    const later = useGameStore.getState().gameState!;
+    expect(later.turnNumber).toBeGreaterThan(2);
+  });
+
+  it('handles bot DISCARD steps via stepBotOnce and timer at 650ms (1x) / 250ms (2x)', () => {
+    const base = advanceThroughSetup(makeConfig({ seed: 404 }));
+    const discardState: GameState = {
+      ...base,
+      phase: 'DISCARD',
+      currentPlayerIndex: 0,
+      turnNumber: 3,
+      pendingDiscardPlayerIds: [1, 2],
+      players: base.players.map((p) =>
+        p.id === 1 || p.id === 2
+          ? { ...p, resources: { lumber: 2, brick: 2, wool: 2, grain: 2, ore: 2 } }
+          : p,
+      ),
+    };
+
+    useGameStore.setState({ screen: 'playing', gameState: discardState, botSpeed: 2 });
+    // Trigger timer sync by toggling speed or setting speed
+    useGameStore.getState().setBotSpeed(2);
+
+    // At 2x (250ms), advancing 250ms runs Bot 1's discard
+    vi.advanceTimersByTime(250);
+    expect(useGameStore.getState().gameState?.pendingDiscardPlayerIds).toEqual([2]);
+
+    // Advancing another 250ms runs Bot 2's discard and moves to MOVE_ROBBER
+    vi.advanceTimersByTime(250);
+    expect(useGameStore.getState().gameState?.pendingDiscardPlayerIds).toEqual([]);
+    expect(useGameStore.getState().gameState?.phase).toBe('MOVE_ROBBER');
+    expect(useGameStore.getState().interactionMode).toBe('move_robber');
+  });
+
+  it('supports human trade proposals (proposeHumanTrade & acceptBotResponse) and settings toggles', () => {
+    const base = advanceThroughSetup(makeConfig({ seed: 505 }));
+    const state: GameState = {
+      ...base,
+      phase: 'MAIN',
+      currentPlayerIndex: 0,
+      turnNumber: 4,
+      players: base.players.map((p) => {
+        if (p.id === 0) {
+          return { ...p, resources: { lumber: 2, brick: 0, wool: 0, grain: 0, ore: 0 } };
+        }
+        if (p.id === 1) {
+          // Surplus brick, needs lumber for road -> accepts 1:1 lumber for brick
+          return { ...p, resources: { lumber: 0, brick: 3, wool: 0, grain: 0, ore: 0 } };
+        }
+        return { ...p, resources: emptyBundle() };
+      }),
+    };
+
+    useGameStore.setState({ screen: 'playing', gameState: state, tradeModalOpen: true });
+    useGameStore.getState().proposeHumanTrade(
+      { lumber: 1, brick: 0, wool: 0, grain: 0, ore: 0 },
+      { lumber: 0, brick: 1, wool: 0, grain: 0, ore: 0 },
+    );
+
+    const responses = useGameStore.getState().botResponses;
+    expect(responses[1]).toEqual({ kind: 'ACCEPT' });
+    expect(responses[2]).toEqual({ kind: 'REJECT' });
+
+    useGameStore.getState().acceptBotResponse(1);
+    const afterAccept = useGameStore.getState();
+    expect(afterAccept.tradeModalOpen).toBe(false);
+    expect(afterAccept.pendingHumanOffer).toBeNull();
+    expect(afterAccept.gameState?.players[0].resources.brick).toBe(1);
+    expect(afterAccept.gameState?.players[1].resources.lumber).toBe(1);
+    expect(spySound.played).toContain('tradeChime');
+
+    // Also test COUNTER acceptance
+    const counterState: GameState = {
+      ...afterAccept.gameState!,
+      players: afterAccept.gameState!.players.map((p) =>
+        p.id === 0
+          ? { ...p, resources: { lumber: 2, brick: 0, wool: 0, grain: 0, ore: 0 } }
+          : p.id === 1
+            ? { ...p, resources: { lumber: 0, brick: 1, wool: 1, grain: 1, ore: 0 } }
+            : p,
+      ),
+    };
+    useGameStore.setState({ gameState: counterState, tradeModalOpen: true });
+    useGameStore.getState().proposeHumanTrade(
+      { lumber: 1, brick: 0, wool: 0, grain: 0, ore: 0 },
+      { lumber: 0, brick: 1, wool: 0, grain: 0, ore: 0 },
+    );
+    expect(useGameStore.getState().botResponses[1].kind).toBe('COUNTER');
+    useGameStore.getState().acceptBotResponse(1);
+    expect(useGameStore.getState().gameState?.players[0].resources.brick).toBe(1);
+    expect(useGameStore.getState().gameState?.players[1].resources.lumber).toBe(2);
+
+    // Settings controls
+    useGameStore.getState().setLocale('en');
+    expect(useGameStore.getState().locale).toBe('en');
+
+    useGameStore.getState().setCameraPreset('top');
+    expect(useGameStore.getState().cameraPreset).toBe('top');
+
+    useGameStore.getState().toggleMute();
+    expect(useGameStore.getState().muted).toBe(true);
+    expect(spySound.isMuted()).toBe(true);
+
+    useGameStore.getState().returnToMenu();
+    expect(useGameStore.getState().screen).toBe('menu');
+  });
+
+  it('tracks diceAnimation, floatingGains, lastPlacedEntity, and human interactionMode transitions', () => {
+    const base = advanceThroughSetup(makeConfig({ seed: 606 }));
+    // Put human in PRE_ROLL with a playable road_building card and enough resources for road
+    const preRollState: GameState = {
+      ...base,
+      phase: 'PRE_ROLL',
+      currentPlayerIndex: 0,
+      turnNumber: 4,
+      players: base.players.map((p) =>
+        p.id === 0
+          ? {
+              ...p,
+              resources: { lumber: 1, brick: 1, wool: 0, grain: 0, ore: 0 },
+              devCards: [{ type: 'road_building', boughtTurn: 1 }],
+            }
+          : p,
+      ),
+    };
+
+    useGameStore.setState({ screen: 'playing', gameState: preRollState });
+    useGameStore.getState().dispatchHumanAction({ type: 'ROLL_DICE' });
+
+    const afterRoll = useGameStore.getState();
+    expect(afterRoll.diceAnimation).not.toBeNull();
+    expect(afterRoll.diceAnimation?.rolling).toBe(true);
+    expect(spySound.played).toContain('diceRoll');
+
+    // Dice settles after timeout
+    vi.advanceTimersByTime(500);
+    expect(useGameStore.getState().diceAnimation?.rolling).toBe(false);
+
+    // If dice was 7, move robber first so we reach MAIN
+    if (useGameStore.getState().gameState?.phase === 'DISCARD') {
+      const p0 = useGameStore.getState().gameState!.players[0];
+      const total = Object.values(p0.resources).reduce((a, b) => a + b, 0);
+      if (total > 7) {
+        const legalDiscard = getLegalActions(useGameStore.getState().gameState!).find(
+          (a) => a.type === 'DISCARD_RESOURCES' && a.playerId === 0,
+        );
+        if (legalDiscard) {
+          useGameStore.getState().dispatchHumanAction(legalDiscard);
+        }
+      }
+    }
+    if (useGameStore.getState().gameState?.phase === 'MOVE_ROBBER') {
+      expect(useGameStore.getState().interactionMode).toBe('move_robber');
+      const otherHex = useGameStore.getState().gameState!.board.hexes.find(
+        (h) => h.id !== useGameStore.getState().gameState!.robberHexId,
+      )!;
+      useGameStore.getState().dispatchHumanAction({ type: 'MOVE_ROBBER', hexId: otherHex.id });
+      expect(spySound.played).toContain('robberMove');
+    }
+    if (useGameStore.getState().gameState?.phase === 'STEAL') {
+      const stealAct = getLegalActions(useGameStore.getState().gameState!)[0];
+      useGameStore.getState().dispatchHumanAction(stealAct);
+    }
+
+    // Now in MAIN -> build a road and verify interactionMode resets to idle & lastPlacedEntity updates
+    expect(useGameStore.getState().gameState?.phase).toBe('MAIN');
+    useGameStore.getState().setInteractionMode('build_road');
+    expect(useGameStore.getState().interactionMode).toBe('build_road');
+
+    const roadAction = getLegalActions(useGameStore.getState().gameState!).find(
+      (a) => a.type === 'BUILD_ROAD',
+    );
+    expect(roadAction).toBeDefined();
+    if (roadAction && roadAction.type === 'BUILD_ROAD') {
+      useGameStore.getState().dispatchHumanAction(roadAction);
+      expect(useGameStore.getState().interactionMode).toBe('idle');
+      expect(useGameStore.getState().lastPlacedEntity).toMatchObject({
+        kind: 'road',
+        id: roadAction.edgeId,
+      });
+      expect(spySound.played).toContain('placeRoad');
+    }
+
+    // Play road_building dev card -> interactionMode auto-syncs to 'road_building'
+    useGameStore.getState().dispatchHumanAction({ type: 'PLAY_DEV_CARD', card: 'road_building' });
+    expect(useGameStore.getState().gameState?.phase).toBe('ROAD_BUILDING');
+    expect(useGameStore.getState().interactionMode).toBe('road_building');
+  });
+
+  it('populates floatingGains on RESOURCES_DISTRIBUTED (and clears after TTL) and schedules 1x bot timer at 650ms', () => {
+    const config = makeConfig({ seed: 707 });
+    useGameStore.getState().startNewGame(config);
+
+    // Play through round 1 (players 0..3) and round 2 up to player 0's second settlement
+    // Player 0 places settlement 1 + road 1
+    let legal = getLegalActions(useGameStore.getState().gameState!);
+    useGameStore.getState().dispatchHumanAction(legal[0]);
+    legal = getLegalActions(useGameStore.getState().gameState!);
+    useGameStore.getState().dispatchHumanAction(legal[0]);
+
+    // At 1x speed (650ms), bot 1 should NOT act at 600ms, and SHOULD act at 650ms
+    expect(useGameStore.getState().gameState?.currentPlayerIndex).toBe(1);
+    vi.advanceTimersByTime(600);
+    expect(useGameStore.getState().gameState?.currentPlayerIndex).toBe(1);
+    expect(useGameStore.getState().gameState?.phase).toBe('SETUP_SETTLEMENT');
+
+    vi.advanceTimersByTime(50);
+    expect(useGameStore.getState().gameState?.phase).toBe('SETUP_ROAD');
+
+    // Finish setup steps for bots until player 0's second settlement (setupStepIndex === 7)
+    while (useGameStore.getState().gameState!.setupStepIndex < 7) {
+      useGameStore.getState().stepBotOnce();
+    }
+
+    // Place player 0's second settlement on a vertex touching productive hexes
+    const stateBeforeSecond = useGameStore.getState().gameState!;
+    const productiveAction = getLegalActions(stateBeforeSecond).find((a) => {
+      if (a.type !== 'PLACE_SETUP_SETTLEMENT') return false;
+      const v = stateBeforeSecond.board.vertices[a.vertexId];
+      return v.hexIds.some((hid) => stateBeforeSecond.board.hexes[hid].terrain !== 'desert');
+    })!;
+
+    useGameStore.getState().dispatchHumanAction(productiveAction);
+    expect(useGameStore.getState().floatingGains.length).toBeGreaterThan(0);
+    expect(spySound.played).toContain('cardRustle');
+
+    // Floating gains auto-clear after TTL (1600ms)
+    vi.advanceTimersByTime(1600);
+    expect(useGameStore.getState().floatingGains).toHaveLength(0);
+  });
+});
