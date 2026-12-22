@@ -1,5 +1,88 @@
-import React from 'react';
+import { useGLTF } from '@react-three/drei';
+import { Canvas } from '@react-three/fiber';
+import React, { Suspense } from 'react';
+import * as THREE from 'three';
+import { BoardScene } from './BoardScene.tsx';
+import { CameraRig } from './CameraRig.tsx';
+import { DiceRoller } from './DiceRoller.tsx';
+import { InteractiveLayer } from './InteractiveLayer.tsx';
+
+const ALL_MODEL_PATHS = [
+  '/models/table_surface.glb',
+  '/models/sea_frame.glb',
+  '/models/hex_forest.glb',
+  '/models/hex_hills.glb',
+  '/models/hex_pasture.glb',
+  '/models/hex_fields.glb',
+  '/models/hex_mountains.glb',
+  '/models/hex_desert.glb',
+  '/models/harbor_pier.glb',
+  '/models/number_token.glb',
+  '/models/settlement.glb',
+  '/models/city.glb',
+  '/models/road.glb',
+  '/models/robber.glb',
+  '/models/die.glb',
+  '/models/player_tray.glb',
+] as const;
+
+for (const modelPath of ALL_MODEL_PATHS) {
+  useGLTF.preload(modelPath);
+}
 
 export function TabletopCanvas(): React.JSX.Element {
-  return <div data-testid="tabletop-canvas-stub" />;
+  return (
+    <div className="relative h-full w-full select-none" data-testid="tabletop-canvas">
+      <Canvas
+        shadows="soft"
+        dpr={[1, 2]}
+        camera={{
+          position: [0.4, 8.7, 9.8],
+          fov: 40,
+          near: 0.2,
+          far: 80,
+        }}
+        gl={{
+          antialias: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.05,
+        }}
+      >
+        {/* Warm sunlit tabletop room ambience (never dark void) */}
+        <color attach="background" args={['#E7D9C4']} />
+        <fog attach="fog" args={['#E7D9C4', 22, 46]} />
+
+        {/* Sky-to-warm-wood hemisphere fill */}
+        <hemisphereLight args={['#D8EEFF', '#B68B61', 0.78]} />
+
+        {/* Primary golden-hour afternoon sunlight */}
+        <directionalLight
+          position={[9.5, 13.5, 8.0]}
+          intensity={1.85}
+          color="#FFF4DE"
+          castShadow
+          shadow-mapSize-width={2048}
+          shadow-mapSize-height={2048}
+          shadow-camera-near={2}
+          shadow-camera-far={36}
+          shadow-camera-left={-10}
+          shadow-camera-right={10}
+          shadow-camera-top={10}
+          shadow-camera-bottom={-10}
+          shadow-bias={-0.0004}
+        />
+
+        {/* Subtle cool rim accent to catch Sculta bevels */}
+        <directionalLight position={[-9.0, 6.5, -8.5]} intensity={0.38} color="#CBE4FF" />
+
+        <Suspense fallback={null}>
+          <BoardScene />
+          <InteractiveLayer />
+          <DiceRoller />
+        </Suspense>
+
+        <CameraRig />
+      </Canvas>
+    </div>
+  );
 }
