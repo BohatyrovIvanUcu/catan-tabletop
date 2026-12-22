@@ -21,24 +21,24 @@ Download the latest Linux build directly from **[GitHub Releases](https://github
 
 ### Option 1: AppImage (Any Linux distro — easiest)
 
-1. Download `Catan Tabletop_*.AppImage` from **[Releases](https://github.com/BohatyrovIvanUcu/catan-tabletop/releases/latest)**.
+1. Download `Catan.Tabletop_*_amd64.AppImage` from **[Releases](https://github.com/BohatyrovIvanUcu/catan-tabletop/releases/latest)**.
 2. Make it executable and launch:
 
 ```bash
-chmod +x "Catan Tabletop_"*.AppImage
-./"Catan Tabletop_"*.AppImage
+chmod +x Catan.Tabletop_*.AppImage
+./Catan.Tabletop_*.AppImage
 ```
 
 ### Option 2: Debian / Ubuntu / Linux Mint (`.deb`)
 
 ```bash
-sudo apt install ./"Catan Tabletop_"*.deb
+sudo apt install ./Catan.Tabletop_*.deb
 ```
 
 ### Option 3: Fedora / openSUSE / RHEL (`.rpm`)
 
 ```bash
-sudo dnf install ./"Catan Tabletop-"*.rpm
+sudo dnf install ./Catan.Tabletop-*.rpm
 ```
 
 ---
