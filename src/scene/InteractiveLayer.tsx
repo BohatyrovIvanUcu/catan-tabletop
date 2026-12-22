@@ -154,11 +154,24 @@ export function InteractiveLayer(): React.JSX.Element | null {
   useFrame(({ clock }) => {
     const grp = pulseGroupRef.current;
     if (!grp) return;
-    const pulse = 0.94 + Math.sin(clock.getElapsedTime() * 4.2) * 0.08;
+    const t = clock.getElapsedTime();
+    const pulse = 0.94 + Math.sin(t * 4.2) * 0.08;
+    const roadPadPulseX = 0.98 + Math.sin(t * 5.0) * 0.05;
+    const roadPadPulseZ = 0.94 + Math.sin(t * 5.0) * 0.14;
+    const roadBobY = 0.068 + Math.sin(t * 5.2) * 0.024;
+
     for (const child of grp.children) {
       const marker = child.getObjectByName('spot-marker');
       if (marker) {
         marker.scale.set(pulse, pulse, 1);
+      }
+      const roadPad = child.getObjectByName('spot-road-pad');
+      if (roadPad) {
+        roadPad.scale.set(roadPadPulseX, 1, roadPadPulseZ);
+      }
+      const roadBob = child.getObjectByName('spot-road-bob');
+      if (roadBob) {
+        roadBob.position.y = roadBobY;
       }
     }
   });
@@ -210,20 +223,34 @@ export function InteractiveLayer(): React.JSX.Element | null {
                 <meshBasicMaterial transparent opacity={0} depthWrite={false} />
               </mesh>
 
+              {/* Subtle dark outer contrast ring so golden spot pops on pale sand/wheat */}
+              <mesh
+                position={[0, 0.01, 0]}
+                rotation={[-Math.PI / 2, 0, 0]}
+              >
+                <ringGeometry args={[0.19, 0.23, 28]} />
+                <meshBasicMaterial
+                  color="#1E1510"
+                  transparent
+                  opacity={isHovered ? 0.85 : 0.62}
+                  depthWrite={false}
+                />
+              </mesh>
+
               {/* Glowing placement ring */}
               <mesh
                 name="spot-marker"
-                position={[0, 0.012, 0]}
+                position={[0, 0.014, 0]}
                 rotation={[-Math.PI / 2, 0, 0]}
               >
-                <ringGeometry args={[0.135, 0.195, 28]} />
+                <ringGeometry args={[0.13, 0.195, 28]} />
                 <meshStandardMaterial
-                  color={isHovered ? '#FFF8DB' : '#F8D47C'}
-                  emissive={isHovered ? '#FFE694' : '#F5B841'}
-                  emissiveIntensity={isHovered ? 1.15 : 0.72}
+                  color={isHovered ? '#FFFDF0' : '#FFE680'}
+                  emissive={isHovered ? '#FFE694' : '#F5AE28'}
+                  emissiveIntensity={isHovered ? 1.3 : 0.88}
                   transparent
-                  opacity={isHovered ? 0.96 : 0.78}
-                  roughness={0.3}
+                  opacity={isHovered ? 0.98 : 0.88}
+                  roughness={0.28}
                   depthWrite={false}
                 />
               </mesh>
@@ -252,7 +279,7 @@ export function InteractiveLayer(): React.JSX.Element | null {
             >
               {/* Invisible comfortable hit box */}
               <mesh
-                position={[0, 0.05, 0]}
+                position={[0, 0.07, 0]}
                 onPointerOver={(e) => {
                   e.stopPropagation();
                   setHovered({ kind: 'edge', id: edgeId });
@@ -265,29 +292,60 @@ export function InteractiveLayer(): React.JSX.Element | null {
                 }}
                 onClick={(e) => handleSelect(e, action)}
               >
-                <boxGeometry args={[0.64, 0.14, 0.24]} />
+                <boxGeometry args={[0.70, 0.20, 0.30]} />
                 <meshBasicMaterial transparent opacity={0} depthWrite={false} />
               </mesh>
 
-              {/* Glowing placement pill */}
-              <mesh
-                name="spot-marker"
-                position={[0, 0.011, 0]}
-                rotation={[-Math.PI / 2, 0, 0]}
-              >
-                <planeGeometry args={[0.56, 0.12]} />
-                <meshStandardMaterial
-                  color={isHovered ? '#FFF8DB' : '#F8D47C'}
-                  emissive={isHovered ? '#FFE694' : '#F5B841'}
-                  emissiveIntensity={isHovered ? 1.1 : 0.7}
+              {/* High-contrast dark rim base so road slot never blends into sandy tile seams */}
+              <mesh position={[0, 0.012, 0]}>
+                <boxGeometry args={[0.66, 0.014, 0.21]} />
+                <meshBasicMaterial
+                  color="#1E1510"
                   transparent
-                  opacity={isHovered ? 0.9 : 0.65}
-                  roughness={0.3}
+                  opacity={isHovered ? 0.92 : 0.80}
                   depthWrite={false}
                 />
               </mesh>
 
-              {/* Translucent 3D ghost road */}
+              {/* Vivid pulsing luminous golden-amber runway pad */}
+              <mesh name="spot-road-pad" position={[0, 0.024, 0]}>
+                <boxGeometry args={[0.58, 0.022, 0.14]} />
+                <meshStandardMaterial
+                  color={isHovered ? '#FFFFFF' : '#FFF199'}
+                  emissive={isHovered ? '#FFE47A' : '#FFA800'}
+                  emissiveIntensity={isHovered ? 1.85 : 1.35}
+                  roughness={0.22}
+                  metalness={0.05}
+                />
+              </mesh>
+
+              {/* Always-visible bobbing 3D road silhouette beacon (snaps to ghostRoad on hover) */}
+              {!isHovered && (
+                <group name="spot-road-bob" position={[0, 0.068, 0]}>
+                  <mesh>
+                    <boxGeometry args={[0.50, 0.058, 0.095]} />
+                    <meshStandardMaterial
+                      color={PLAYER_COLOR_HEX[humanColor]}
+                      emissive={PLAYER_COLOR_HEX[humanColor]}
+                      emissiveIntensity={0.62}
+                      roughness={0.32}
+                      transparent
+                      opacity={0.86}
+                    />
+                  </mesh>
+                  <mesh position={[0, 0.032, 0]}>
+                    <boxGeometry args={[0.45, 0.012, 0.042]} />
+                    <meshStandardMaterial
+                      color="#FFFBE0"
+                      emissive="#FFD65A"
+                      emissiveIntensity={1.1}
+                      roughness={0.2}
+                    />
+                  </mesh>
+                </group>
+              )}
+
+              {/* Translucent 3D ghost road seated cleanly on hover */}
               {isHovered && <primitive object={ghostRoad} />}
             </group>
           );

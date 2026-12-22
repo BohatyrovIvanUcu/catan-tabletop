@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Anchor,
   ArrowLeftRight,
@@ -140,13 +140,29 @@ interface HandAndActionsProps {
   onOpenMonopoly: () => void;
 }
 
-const FAN_TRANSFORMS = [
-  '-rotate-6 translate-y-2',
-  '-rotate-3 translate-y-0.5',
-  'rotate-0 translate-y-0',
-  'rotate-3 translate-y-0.5',
-  'rotate-6 translate-y-2',
-];
+const FAN_LAYOUTS: Record<number, readonly string[]> = {
+  1: ['rotate-0 translate-y-0'],
+  2: ['-rotate-3 translate-y-0.5', 'rotate-3 translate-y-0.5'],
+  3: ['-rotate-4 translate-y-1', 'rotate-0 translate-y-0', 'rotate-4 translate-y-1'],
+  4: [
+    '-rotate-5 translate-y-1.5',
+    '-rotate-2 translate-y-0.5',
+    'rotate-2 translate-y-0.5',
+    'rotate-5 translate-y-1.5',
+  ],
+  5: [
+    '-rotate-6 translate-y-2',
+    '-rotate-3 translate-y-0.5',
+    'rotate-0 translate-y-0',
+    'rotate-3 translate-y-0.5',
+    'rotate-6 translate-y-2',
+  ],
+};
+
+function getFanTransform(index: number, total: number): string {
+  const layout = FAN_LAYOUTS[total] ?? FAN_LAYOUTS[5];
+  return layout[index] ?? 'rotate-0 translate-y-0';
+}
 
 export function HandAndActions({
   onOpenYearOfPlenty,
@@ -178,6 +194,13 @@ export function HandAndActions({
     if (!gameState || !isHumanTurn) return [];
     return getLegalActions(gameState);
   }, [gameState, isHumanTurn]);
+
+  const humanDevCardCount = human?.devCards.length ?? 0;
+  useEffect(() => {
+    if (humanDevCardCount === 0) {
+      setDevPopoverOpen(false);
+    }
+  }, [humanDevCardCount]);
 
   if (!gameState || !human) return null;
 
@@ -356,180 +379,175 @@ export function HandAndActions({
         )}
       </div>
 
-      {/* Bottom-Center: Fanned Illustrated Resource Cards + Dev Card Stack */}
-      <div className="pointer-events-auto relative mx-auto flex items-end gap-3 sm:gap-4">
-        {/* Resource Fan */}
-        <div className="flex items-end -space-x-2 sm:-space-x-1">
-          {RESOURCE_TYPES.map((res, index) => {
-            const count = human.resources[res];
-            const meta = RESOURCE_CARD_META[res];
-            const hasCards = count > 0;
-            return (
-              <div
-                key={res}
-                className={`group relative h-20 w-14 origin-bottom overflow-hidden rounded-xl border-2 shadow-md transition-all duration-200 hover:z-20 hover:-translate-y-3 hover:scale-105 hover:rotate-0 sm:h-24 sm:w-18 ${
-                  FAN_TRANSFORMS[index]
-                } ${
-                  hasCards
-                    ? 'border-[#FFF9EE] opacity-100'
-                    : 'border-[#E7DCC7] opacity-85 brightness-95 saturate-75'
-                }`}
-                style={{
-                  boxShadow: hasCards
-                    ? '0 10px 20px -6px rgba(44, 36, 30, 0.36)'
-                    : '0 6px 12px -4px rgba(44, 36, 30, 0.22)',
-                }}
-              >
-                <ResourceCardFace resource={res} className="h-full w-full" />
+      {/* Bottom-Center: Fanned Illustrated Resource Cards + Dev Card Stack (owned only) */}
+      {(() => {
+        const ownedResources = RESOURCE_TYPES.filter((res) => human.resources[res] > 0);
+        const hasDevCards = human.devCards.length > 0;
+        if (ownedResources.length === 0 && !hasDevCards) {
+          return null;
+        }
+        return (
+          <div className="pointer-events-auto relative mx-auto flex items-end gap-3 sm:gap-4">
+            {/* Resource Fan */}
+            {ownedResources.length > 0 && (
+              <div className="flex items-end -space-x-2 sm:-space-x-1">
+                {ownedResources.map((res, index) => {
+                  const count = human.resources[res];
+                  const meta = RESOURCE_CARD_META[res];
+                  return (
+                    <div
+                      key={res}
+                      className={`group relative h-20 w-14 origin-bottom overflow-hidden rounded-xl border-2 border-[#FFF9EE] shadow-md transition-all duration-200 hover:z-20 hover:-translate-y-3 hover:scale-105 hover:rotate-0 sm:h-24 sm:w-18 ${getFanTransform(
+                        index,
+                        ownedResources.length,
+                      )}`}
+                      style={{
+                        boxShadow: '0 10px 20px -6px rgba(44, 36, 30, 0.36)',
+                      }}
+                    >
+                      <ResourceCardFace resource={res} className="h-full w-full" />
 
-                {/* Top-right quantity badge */}
-                <span
-                  className={`tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-extrabold shadow-xs ${
-                    hasCards
-                      ? 'bg-[#2C241E] text-[#FCF8F0]'
-                      : 'bg-[#FCF8F0]/92 text-[#5A4E44]'
-                  }`}
-                >
-                  {count}
-                </span>
+                      {/* Top-right quantity badge */}
+                      <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2C241E] px-1 text-[11px] font-extrabold text-[#FCF8F0] shadow-xs">
+                        {count}
+                      </span>
 
-                {/* Bottom localized label strip */}
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1E1712]/88 via-[#1E1712]/65 to-transparent px-1 pb-1 pt-2.5 text-center">
-                  <span className="block truncate text-[10px] font-bold tracking-tight text-[#FFFBF4] sm:text-[11px]">
-                    {t(meta.labelKey)}
-                  </span>
-                </div>
+                      {/* Bottom localized label strip */}
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1E1712]/88 via-[#1E1712]/65 to-transparent px-1 pb-1 pt-2.5 text-center">
+                        <span className="block truncate text-[10px] font-bold tracking-tight text-[#FFFBF4] sm:text-[11px]">
+                          {t(meta.labelKey)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
+            )}
 
-        {/* Development Card Stack + Popover */}
-        <div className="relative">
-          {devPopoverOpen && (
-            <div className="paper-modal animate-soft-in absolute bottom-full right-0 z-30 mb-3 w-72 rounded-2xl p-3.5 sm:w-80">
-              <div className="mb-2.5 flex items-center justify-between border-b border-[#D8CBB8]/60 pb-2">
-                <div>
-                  <h3 className="text-xs font-bold text-[#2C241E]">
-                    {t('hud.devCardsTitle')}
-                  </h3>
-                  <p className="text-[11px] text-[#6E6155]">
-                    {t('hud.devDeckCount', { count: gameState.devDeck.length })}
-                  </p>
-                </div>
+            {/* Development Card Stack + Popover */}
+            {hasDevCards && (
+              <div className="relative">
+                {devPopoverOpen && (
+                  <div className="paper-modal animate-soft-in absolute bottom-full right-0 z-30 mb-3 w-72 rounded-2xl p-3.5 sm:w-80">
+                    <div className="mb-2.5 flex items-center justify-between border-b border-[#D8CBB8]/60 pb-2">
+                      <div>
+                        <h3 className="text-xs font-bold text-[#2C241E]">
+                          {t('hud.devCardsTitle')}
+                        </h3>
+                        <p className="text-[11px] text-[#6E6155]">
+                          {t('hud.devDeckCount', { count: gameState.devDeck.length })}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setDevPopoverOpen(false)}
+                        aria-label={t('action.close')}
+                        className="cursor-pointer rounded-lg p-1 text-[#6E6155] hover:bg-[#EDE2CF] hover:text-[#2C241E]"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <ul className="paper-scroll max-h-64 space-y-2 overflow-y-auto pr-1">
+                      {human.devCards.map((card, idx) => {
+                        const meta = DEV_CARD_META[card.type];
+                        const isVp = card.type === 'victory_point';
+                        const boughtThisTurn = card.boughtTurn >= gameState.turnNumber;
+                        const legal =
+                          !isVp && !boughtThisTurn && canPlayCardType(card.type);
+
+                        let hintText: string | null = null;
+                        if (!isVp) {
+                          if (boughtThisTurn) {
+                            hintText = t('hud.devCardBoughtThisTurn');
+                          } else if (gameState.devCardPlayedThisTurn && isHumanTurn) {
+                            hintText = t('hud.devCardAlreadyPlayed');
+                          }
+                        }
+
+                        return (
+                          <li
+                            key={`${card.type}-${card.boughtTurn}-${idx}`}
+                            className="flex items-start gap-2.5 rounded-xl border border-[#D8CBB8]/65 bg-[#F8F1E4]/85 p-2"
+                          >
+                            <img
+                              src={meta.image}
+                              alt={t(meta.nameKey)}
+                              className="h-14 w-11 shrink-0 rounded-lg border border-[#D8CBB8] object-cover"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate text-xs font-bold text-[#2C241E]">
+                                  {t(meta.nameKey)}
+                                </span>
+                                {isVp ? (
+                                  <span className="shrink-0 rounded-md bg-[#C8922E]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#8A5D10]">
+                                    +{t('hud.vpShort', { count: 1 })}
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={!legal}
+                                    onClick={() =>
+                                      handlePlayDevCard(
+                                        card.type as Exclude<DevCardType, 'victory_point'>,
+                                      )
+                                    }
+                                    className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all ${
+                                      legal
+                                        ? 'paper-btn-forest cursor-pointer'
+                                        : 'cursor-not-allowed border border-[#D8CBB8] bg-[#ECE3D3] text-[#8E8173]'
+                                    }`}
+                                  >
+                                    {t('action.play')}
+                                  </button>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-[10px] leading-snug text-[#6E6155]">
+                                {t(meta.descKey)}
+                              </p>
+                              {hintText && (
+                                <p className="mt-1 text-[10px] font-semibold text-[#B95F3C]">
+                                  {hintText}
+                                </p>
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => setDevPopoverOpen(false)}
-                  aria-label={t('action.close')}
-                  className="cursor-pointer rounded-lg p-1 text-[#6E6155] hover:bg-[#EDE2CF] hover:text-[#2C241E]"
+                  onClick={() => setDevPopoverOpen((v) => !v)}
+                  aria-expanded={devPopoverOpen}
+                  title={t('hud.devCardsTitle')}
+                  className={`group relative h-20 w-14 cursor-pointer overflow-hidden rounded-xl border-2 transition-all duration-200 hover:-translate-y-1.5 sm:h-24 sm:w-18 ${
+                    devPopoverOpen
+                      ? 'border-[#E5B749] ring-2 ring-[#E5B749]/50'
+                      : 'border-[#FFF9EE]'
+                  }`}
+                  style={{
+                    boxShadow: '0 10px 20px -6px rgba(44, 36, 30, 0.34)',
+                  }}
                 >
-                  <X className="h-4 w-4" />
+                  <DevCardStackFace className="h-full w-full" />
+                  <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E5B749] px-1 text-[11px] font-extrabold text-[#2C241E] shadow-xs">
+                    {human.devCards.length}
+                  </span>
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#161F30]/92 via-[#161F30]/72 to-transparent px-1 pb-1 pt-2.5 text-center">
+                    <span className="block truncate text-[10px] font-bold text-[#FFFBF4] sm:text-[11px]">
+                      {t('hud.devCardsShort')}
+                    </span>
+                  </div>
                 </button>
               </div>
-
-              {human.devCards.length === 0 ? (
-                <p className="py-3 text-center text-xs text-[#6E6155]">
-                  {t('hud.cardsCount', { count: 0 })}
-                </p>
-              ) : (
-                <ul className="paper-scroll max-h-64 space-y-2 overflow-y-auto pr-1">
-                  {human.devCards.map((card, idx) => {
-                    const meta = DEV_CARD_META[card.type];
-                    const isVp = card.type === 'victory_point';
-                    const boughtThisTurn = card.boughtTurn >= gameState.turnNumber;
-                    const legal =
-                      !isVp && !boughtThisTurn && canPlayCardType(card.type);
-
-                    let hintText: string | null = null;
-                    if (!isVp) {
-                      if (boughtThisTurn) {
-                        hintText = t('hud.devCardBoughtThisTurn');
-                      } else if (gameState.devCardPlayedThisTurn && isHumanTurn) {
-                        hintText = t('hud.devCardAlreadyPlayed');
-                      }
-                    }
-
-                    return (
-                      <li
-                        key={`${card.type}-${card.boughtTurn}-${idx}`}
-                        className="flex items-start gap-2.5 rounded-xl border border-[#D8CBB8]/65 bg-[#F8F1E4]/85 p-2"
-                      >
-                        <img
-                          src={meta.image}
-                          alt={t(meta.nameKey)}
-                          className="h-14 w-11 shrink-0 rounded-lg border border-[#D8CBB8] object-cover"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="truncate text-xs font-bold text-[#2C241E]">
-                              {t(meta.nameKey)}
-                            </span>
-                            {isVp ? (
-                              <span className="shrink-0 rounded-md bg-[#C8922E]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#8A5D10]">
-                                +{t('hud.vpShort', { count: 1 })}
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={!legal}
-                                onClick={() =>
-                                  handlePlayDevCard(
-                                    card.type as Exclude<DevCardType, 'victory_point'>,
-                                  )
-                                }
-                                className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all ${
-                                  legal
-                                    ? 'paper-btn-forest cursor-pointer'
-                                    : 'cursor-not-allowed border border-[#D8CBB8] bg-[#ECE3D3] text-[#8E8173]'
-                                }`}
-                              >
-                                {t('action.play')}
-                              </button>
-                            )}
-                          </div>
-                          <p className="mt-0.5 text-[10px] leading-snug text-[#6E6155]">
-                            {t(meta.descKey)}
-                          </p>
-                          {hintText && (
-                            <p className="mt-1 text-[10px] font-semibold text-[#B95F3C]">
-                              {hintText}
-                            </p>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setDevPopoverOpen((v) => !v)}
-            aria-expanded={devPopoverOpen}
-            title={t('hud.devCardsTitle')}
-            className={`group relative h-20 w-14 cursor-pointer overflow-hidden rounded-xl border-2 transition-all duration-200 hover:-translate-y-1.5 sm:h-24 sm:w-18 ${
-              devPopoverOpen
-                ? 'border-[#E5B749] ring-2 ring-[#E5B749]/50'
-                : 'border-[#FFF9EE]'
-            } ${human.devCards.length === 0 ? 'opacity-90' : ''}`}
-            style={{
-              boxShadow: '0 10px 20px -6px rgba(44, 36, 30, 0.34)',
-            }}
-          >
-            <DevCardStackFace className="h-full w-full" />
-            <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E5B749] px-1 text-[11px] font-extrabold text-[#2C241E] shadow-xs">
-              {human.devCards.length}
-            </span>
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#161F30]/92 via-[#161F30]/72 to-transparent px-1 pb-1 pt-2.5 text-center">
-              <span className="block truncate text-[10px] font-bold text-[#FFFBF4] sm:text-[11px]">
-                {t('hud.devCardsShort')}
-              </span>
-            </div>
-          </button>
-        </div>
-      </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Bottom-Right: Contextual Turn Actions */}
       <div className="pointer-events-auto flex flex-col items-end gap-2">
@@ -547,79 +565,78 @@ export function HandAndActions({
           </div>
         ) : (
           <div className="paper-glass relative flex items-center gap-1.5 rounded-2xl p-1.5">
-            {/* Compact Build trigger opening the 4-option circular radial menu */}
-            <div className="relative">
-              <BuildRadialMenu
-                open={buildMenuOpen}
-                closeLabel={t('action.close')}
-                onClose={() => setBuildMenuOpen(false)}
-                items={{
-                  road: {
-                    id: 'road',
-                    label: t('action.buildRoad'),
-                    costText: t('costs.road'),
-                    available: canBuildRoad,
-                    active: isManualBuildActive && interactionMode === 'build_road',
-                    onSelect: () => toggleBuildMode('build_road'),
-                  },
-                  settlement: {
-                    id: 'settlement',
-                    label: t('action.buildSettlement'),
-                    costText: t('costs.settlement'),
-                    available: canBuildSettlement,
-                    active: isManualBuildActive && interactionMode === 'build_settlement',
-                    onSelect: () => toggleBuildMode('build_settlement'),
-                  },
-                  city: {
-                    id: 'city',
-                    label: t('action.buildCity'),
-                    costText: t('costs.city'),
-                    available: canBuildCity,
-                    active: isManualBuildActive && interactionMode === 'build_city',
-                    onSelect: () => toggleBuildMode('build_city'),
-                  },
-                  dev_card: {
-                    id: 'dev_card',
-                    label: t('hud.devCardsShort'),
-                    costText: t('costs.devCard'),
-                    available: canBuyDevCard,
-                    active: false,
-                    onSelect: () => dispatchHumanAction({ type: 'BUY_DEV_CARD' }),
-                  },
-                }}
-              />
+            {/* Circular radial wheel right-aligned to the action dock */}
+            <BuildRadialMenu
+              open={buildMenuOpen}
+              closeLabel={t('action.close')}
+              onClose={() => setBuildMenuOpen(false)}
+              items={{
+                road: {
+                  id: 'road',
+                  label: t('action.buildRoad'),
+                  costText: t('costs.road'),
+                  available: canBuildRoad,
+                  active: isManualBuildActive && interactionMode === 'build_road',
+                  onSelect: () => toggleBuildMode('build_road'),
+                },
+                settlement: {
+                  id: 'settlement',
+                  label: t('action.buildSettlement'),
+                  costText: t('costs.settlement'),
+                  available: canBuildSettlement,
+                  active: isManualBuildActive && interactionMode === 'build_settlement',
+                  onSelect: () => toggleBuildMode('build_settlement'),
+                },
+                city: {
+                  id: 'city',
+                  label: t('action.buildCity'),
+                  costText: t('costs.city'),
+                  available: canBuildCity,
+                  active: isManualBuildActive && interactionMode === 'build_city',
+                  onSelect: () => toggleBuildMode('build_city'),
+                },
+                dev_card: {
+                  id: 'dev_card',
+                  label: t('hud.devCardsShort'),
+                  costText: t('costs.devCard'),
+                  available: canBuyDevCard,
+                  active: false,
+                  onSelect: () => dispatchHumanAction({ type: 'BUY_DEV_CARD' }),
+                },
+              }}
+            />
 
-              <button
-                type="button"
-                onClick={() => {
-                  setDevPopoverOpen(false);
-                  setBuildMenuOpen((v) => !v);
-                }}
-                aria-expanded={buildMenuOpen}
-                aria-haspopup="menu"
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
-                  isManualBuildActive || buildMenuOpen
-                    ? 'paper-btn-forest ring-2 ring-[#2F6343]/35'
-                    : availableBuildCount > 0
-                      ? 'paper-btn-secondary border-[#2F6343]/45 text-[#2C241E]'
-                      : 'paper-btn-secondary text-[#6E6155]'
-                }`}
-              >
-                <Hammer className="h-3.5 w-3.5" />
-                <span>{buildButtonLabel}</span>
-                {availableBuildCount > 0 && !isManualBuildActive && (
-                  <span
-                    className={`tabular-nums ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-extrabold ${
-                      buildMenuOpen
-                        ? 'bg-[#FCF8F0]/25 text-[#FCF8F0]'
-                        : 'bg-[#2F6343] text-[#FCF8F0]'
-                    }`}
-                  >
-                    {availableBuildCount}
-                  </span>
-                )}
-              </button>
-            </div>
+            {/* Compact Build trigger */}
+            <button
+              type="button"
+              onClick={() => {
+                setDevPopoverOpen(false);
+                setBuildMenuOpen((v) => !v);
+              }}
+              aria-expanded={buildMenuOpen}
+              aria-haspopup="menu"
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
+                isManualBuildActive || buildMenuOpen
+                  ? 'paper-btn-forest ring-2 ring-[#2F6343]/35'
+                  : availableBuildCount > 0
+                    ? 'paper-btn-secondary border-[#2F6343]/45 text-[#2C241E]'
+                    : 'paper-btn-secondary text-[#6E6155]'
+              }`}
+            >
+              <Hammer className="h-3.5 w-3.5" />
+              <span>{buildButtonLabel}</span>
+              {availableBuildCount > 0 && !isManualBuildActive && (
+                <span
+                  className={`tabular-nums ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-extrabold ${
+                    buildMenuOpen
+                      ? 'bg-[#FCF8F0]/25 text-[#FCF8F0]'
+                      : 'bg-[#2F6343] text-[#FCF8F0]'
+                  }`}
+                >
+                  {availableBuildCount}
+                </span>
+              )}
+            </button>
 
             {/* Trade */}
             <button

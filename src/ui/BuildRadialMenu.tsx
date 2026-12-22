@@ -168,11 +168,11 @@ export function BuildRadialMenu({
         aria-hidden="true"
       />
 
-      {/* Circular radial wheel anchored cleanly above the Build trigger */}
+      {/* Circular radial wheel aligned cleanly to the right edge above the action dock */}
       <div
         role="menu"
         aria-label="Build wheel"
-        className="animate-radial-pop pointer-events-auto absolute bottom-full right-0 z-30 mb-3 flex flex-col items-center"
+        className="animate-radial-pop pointer-events-auto absolute bottom-full right-0 z-30 mb-3 flex flex-col items-end"
       >
         {/* Subtle hovered recipe hint pill above the wheel */}
         <div

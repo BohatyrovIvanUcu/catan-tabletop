@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
+  BookOpen,
   Check,
+  ChevronDown,
+  ChevronUp,
   Home,
   Minus,
   Plus,
@@ -18,6 +21,7 @@ import {
   getTotalVP,
 } from '../engine/rules.ts';
 import {
+  BUILDING_COSTS,
   RESOURCE_TYPES,
   type ResourceBundle,
   type ResourceType,
@@ -63,12 +67,19 @@ export function GameOverlays({
   const [discardBundle, setDiscardBundle] = useState<ResourceBundle>(createZeroBundle);
   const [yopSelected, setYopSelected] = useState<ResourceType[]>([]);
   const [monopolyResource, setMonopolyResource] = useState<ResourceType>('lumber');
+  const [pauseCostsOpen, setPauseCostsOpen] = useState(false);
 
   const human = gameState?.players.find((p) => p.isHuman) ?? null;
 
   useEffect(() => {
     setDiscardBundle(createZeroBundle());
   }, [gameState?.phase, gameState?.turnNumber]);
+
+  useEffect(() => {
+    if (!pauseMenuOpen) {
+      setPauseCostsOpen(false);
+    }
+  }, [pauseMenuOpen]);
 
   useEffect(() => {
     if (activeDevModal === 'year_of_plenty') {
@@ -381,7 +392,7 @@ export function GameOverlays({
             </p>
 
             <div className="mt-4 space-y-2.5">
-              {RESOURCE_TYPES.map((res) => {
+              {RESOURCE_TYPES.filter((res) => human.resources[res] > 0).map((res) => {
                 const meta = RESOURCE_CARD_META[res];
                 const maxOwned = human.resources[res];
                 const current = discardBundle[res];
@@ -718,7 +729,7 @@ export function GameOverlays({
           <section
             aria-label={t('menu.pauseTitle')}
             onClick={(e) => e.stopPropagation()}
-            className="paper-modal animate-soft-in w-full max-w-xs rounded-3xl p-6"
+            className="paper-modal paper-scroll animate-soft-in max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-3xl p-6"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-[#2C241E]">
@@ -742,6 +753,75 @@ export function GameOverlays({
               >
                 {t('menu.resumeGame')}
               </button>
+
+              {/* Building Costs expandable section inside menu */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setPauseCostsOpen((v) => !v)}
+                  aria-expanded={pauseCostsOpen}
+                  className="paper-btn-secondary flex w-full cursor-pointer items-center justify-between rounded-2xl px-4 py-2.5 text-sm font-bold"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <BookOpen className="h-4 w-4 text-[#C8922E]" />
+                    <span>{t('costs.title')}</span>
+                  </span>
+                  {pauseCostsOpen ? (
+                    <ChevronUp className="h-4 w-4 text-[#6E6155]" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-[#6E6155]" />
+                  )}
+                </button>
+
+                {pauseCostsOpen && (
+                  <div className="animate-soft-in mt-2 rounded-2xl border border-[#D8CBB8]/75 bg-[#FAF4E8]/90 p-3">
+                    <ul className="space-y-2.5">
+                      {(
+                        [
+                          { id: 'road', titleKey: 'piece.road', costKey: 'costs.road' },
+                          {
+                            id: 'settlement',
+                            titleKey: 'piece.settlement',
+                            costKey: 'costs.settlement',
+                            vpCount: 1,
+                          },
+                          {
+                            id: 'city',
+                            titleKey: 'piece.city',
+                            costKey: 'costs.city',
+                            vpCount: 2,
+                          },
+                          {
+                            id: 'dev_card',
+                            titleKey: 'piece.devCard',
+                            costKey: 'costs.devCard',
+                          },
+                        ] as const
+                      ).map((item) => (
+                        <li
+                          key={item.id}
+                          className="border-b border-[#D8CBB8]/45 pb-2 last:border-b-0 last:pb-0"
+                        >
+                          <div className="flex items-center justify-between text-xs font-bold text-[#2C241E]">
+                            <span>{t(item.titleKey)}</span>
+                            {'vpCount' in item && item.vpCount && (
+                              <span className="rounded-md bg-[#2F6343]/12 px-1.5 py-0.5 text-[10px] font-bold text-[#2F6343]">
+                                +{t('hud.vpShort', { count: item.vpCount })}
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-1.5">
+                            <ResourceBundlePills
+                              bundle={BUILDING_COSTS[item.id]}
+                              locale={locale}
+                            />
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
 
               <button
                 type="button"

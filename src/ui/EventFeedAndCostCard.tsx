@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { BookOpen, ChevronDown, ChevronUp, ScrollText } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { ScrollText } from 'lucide-react';
 import {
   RESOURCE_TYPES,
   type GameEvent,
@@ -159,7 +159,6 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
   const gameState = useGameStore((s) => s.gameState);
   const eventFeed = useGameStore((s) => s.eventFeed);
   const locale = useGameStore((s) => s.locale);
-  const [costsOpen, setCostsOpen] = useState(false);
 
   const t = (key: I18nKey, params?: Record<string, string | number>) =>
     translate(locale, key, params);
@@ -175,58 +174,8 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
 
   if (!gameState) return null;
 
-  const costItems: Array<{ titleKey: I18nKey; costKey: I18nKey; vpNote?: string }> = [
-    { titleKey: 'piece.road', costKey: 'costs.road' },
-    { titleKey: 'piece.settlement', costKey: 'costs.settlement', vpNote: '+1' },
-    { titleKey: 'piece.city', costKey: 'costs.city', vpNote: '+2' },
-    { titleKey: 'piece.devCard', costKey: 'costs.devCard' },
-  ];
-
   return (
-    <aside className="pointer-events-none fixed right-3 top-24 z-10 flex w-60 flex-col items-end gap-2 sm:right-4 sm:w-64">
-      {/* Collapsible Build Cost Card */}
-      <div className="pointer-events-auto flex flex-col items-end">
-        <button
-          type="button"
-          onClick={() => setCostsOpen((v) => !v)}
-          aria-expanded={costsOpen}
-          className="paper-pill inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-[#2C241E] transition-colors hover:bg-[#FCF8F0]"
-        >
-          <BookOpen className="h-3.5 w-3.5 text-[#C8922E]" />
-          <span>{t('costs.title')}</span>
-          {costsOpen ? (
-            <ChevronUp className="h-3.5 w-3.5 text-[#6E6155]" />
-          ) : (
-            <ChevronDown className="h-3.5 w-3.5 text-[#6E6155]" />
-          )}
-        </button>
-
-        {costsOpen && (
-          <div className="paper-glass animate-soft-in mt-1.5 w-60 rounded-2xl p-3 sm:w-64">
-            <ul className="space-y-2">
-              {costItems.map((item) => (
-                <li
-                  key={item.titleKey}
-                  className="border-b border-[#D8CBB8]/45 pb-1.5 last:border-b-0 last:pb-0"
-                >
-                  <div className="flex items-center justify-between text-xs font-bold text-[#2C241E]">
-                    <span>{t(item.titleKey)}</span>
-                    {item.vpNote && (
-                      <span className="rounded-md bg-[#2F6343]/12 px-1.5 py-0.5 text-[10px] font-bold text-[#2F6343]">
-                        {item.vpNote}
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-[#6E6155]">
-                    {t(item.costKey)}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-
+    <aside className="pointer-events-none fixed right-3 top-20 z-10 flex w-60 flex-col items-end gap-2 sm:right-4 sm:w-64">
       {/* Subtle 4-line Event Feed */}
       <div className="paper-glass pointer-events-auto w-full rounded-2xl px-3 py-2.5">
         <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-[#6E6155] uppercase">

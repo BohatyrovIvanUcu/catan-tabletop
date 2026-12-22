@@ -156,11 +156,11 @@ const HarborPierMesh = React.memo(function HarborPierMesh({
         </mesh>
       </group>
       {/* Slender wooden signpost + always-readable camera-facing harbor trade badge */}
-      <mesh position={[0, 0.295, 0.32]} castShadow>
-        <cylinderGeometry args={[0.014, 0.017, 0.20, 10]} />
+      <mesh position={[0, 0.285, 0.32]} castShadow>
+        <cylinderGeometry args={[0.013, 0.016, 0.18, 10]} />
         <meshStandardMaterial color="#5C3B21" roughness={0.78} metalness={0.0} />
       </mesh>
-      <sprite position={[0, 0.54, 0.34]} scale={[0.82, 0.41, 1]} renderOrder={5}>
+      <sprite position={[0, 0.50, 0.34]} scale={[0.70, 0.35, 1]} renderOrder={5}>
         <spriteMaterial map={bannerTex} transparent depthWrite={false} />
       </sprite>
     </group>
