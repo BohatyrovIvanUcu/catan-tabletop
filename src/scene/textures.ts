@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { getNumberPips } from '../engine/boardGen.ts';
 import type { HarborType, ResourceType } from '../engine/types.ts';
 
 const numberTokenCache = new Map<string, THREE.CanvasTexture>();
@@ -114,29 +113,15 @@ export function getNumberTokenTexture(value: number, isBlocked = false): THREE.C
   ctx.stroke();
 
   const isRed = value === 6 || value === 8;
-  const ink = isRed ? '#B92B27' : '#2C221A';
+  const ink = isRed ? '#C02D27' : '#261E18';
 
-  // Crisp numeral
+  // Large centered numeral without probability dots for effortless readability
   ctx.fillStyle = ink;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const fontSize = value >= 10 ? 196 : 216;
-  ctx.font = `800 ${fontSize}px "Georgia", "Times New Roman", serif`;
-  ctx.fillText(String(value), cx, cy - 26);
-
-  // Probability pips below the number
-  const pips = getNumberPips(value);
-  const pipRadius = 11.5;
-  const pipSpacing = 33;
-  const startX = cx - ((pips - 1) * pipSpacing) / 2;
-  const pipY = cy + 114;
-
-  for (let i = 0; i < pips; i++) {
-    ctx.beginPath();
-    ctx.arc(startX + i * pipSpacing, pipY, pipRadius, 0, Math.PI * 2);
-    ctx.fillStyle = ink;
-    ctx.fill();
-  }
+  const fontSize = value >= 10 ? 256 : 292;
+  ctx.font = `900 ${fontSize}px "Georgia", "Times New Roman", serif`;
+  ctx.fillText(String(value), cx, cy + 10);
 
   const tex = finalizeTexture(canvas);
   numberTokenCache.set(key, tex);

@@ -68,6 +68,14 @@ export interface LastPlacedEntity {
   key: number;
 }
 
+export interface StealNotice {
+  id: number;
+  thiefId: number;
+  victimId: number;
+  resource: ResourceType;
+  isHumanThief: boolean;
+}
+
 export interface GameStoreState {
   screen: ScreenMode;
   locale: Locale;
@@ -86,6 +94,7 @@ export interface GameStoreState {
   botResponses: Record<number, TradeResponse>;
   incomingBotTrade: IncomingBotTrade | null;
   lastPlacedEntity: LastPlacedEntity | null;
+  stealNotice: StealNotice | null;
 }
 
 export interface GameStoreActions {
@@ -115,22 +124,25 @@ export interface GameStoreDeps {
 
 const LOCALE_STORAGE_KEY = 'catan.locale.v1';
 const EVENT_FEED_LIMIT = 30;
-const BOT_DELAY_1X_MS = 650;
+const BOT_DELAY_1X_MS = 1300;
 const BOT_DELAY_2X_MS = 250;
 const DICE_SETTLE_1X_MS = 450;
 const DICE_SETTLE_2X_MS = 220;
 const FLOATING_GAIN_TTL_MS = 1600;
+const STEAL_NOTICE_TTL_MS = 3000;
 
 let activeSaveStore: SaveStore = saveStore;
 let activeSoundEngine: SoundEngine = soundEngine;
 
 let botTimerId: ReturnType<typeof setTimeout> | null = null;
 let diceTimerId: ReturnType<typeof setTimeout> | null = null;
+let stealNoticeTimerId: ReturnType<typeof setTimeout> | null = null;
 const floatingGainTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
 let rollCounter = 0;
 let gainCounter = 0;
 let placedEntityCounter = 0;
+let stealNoticeCounter = 0;
 
 let turnTradeContext: BotTurnTradeContext = createBotTurnTradeContext();
 let lastTurnKey: string | null = null;
@@ -182,6 +194,10 @@ function clearTransientTimers(): void {
   if (diceTimerId !== null) {
     clearTimeout(diceTimerId);
     diceTimerId = null;
+  }
+  if (stealNoticeTimerId !== null) {
+    clearTimeout(stealNoticeTimerId);
+    stealNoticeTimerId = null;
   }
   for (const timer of floatingGainTimers.values()) {
     clearTimeout(timer);
@@ -290,6 +306,9 @@ function playEventSounds(events: GameEvent[]): void {
       case 'ROBBER_MOVED':
         activeSoundEngine.play('robberMove');
         break;
+      case 'CARD_STOLEN':
+        activeSoundEngine.play('cardSteal');
+        break;
       case 'AWARD_CHANGED':
         activeSoundEngine.play('awardGain');
         break;
@@ -372,8 +391,10 @@ function commitGameTransition(
   let nextDiceAnimation = prevStore.diceAnimation;
   let nextFloatingGains = prevStore.floatingGains;
   let nextLastPlaced = prevStore.lastPlacedEntity;
+  let nextStealNotice = prevStore.stealNotice;
 
   const addedGainIds: number[] = [];
+  const viewerId = getViewerId(nextState);
 
   for (const ev of events) {
     if (ev.type === 'DICE_ROLLED') {
@@ -416,6 +437,30 @@ function commitGameTransition(
         id,
         key: ++placedEntityCounter,
       };
+    } else if (
+      ev.type === 'CARD_STOLEN' &&
+      ev.resource &&
+      (ev.thiefId === viewerId || ev.victimId === viewerId)
+    ) {
+      const noticeId = ++stealNoticeCounter;
+      nextStealNotice = {
+        id: noticeId,
+        thiefId: ev.thiefId,
+        victimId: ev.victimId,
+        resource: ev.resource,
+        isHumanThief: ev.thiefId === viewerId,
+      };
+      if (stealNoticeTimerId !== null) {
+        clearTimeout(stealNoticeTimerId);
+      }
+      stealNoticeTimerId = setTimeout(() => {
+        stealNoticeTimerId = null;
+        useGameStore.setState((curr) =>
+          curr.stealNotice && curr.stealNotice.id === noticeId
+            ? { stealNotice: null }
+            : curr,
+        );
+      }, STEAL_NOTICE_TTL_MS);
     }
   }
 
@@ -443,6 +488,7 @@ function commitGameTransition(
     floatingGains: nextFloatingGains,
     eventFeed: computeEventFeed(nextState),
     lastPlacedEntity: nextLastPlaced,
+    stealNotice: nextStealNotice,
     hasSavedMatch: !isGameOver,
     ...extra,
   });
@@ -470,6 +516,7 @@ function createInitialStoreState(): GameStoreState {
     botResponses: {},
     incomingBotTrade: null,
     lastPlacedEntity: null,
+    stealNotice: null,
   };
 }
 
@@ -513,6 +560,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       botResponses: {},
       incomingBotTrade: null,
       lastPlacedEntity: null,
+      stealNotice: null,
       hasSavedMatch: true,
     });
 
@@ -548,6 +596,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       botResponses: {},
       incomingBotTrade: null,
       lastPlacedEntity: null,
+      stealNotice: null,
       hasSavedMatch: true,
     });
 
@@ -567,6 +616,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       pendingHumanOffer: null,
       botResponses: {},
       incomingBotTrade: null,
+      stealNotice: null,
     });
   },
 
@@ -862,6 +912,7 @@ export function resetGameStore(deps: GameStoreDeps = {}): void {
   rollCounter = 0;
   gainCounter = 0;
   placedEntityCounter = 0;
+  stealNoticeCounter = 0;
 
   activeSaveStore = deps.saveStore ?? saveStore;
   activeSoundEngine = deps.soundEngine ?? soundEngine;

@@ -408,6 +408,7 @@ function RobberPiece({ hex }: RobberPieceProps): React.JSX.Element {
           position={[0.26, 0.44, 0]}
           center
           distanceFactor={10.5}
+          zIndexRange={[5, 1]}
           style={{ pointerEvents: 'none', userSelect: 'none' }}
         >
           <div className="flex items-center gap-1 rounded-full border border-red-300/80 bg-[#2C221A]/90 px-2 py-0.5 text-[11px] font-bold tracking-tight text-red-200 shadow-md backdrop-blur-xs">

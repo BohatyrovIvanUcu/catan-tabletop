@@ -4,6 +4,7 @@ export type SoundId =
   | 'placeCity'
   | 'placeRoad'
   | 'cardRustle'
+  | 'cardSteal'
   | 'tradeChime'
   | 'robberMove'
   | 'awardGain'
@@ -149,6 +150,13 @@ function synthesizeSound(ctx: AudioContext, id: SoundId): void {
     case 'cardRustle': {
       playNoiseBurst(ctx, now, 0.095, 'bandpass', 2400, 1.8, 0.14);
       playNoiseBurst(ctx, now + 0.03, 0.07, 'highpass', 3200, 0.9, 0.07);
+      break;
+    }
+    case 'cardSteal': {
+      // Crisp card flick + playful ascending double-ping ("pilin-pilin")
+      playNoiseBurst(ctx, now, 0.06, 'bandpass', 2600, 1.8, 0.11);
+      playTone(ctx, now + 0.02, 0.14, 659.25, 783.99, 0.16, 'triangle');
+      playTone(ctx, now + 0.11, 0.24, 987.77, 1046.5, 0.17, 'sine');
       break;
     }
     case 'tradeChime': {

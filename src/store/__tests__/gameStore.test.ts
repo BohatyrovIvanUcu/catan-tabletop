@@ -638,7 +638,7 @@ describe('useGameStore', () => {
     expect(useGameStore.getState().interactionMode).toBe('road_building');
   });
 
-  it('populates floatingGains on RESOURCES_DISTRIBUTED (and clears after TTL) and schedules 1x bot timer at 650ms', () => {
+  it('populates floatingGains on RESOURCES_DISTRIBUTED (and clears after TTL) and schedules 1x bot timer at 1300ms', () => {
     const config = makeConfig({ seed: 707 });
     useGameStore.getState().startNewGame(config);
 
@@ -649,9 +649,9 @@ describe('useGameStore', () => {
     legal = getLegalActions(useGameStore.getState().gameState!);
     useGameStore.getState().dispatchHumanAction(legal[0]);
 
-    // At 1x speed (650ms), bot 1 should NOT act at 600ms, and SHOULD act at 650ms
+    // At 1x speed (1300ms), bot 1 should NOT act at 1250ms, and SHOULD act at 1300ms
     expect(useGameStore.getState().gameState?.currentPlayerIndex).toBe(1);
-    vi.advanceTimersByTime(600);
+    vi.advanceTimersByTime(1250);
     expect(useGameStore.getState().gameState?.currentPlayerIndex).toBe(1);
     expect(useGameStore.getState().gameState?.phase).toBe('SETUP_SETTLEMENT');
 
@@ -678,5 +678,38 @@ describe('useGameStore', () => {
     // Floating gains auto-clear after TTL (1600ms)
     vi.advanceTimersByTime(1600);
     expect(useGameStore.getState().floatingGains).toHaveLength(0);
+  });
+
+  it('reveals stolen resource via stealNotice (with cardSteal sound) and auto-clears after 3000ms', () => {
+    const base = advanceThroughSetup(makeConfig({ seed: 808 }));
+    const bot1Vertex = base.board.vertices.find((v) => v.building?.playerId === 1)!;
+    const targetHexId = bot1Vertex.hexIds[0];
+
+    const stealState: GameState = {
+      ...base,
+      phase: 'STEAL',
+      currentPlayerIndex: 0,
+      robberHexId: targetHexId,
+      players: base.players.map((p) =>
+        p.id === 1
+          ? { ...p, resources: { lumber: 0, brick: 0, wool: 0, grain: 2, ore: 0 } }
+          : p,
+      ),
+    };
+
+    useGameStore.setState({ screen: 'playing', gameState: stealState });
+    useGameStore.getState().dispatchHumanAction({ type: 'STEAL_CARD', victimId: 1 });
+
+    const afterSteal = useGameStore.getState();
+    expect(afterSteal.stealNotice).toMatchObject({
+      thiefId: 0,
+      victimId: 1,
+      resource: 'grain',
+      isHumanThief: true,
+    });
+    expect(spySound.played).toContain('cardSteal');
+
+    vi.advanceTimersByTime(3000);
+    expect(useGameStore.getState().stealNotice).toBeNull();
   });
 });

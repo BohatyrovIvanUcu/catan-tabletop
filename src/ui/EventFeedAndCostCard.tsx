@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { ScrollText } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp, ScrollText } from 'lucide-react';
 import {
   RESOURCE_TYPES,
   type GameEvent,
@@ -91,6 +91,15 @@ function formatEventLines(
     case 'ROBBER_MOVED':
       return [t('log.movedRobber', { player: getActorName(gameState, ev.playerId, locale) })];
     case 'CARD_STOLEN':
+      if (ev.resource) {
+        return [
+          t('log.stoleResourceExact', {
+            player: getActorName(gameState, ev.thiefId, locale),
+            resource: t(`resource.${ev.resource}`),
+            target: getActorName(gameState, ev.victimId, locale),
+          }),
+        ];
+      }
       return [
         t('log.stoleResource', {
           player: getActorName(gameState, ev.thiefId, locale),
@@ -159,6 +168,7 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
   const gameState = useGameStore((s) => s.gameState);
   const eventFeed = useGameStore((s) => s.eventFeed);
   const locale = useGameStore((s) => s.locale);
+  const [collapsed, setCollapsed] = useState(false);
 
   const t = (key: I18nKey, params?: Record<string, string | number>) =>
     translate(locale, key, params);
@@ -176,28 +186,48 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
 
   return (
     <aside className="pointer-events-none fixed right-3 top-20 z-10 flex w-60 flex-col items-end gap-2 sm:right-4 sm:w-64">
-      {/* Subtle 4-line Event Feed */}
-      <div className="paper-glass pointer-events-auto w-full rounded-2xl px-3 py-2.5">
-        <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-[#6E6155] uppercase">
-          <ScrollText className="h-3 w-3" />
-          <span>{t('log.title')}</span>
-        </div>
-        {recentLines.length === 0 ? (
-          <p className="text-[11px] leading-snug text-[#6E6155]">{t('log.empty')}</p>
-        ) : (
-          <ul className="space-y-1">
-            {recentLines.map((line, idx) => (
-              <li
-                key={`${idx}-${line}`}
-                className={`text-[11px] leading-snug ${
-                  idx === 0 ? 'font-semibold text-[#2C241E]' : 'text-[#5A4E44]'
-                }`}
-              >
-                {line}
-              </li>
-            ))}
-          </ul>
-        )}
+      {/* Collapsible 4-line Event Feed */}
+      <div
+        className={`paper-glass pointer-events-auto rounded-2xl transition-all ${
+          collapsed ? 'w-auto px-3 py-1.5' : 'w-full px-3 py-2.5'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => setCollapsed((v) => !v)}
+          aria-expanded={!collapsed}
+          className={`flex w-full cursor-pointer items-center justify-between gap-2 text-[10px] font-bold tracking-wider text-[#6E6155] uppercase transition-colors hover:text-[#2C241E] ${
+            collapsed ? '' : 'mb-1.5'
+          }`}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <ScrollText className="h-3 w-3 shrink-0" />
+            <span>{t('log.title')}</span>
+          </span>
+          {collapsed ? (
+            <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+          ) : (
+            <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+          )}
+        </button>
+
+        {!collapsed &&
+          (recentLines.length === 0 ? (
+            <p className="text-[11px] leading-snug text-[#6E6155]">{t('log.empty')}</p>
+          ) : (
+            <ul className="space-y-1">
+              {recentLines.map((line, idx) => (
+                <li
+                  key={`${idx}-${line}`}
+                  className={`text-[11px] leading-snug ${
+                    idx === 0 ? 'font-semibold text-[#2C241E]' : 'text-[#5A4E44]'
+                  }`}
+                >
+                  {line}
+                </li>
+              ))}
+            </ul>
+          ))}
       </div>
     </aside>
   );

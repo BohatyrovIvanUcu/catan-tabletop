@@ -429,6 +429,7 @@ export function InteractiveLayer(): React.JSX.Element | null {
             position={[hex.x + offsetX, offsetY, hex.z + offsetZ]}
             center
             distanceFactor={10}
+            zIndexRange={[5, 1]}
             style={{ pointerEvents: 'none', userSelect: 'none' }}
           >
             <FloatingGainBadge

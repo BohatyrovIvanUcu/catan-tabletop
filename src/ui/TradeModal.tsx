@@ -13,7 +13,7 @@ import {
 import { translate, type I18nKey } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
 import { RESOURCE_CARD_META, ResourceBundlePills } from './HandAndActions.tsx';
-import { ResourceBadgeIcon, ResourceCardFace } from './ResourceCardArt.tsx';
+import { ResourceCardFace } from './ResourceCardArt.tsx';
 import { getPlayerDisplayName, PLAYER_COLOR_STYLES } from './MainMenu.tsx';
 
 function createZeroBundle(): ResourceBundle {
@@ -112,7 +112,7 @@ export function TradeModal(): React.JSX.Element | null {
       <section
         aria-label={t('trade.title')}
         onClick={(e) => e.stopPropagation()}
-        className="paper-modal animate-soft-in w-full max-w-xl rounded-3xl p-5 sm:p-6"
+        className="paper-modal paper-scroll animate-soft-in max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl p-5 sm:p-6"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-[#D8CBB8]/65 pb-3.5">
@@ -267,105 +267,137 @@ export function TradeModal(): React.JSX.Element | null {
             </div>
           </div>
         ) : (
-          /* Tab 2: Bots */
+          /* Tab 2: Bots (matching 5-card visual layout from Bank tab with steppers below) */
           <div className="mt-4 space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {/* Give Steppers */}
-              <div className="rounded-2xl border border-[#D8CBB8]/70 bg-[#F8F1E4]/75 p-3">
-                <div className="mb-2 text-xs font-bold text-[#2C241E]">
-                  {t('trade.youGive')}
-                </div>
-                <div className="space-y-2">
-                  {RESOURCE_TYPES.map((res) => {
-                    const meta = RESOURCE_CARD_META[res];
-                    const owned = human.resources[res];
-                    const val = giveBundle[res];
-                    return (
-                      <div
-                        key={res}
-                        className="flex items-center justify-between gap-2 text-xs"
-                      >
-                        <div className="flex min-w-0 items-center gap-2">
-                          <ResourceBadgeIcon resource={res} className="h-6 w-6 rounded-md" />
-                          <span className="truncate font-semibold text-[#2C241E]">
-                            {t(meta.labelKey)}
-                          </span>
-                          <span className="tabular-nums text-[11px] text-[#6E6155]">
-                            ({owned})
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={val <= 0}
-                            onClick={() => updateGive(res, -1)}
-                            className="paper-btn-secondary flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            <Minus className="h-3 w-3" />
-                          </button>
-                          <span className="tabular-nums w-5 text-center font-bold">
-                            {val}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={val >= owned}
-                            onClick={() => updateGive(res, 1)}
-                            className="paper-btn-secondary flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            <Plus className="h-3 w-3" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+            {/* You Give — 5 illustrated cards + steppers */}
+            <div>
+              <div className="mb-2 text-xs font-bold text-[#5A4E44]">
+                {t('trade.youGive')}
               </div>
+              <div className="grid grid-cols-5 gap-2">
+                {RESOURCE_TYPES.map((res) => {
+                  const meta = RESOURCE_CARD_META[res];
+                  const owned = human.resources[res];
+                  const val = giveBundle[res];
+                  const selected = val > 0;
+                  const canInc = val < owned;
 
-              {/* Want Steppers */}
-              <div className="rounded-2xl border border-[#D8CBB8]/70 bg-[#F8F1E4]/75 p-3">
-                <div className="mb-2 text-xs font-bold text-[#2C241E]">
-                  {t('trade.youWant')}
-                </div>
-                <div className="space-y-2">
-                  {RESOURCE_TYPES.map((res) => {
-                    const meta = RESOURCE_CARD_META[res];
-                    const val = wantBundle[res];
-                    return (
-                      <div
-                        key={res}
-                        className="flex items-center justify-between gap-2 text-xs"
+                  return (
+                    <div
+                      key={res}
+                      className={`flex flex-col items-center rounded-2xl border p-2 transition-all ${
+                        selected
+                          ? 'border-[#C8433A] bg-[#FCF4EC] ring-2 ring-[#C8433A]/35'
+                          : 'border-[#D8CBB8] bg-[#F8F2E6]/80'
+                      } ${owned === 0 ? 'opacity-55' : ''}`}
+                    >
+                      <button
+                        type="button"
+                        disabled={!canInc}
+                        onClick={() => updateGive(res, 1)}
+                        className="flex w-full cursor-pointer flex-col items-center disabled:cursor-not-allowed"
                       >
-                        <div className="flex min-w-0 items-center gap-2">
-                          <ResourceBadgeIcon resource={res} className="h-6 w-6 rounded-md" />
-                          <span className="truncate font-semibold text-[#2C241E]">
-                            {t(meta.labelKey)}
-                          </span>
+                        <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
+                          <ResourceCardFace resource={res} className="h-full w-full" />
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={val <= 0}
-                            onClick={() => updateWant(res, -1)}
-                            className="paper-btn-secondary flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            <Minus className="h-3 w-3" />
-                          </button>
-                          <span className="tabular-nums w-5 text-center font-bold">
-                            {val}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={val >= 19}
-                            onClick={() => updateWant(res, 1)}
-                            className="paper-btn-secondary flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            <Plus className="h-3 w-3" />
-                          </button>
-                        </div>
+                        <span className="mt-1.5 truncate text-[11px] font-bold text-[#2C241E]">
+                          {t(meta.labelKey)}
+                        </span>
+                        <span className="tabular-nums text-[10px] font-semibold text-[#6E6155]">
+                          ({owned})
+                        </span>
+                      </button>
+
+                      <div className="mt-1.5 flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={val <= 0}
+                          onClick={() => updateGive(res, -1)}
+                          aria-label={`- ${t(meta.labelKey)}`}
+                          className="paper-btn-secondary flex h-5 w-5 cursor-pointer items-center justify-center rounded-md disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <Minus className="h-3 w-3" />
+                        </button>
+                        <span className="tabular-nums w-4 text-center text-xs font-extrabold text-[#2C241E]">
+                          {val}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={!canInc}
+                          onClick={() => updateGive(res, 1)}
+                          aria-label={`+ ${t(meta.labelKey)}`}
+                          className="paper-btn-secondary flex h-5 w-5 cursor-pointer items-center justify-center rounded-md disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
                       </div>
-                    );
-                  })}
-                </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* You Want — 5 illustrated cards + steppers */}
+            <div>
+              <div className="mb-2 text-xs font-bold text-[#5A4E44]">
+                {t('trade.youWant')}
+              </div>
+              <div className="grid grid-cols-5 gap-2">
+                {RESOURCE_TYPES.map((res) => {
+                  const meta = RESOURCE_CARD_META[res];
+                  const val = wantBundle[res];
+                  const selected = val > 0;
+                  const canInc = val < 19;
+
+                  return (
+                    <div
+                      key={res}
+                      className={`flex flex-col items-center rounded-2xl border p-2 transition-all ${
+                        selected
+                          ? 'border-[#2F6343] bg-[#F2F8F4] ring-2 ring-[#2F6343]/35'
+                          : 'border-[#D8CBB8] bg-[#F8F2E6]/80'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        disabled={!canInc}
+                        onClick={() => updateWant(res, 1)}
+                        className="flex w-full cursor-pointer flex-col items-center disabled:cursor-not-allowed"
+                      >
+                        <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
+                          <ResourceCardFace resource={res} className="h-full w-full" />
+                        </div>
+                        <span className="mt-1.5 truncate text-[11px] font-bold text-[#2C241E]">
+                          {t(meta.labelKey)}
+                        </span>
+                      </button>
+
+                      <div className="mt-1.5 flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={val <= 0}
+                          onClick={() => updateWant(res, -1)}
+                          aria-label={`- ${t(meta.labelKey)}`}
+                          className="paper-btn-secondary flex h-5 w-5 cursor-pointer items-center justify-center rounded-md disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <Minus className="h-3 w-3" />
+                        </button>
+                        <span className="tabular-nums w-4 text-center text-xs font-extrabold text-[#2C241E]">
+                          {val}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={!canInc}
+                          onClick={() => updateWant(res, 1)}
+                          aria-label={`+ ${t(meta.labelKey)}`}
+                          className="paper-btn-secondary flex h-5 w-5 cursor-pointer items-center justify-center rounded-md disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 

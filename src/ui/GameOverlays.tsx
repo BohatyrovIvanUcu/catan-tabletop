@@ -57,6 +57,7 @@ export function GameOverlays({
   const locale = useGameStore((s) => s.locale);
   const muted = useGameStore((s) => s.muted);
   const incomingBotTrade = useGameStore((s) => s.incomingBotTrade);
+  const stealNotice = useGameStore((s) => s.stealNotice);
   const dispatchHumanAction = useGameStore((s) => s.dispatchHumanAction);
   const respondToIncomingBotTrade = useGameStore((s) => s.respondToIncomingBotTrade);
   const startNewGame = useGameStore((s) => s.startNewGame);
@@ -307,6 +308,70 @@ export function GameOverlays({
 
   return (
     <>
+      {/* Animated Steal Card Toast Banner */}
+      {stealNotice !== null && (() => {
+        const otherPlayerId = stealNotice.isHumanThief
+          ? stealNotice.victimId
+          : stealNotice.thiefId;
+        const otherPlayer = gameState.players[otherPlayerId];
+        const otherStyle = otherPlayer ? PLAYER_COLOR_STYLES[otherPlayer.color] : null;
+        const otherName = otherPlayer ? getPlayerDisplayName(otherPlayer, locale) : '';
+        const resLabel = t(`resource.${stealNotice.resource}`);
+
+        return (
+          <div
+            key={stealNotice.id}
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none fixed left-1/2 top-24 z-30 -translate-x-1/2"
+          >
+            <div
+              className={`paper-modal animate-steal-ping flex items-center gap-3 rounded-2xl border-2 px-3.5 py-2.5 ${
+                stealNotice.isHumanThief
+                  ? 'border-[#C8922E]/85'
+                  : 'border-[#C8433A]/75'
+              }`}
+            >
+              <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-xl border-2 border-[#FFF9EE] shadow-md">
+                <ResourceCardFace resource={stealNotice.resource} className="h-full w-full" />
+              </div>
+              <div className="min-w-0 pr-1">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-xs font-black tabular-nums ${
+                      stealNotice.isHumanThief
+                        ? 'bg-[#2F6343] text-[#FCF8F0]'
+                        : 'bg-[#C8433A] text-[#FCF8F0]'
+                    }`}
+                  >
+                    {stealNotice.isHumanThief ? '+1' : '−1'}
+                  </span>
+                  <span className="text-sm font-extrabold text-[#2C241E]">
+                    {resLabel}
+                  </span>
+                </div>
+                <div className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-[#5A4E44]">
+                  {otherStyle && (
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full border"
+                      style={{
+                        backgroundColor: otherStyle.hex,
+                        borderColor: otherStyle.border,
+                      }}
+                    />
+                  )}
+                  <span>
+                    {stealNotice.isHumanThief
+                      ? t('steal.gainedBanner', { player: otherName })
+                      : t('steal.lostBanner', { player: otherName })}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Compact Incoming Bot Trade Card (bottom-right above actions) */}
       {incomingBotTrade !== null && !pauseMenuOpen && (
         <aside

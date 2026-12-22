@@ -174,6 +174,7 @@ export function HandAndActions({
   const locale = useGameStore((s) => s.locale);
   const interactionMode = useGameStore((s) => s.interactionMode);
   const tradeModalOpen = useGameStore((s) => s.tradeModalOpen);
+  const stealNotice = useGameStore((s) => s.stealNotice);
   const dispatchHumanAction = useGameStore((s) => s.dispatchHumanAction);
   const setInteractionMode = useGameStore((s) => s.setInteractionMode);
   const setTradeModalOpen = useGameStore((s) => s.setTradeModalOpen);
@@ -384,25 +385,25 @@ export function HandAndActions({
             <span
               className="inline-flex items-center gap-0.5 tabular-nums"
               title={t('stock.settlementsLeft', {
-                count: human.remainingPieces.settlement,
+                count: 5 - human.remainingPieces.settlement,
               })}
             >
               <Home className="h-3 w-3 text-[#6E6155]" />
-              {human.remainingPieces.settlement}
+              {5 - human.remainingPieces.settlement}
             </span>
             <span
               className="inline-flex items-center gap-0.5 tabular-nums"
-              title={t('stock.citiesLeft', { count: human.remainingPieces.city })}
+              title={t('stock.citiesLeft', { count: 4 - human.remainingPieces.city })}
             >
               <Castle className="h-3 w-3 text-[#6E6155]" />
-              {human.remainingPieces.city}
+              {4 - human.remainingPieces.city}
             </span>
             <span
               className="inline-flex items-center gap-0.5 tabular-nums"
-              title={t('stock.roadsLeft', { count: human.remainingPieces.road })}
+              title={t('stock.roadsLeft', { count: 15 - human.remainingPieces.road })}
             >
               <Route className="h-3 w-3 text-[#6E6155]" />
-              {human.remainingPieces.road}
+              {15 - human.remainingPieces.road}
             </span>
           </div>
         </div>
@@ -447,15 +448,24 @@ export function HandAndActions({
                 {ownedResources.map((res, index) => {
                   const count = human.resources[res];
                   const meta = RESOURCE_CARD_META[res];
+                  const isStealHighlighted = Boolean(
+                    stealNotice?.isHumanThief && stealNotice.resource === res,
+                  );
                   return (
                     <div
                       key={res}
-                      className={`group relative h-20 w-14 origin-bottom overflow-hidden rounded-xl border-2 border-[#FFF9EE] shadow-md transition-all duration-200 hover:z-20 hover:-translate-y-3 hover:scale-105 hover:rotate-0 sm:h-24 sm:w-18 ${getFanTransform(
+                      className={`group relative h-20 w-14 origin-bottom overflow-hidden rounded-xl border-2 shadow-md transition-all duration-200 hover:z-20 hover:-translate-y-3 hover:scale-105 hover:rotate-0 sm:h-24 sm:w-18 ${getFanTransform(
                         index,
                         ownedResources.length,
-                      )}`}
+                      )} ${
+                        isStealHighlighted
+                          ? 'z-10 -translate-y-2.5 border-[#F4C74E] ring-3 ring-[#F4C74E]/65'
+                          : 'border-[#FFF9EE]'
+                      }`}
                       style={{
-                        boxShadow: '0 10px 20px -6px rgba(44, 36, 30, 0.36)',
+                        boxShadow: isStealHighlighted
+                          ? '0 14px 26px -4px rgba(200, 146, 46, 0.52)'
+                          : '0 10px 20px -6px rgba(44, 36, 30, 0.36)',
                       }}
                     >
                       <ResourceCardFace resource={res} className="h-full w-full" />
