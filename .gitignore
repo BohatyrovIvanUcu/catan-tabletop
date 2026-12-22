@@ -1,0 +1,7 @@
+node_modules/
+dist/
+dist-ssr/
+*.local
+src-tauri/target/
+assets/sculta/previews/*.tmp.png
+.DS_Store
