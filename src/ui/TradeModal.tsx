@@ -192,10 +192,10 @@ export function TradeModal(): React.JSX.Element | null {
                       <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
                         <ResourceCardFace resource={res} className="h-full w-full" />
                       </div>
-                      <span className="mt-1.5 truncate text-[11px] font-bold text-[#2C241E]">
+                      <span className="mt-1.5 truncate text-[0.611rem] font-bold text-[#2C241E]">
                         {t(meta.labelKey)}
                       </span>
-                      <span className="tabular-nums text-[10px] font-semibold text-[#6E6155]">
+                      <span className="tabular-nums text-[0.556rem] font-semibold text-[#6E6155]">
                         {owned} ({rate}:1)
                       </span>
                     </button>
@@ -232,10 +232,10 @@ export function TradeModal(): React.JSX.Element | null {
                       <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
                         <ResourceCardFace resource={res} className="h-full w-full" />
                       </div>
-                      <span className="mt-1.5 truncate text-[11px] font-bold text-[#2C241E]">
+                      <span className="mt-1.5 truncate text-[0.611rem] font-bold text-[#2C241E]">
                         {t(meta.labelKey)}
                       </span>
-                      <span className="tabular-nums text-[10px] font-semibold text-[#6E6155]">
+                      <span className="tabular-nums text-[0.556rem] font-semibold text-[#6E6155]">
                         {t('hud.bank')}: {stock}
                       </span>
                     </button>
@@ -300,10 +300,10 @@ export function TradeModal(): React.JSX.Element | null {
                         <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
                           <ResourceCardFace resource={res} className="h-full w-full" />
                         </div>
-                        <span className="mt-1.5 truncate text-[11px] font-bold text-[#2C241E]">
+                        <span className="mt-1.5 truncate text-[0.611rem] font-bold text-[#2C241E]">
                           {t(meta.labelKey)}
                         </span>
-                        <span className="tabular-nums text-[10px] font-semibold text-[#6E6155]">
+                        <span className="tabular-nums text-[0.556rem] font-semibold text-[#6E6155]">
                           ({owned})
                         </span>
                       </button>
@@ -367,7 +367,7 @@ export function TradeModal(): React.JSX.Element | null {
                         <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
                           <ResourceCardFace resource={res} className="h-full w-full" />
                         </div>
-                        <span className="mt-1.5 truncate text-[11px] font-bold text-[#2C241E]">
+                        <span className="mt-1.5 truncate text-[0.611rem] font-bold text-[#2C241E]">
                           {t(meta.labelKey)}
                         </span>
                       </button>
@@ -456,7 +456,7 @@ export function TradeModal(): React.JSX.Element | null {
                           {getPlayerDisplayName(bot, locale)}
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                          className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[0.611rem] font-bold ${
                             response.kind === 'ACCEPT'
                               ? 'bg-[#2F6343]/15 text-[#2F6343]'
                               : response.kind === 'COUNTER'
@@ -484,7 +484,7 @@ export function TradeModal(): React.JSX.Element | null {
 
                       {response.kind === 'COUNTER' && (
                         <div className="flex flex-wrap items-center gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#5A4E44]">
+                          <div className="flex flex-wrap items-center gap-1.5 text-[0.611rem] text-[#5A4E44]">
                             <span className="font-semibold">{t('trade.youGive')}:</span>
                             <ResourceBundlePills bundle={response.give} locale={locale} />
                             <span className="font-semibold">{t('trade.youWant')}:</span>

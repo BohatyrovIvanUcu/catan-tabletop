@@ -185,41 +185,41 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
   if (!gameState) return null;
 
   return (
-    <aside className="pointer-events-none fixed right-3 top-20 z-10 flex w-60 flex-col items-end gap-2 sm:right-4 sm:w-64">
+    <aside className="pointer-events-none fixed right-3 top-20 z-10 flex w-[16.5rem] flex-col items-end gap-2 sm:right-4 sm:w-[17.6rem]">
       {/* Collapsible 4-line Event Feed */}
       <div
         className={`paper-glass pointer-events-auto rounded-2xl transition-all ${
-          collapsed ? 'w-auto px-3 py-1.5' : 'w-full px-3 py-2.5'
+          collapsed ? 'w-auto px-[0.825rem] py-[0.42rem]' : 'w-full px-[0.825rem] py-[0.69rem]'
         }`}
       >
         <button
           type="button"
           onClick={() => setCollapsed((v) => !v)}
           aria-expanded={!collapsed}
-          className={`flex w-full cursor-pointer items-center justify-between gap-2 text-[10px] font-bold tracking-wider text-[#6E6155] uppercase transition-colors hover:text-[#2C241E] ${
-            collapsed ? '' : 'mb-1.5'
+          className={`flex w-full cursor-pointer items-center justify-between gap-[0.55rem] text-[0.611rem] font-bold tracking-wider text-[#6E6155] uppercase transition-colors hover:text-[#2C241E] ${
+            collapsed ? '' : 'mb-[0.42rem]'
           }`}
         >
-          <span className="inline-flex items-center gap-1.5">
-            <ScrollText className="h-3 w-3 shrink-0" />
+          <span className="inline-flex items-center gap-[0.42rem]">
+            <ScrollText className="h-[0.825rem] w-[0.825rem] shrink-0" />
             <span>{t('log.title')}</span>
           </span>
           {collapsed ? (
-            <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+            <ChevronDown className="h-[0.9625rem] w-[0.9625rem] shrink-0" />
           ) : (
-            <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+            <ChevronUp className="h-[0.9625rem] w-[0.9625rem] shrink-0" />
           )}
         </button>
 
         {!collapsed &&
           (recentLines.length === 0 ? (
-            <p className="text-[11px] leading-snug text-[#6E6155]">{t('log.empty')}</p>
+            <p className="text-[0.667rem] leading-snug text-[#6E6155]">{t('log.empty')}</p>
           ) : (
-            <ul className="space-y-1">
+            <ul className="space-y-[0.275rem]">
               {recentLines.map((line, idx) => (
                 <li
                   key={`${idx}-${line}`}
-                  className={`text-[11px] leading-snug ${
+                  className={`text-[0.667rem] leading-snug ${
                     idx === 0 ? 'font-semibold text-[#2C241E]' : 'text-[#5A4E44]'
                   }`}
                 >

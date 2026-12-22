@@ -29,11 +29,13 @@ function createMemoryStorageAdapter(): StorageAdapter {
 
 function createSpySoundEngine(initialMuted = false): SoundEngine & { played: SoundId[] } {
   let muted = initialMuted;
+  let sfxVolume = 0.8;
+  let musicVolume = 0.35;
   const played: SoundId[] = [];
   return {
     played,
     play(id: SoundId) {
-      if (!muted) {
+      if (!muted && sfxVolume > 0) {
         played.push(id);
       }
     },
@@ -43,6 +45,20 @@ function createSpySoundEngine(initialMuted = false): SoundEngine & { played: Sou
     isMuted() {
       return muted;
     },
+    setSfxVolume(volume: number) {
+      sfxVolume = Math.min(1, Math.max(0, volume));
+    },
+    getSfxVolume() {
+      return sfxVolume;
+    },
+    setMusicVolume(volume: number) {
+      musicVolume = Math.min(1, Math.max(0, volume));
+    },
+    getMusicVolume() {
+      return musicVolume;
+    },
+    startMusic() {},
+    stopMusic() {},
   };
 }
 
@@ -96,6 +112,7 @@ describe('useGameStore', () => {
     expect(state.locale).toBe('ua');
     expect(state.cameraPreset).toBe('table45');
     expect(state.botSpeed).toBe(1);
+    expect(state.uiScale).toBe('standard');
     expect(state.gameState).toBeNull();
     expect(state.interactionMode).toBe('idle');
     expect(state.menuPreviewBoard.hexes).toHaveLength(19);
@@ -548,9 +565,22 @@ describe('useGameStore', () => {
     useGameStore.getState().setCameraPreset('top');
     expect(useGameStore.getState().cameraPreset).toBe('top');
 
+    useGameStore.getState().setUiScale('large');
+    expect(useGameStore.getState().uiScale).toBe('large');
+    useGameStore.getState().setUiScale('standard');
+    expect(useGameStore.getState().uiScale).toBe('standard');
+
     useGameStore.getState().toggleMute();
     expect(useGameStore.getState().muted).toBe(true);
     expect(spySound.isMuted()).toBe(true);
+
+    useGameStore.getState().setMusicVolume(0.5);
+    expect(useGameStore.getState().musicVolume).toBe(0.5);
+    expect(spySound.getMusicVolume()).toBe(0.5);
+
+    useGameStore.getState().setSfxVolume(0.65);
+    expect(useGameStore.getState().sfxVolume).toBe(0.65);
+    expect(spySound.getSfxVolume()).toBe(0.65);
 
     useGameStore.getState().returnToMenu();
     expect(useGameStore.getState().screen).toBe('menu');

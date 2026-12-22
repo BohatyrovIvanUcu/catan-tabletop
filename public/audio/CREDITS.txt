@@ -1,0 +1,21 @@
+Background Chill Music Credits (CC0 1.0 Public Domain)
+======================================================
+
+All background music tracks in this directory are licensed under
+CC0 1.0 Universal (Public Domain Dedication) — no copyright restrictions
+and no attribution required, listed here for provenance:
+
+1. chill_lofi.mp3
+   - Title: Chill (Lofi inspired)
+   - Source: https://opengameart.org/content/chill-lofi-inspired
+   - License: CC0 1.0 Universal
+
+2. a_cup_of_tea.mp3
+   - Title: A Cup of Tea (from Lofi Compilation)
+   - Source: https://opengameart.org/content/lofi-compilation
+   - License: CC0 1.0 Universal
+
+3. bartender.mp3
+   - Title: Bartender (from Lofi Compilation)
+   - Source: https://opengameart.org/content/lofi-compilation
+   - License: CC0 1.0 Universal

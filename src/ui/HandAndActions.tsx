@@ -122,7 +122,7 @@ export function ResourceBundlePills({
         return (
           <span
             key={r}
-            className="inline-flex items-center gap-1 rounded-md border border-[#D8CBB8]/70 px-1.5 py-0.5 text-[11px] font-bold text-[#2C241E]"
+            className="inline-flex items-center gap-1 rounded-md border border-[#D8CBB8]/70 px-1.5 py-0.5 text-[0.611rem] font-bold text-[#2C241E]"
             style={{ backgroundColor: meta.pillBg }}
           >
             <ResourceBadgeIcon resource={r} className="h-4 w-4 rounded-xs" />
@@ -291,7 +291,7 @@ export function HandAndActions({
     <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
       {/* Bottom-Left: Human Profile (Redesigned Scoreboard Card) */}
       <div
-        className={`paper-glass pointer-events-auto relative flex min-w-[238px] max-w-xs flex-col gap-2 overflow-hidden rounded-2xl py-2.5 pl-4 pr-3.5 transition-all ${
+        className={`paper-glass pointer-events-auto relative flex min-w-[13.25rem] max-w-xs flex-col gap-2 overflow-hidden rounded-2xl py-2.5 pl-4 pr-3.5 transition-all ${
           isHumanTurn ? 'active-turn-ring' : ''
         }`}
       >
@@ -334,11 +334,11 @@ export function HandAndActions({
             >
               <Crown className="h-3.5 w-3.5 text-[#F2C95D]" />
               <span>{totalVp}</span>
-              <span className="text-[10px] font-semibold text-[#D8CBB8]/80">/10</span>
+              <span className="text-[0.556rem] font-semibold text-[#D8CBB8]/80">/10</span>
             </span>
             {hiddenVp > 0 && (
               <span
-                className="tabular-nums rounded-lg border border-[#C8922E]/60 bg-[#DFB448]/25 px-1.5 py-0.5 text-[10px] font-extrabold text-[#7C520C]"
+                className="tabular-nums rounded-lg border border-[#C8922E]/60 bg-[#DFB448]/25 px-1.5 py-0.5 text-[0.556rem] font-extrabold text-[#7C520C]"
                 title={t('hud.vpWithHidden', { visible: visibleVp, hidden: hiddenVp })}
               >
                 +{hiddenVp}
@@ -360,7 +360,7 @@ export function HandAndActions({
         </div>
 
         {/* Row 2: Tactical Awards/Stats + Piece Stock */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[0.611rem] font-bold">
           <div className="flex items-center gap-1.5">
             <span
               className={`tabular-nums inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 ${
@@ -376,7 +376,7 @@ export function HandAndActions({
             >
               <Shield className="h-3 w-3 text-[#C8433A]" />
               {human.playedKnights}
-              {hasLargestArmy && <span className="text-[9px] font-black">+2</span>}
+              {hasLargestArmy && <span className="text-[0.5rem] font-black">+2</span>}
             </span>
             <span
               className={`tabular-nums inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 ${
@@ -392,7 +392,7 @@ export function HandAndActions({
             >
               <Route className="h-3 w-3 text-[#C8922E]" />
               {roadLen}
-              {hasLongestRoad && <span className="text-[9px] font-black">+2</span>}
+              {hasLongestRoad && <span className="text-[0.5rem] font-black">+2</span>}
             </span>
           </div>
 
@@ -429,7 +429,7 @@ export function HandAndActions({
             {human.ownedHarbors.map((h) => (
               <span
                 key={h}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#D8CBB8]/80 bg-[#EFE6D4]/90 px-1.5 py-0.5 text-[10px] font-bold text-[#3D332A]"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#D8CBB8]/80 bg-[#EFE6D4]/90 px-1.5 py-0.5 text-[0.556rem] font-bold text-[#3D332A]"
               >
                 {h === 'generic' ? (
                   <>
@@ -519,13 +519,13 @@ export function HandAndActions({
                       <ResourceCardFace resource={res} className="h-full w-full" />
 
                       {/* Top-right quantity badge */}
-                      <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2C241E] px-1 text-[11px] font-extrabold text-[#FCF8F0] shadow-xs">
+                      <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2C241E] px-1 text-[0.611rem] font-extrabold text-[#FCF8F0] shadow-xs">
                         {count}
                       </span>
 
                       {/* Bottom localized label strip */}
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1E1712]/88 via-[#1E1712]/65 to-transparent px-1 pb-1 pt-2.5 text-center">
-                        <span className="block truncate text-[10px] font-bold tracking-tight text-[#FFFBF4] sm:text-[11px]">
+                        <span className="block truncate text-[0.556rem] font-bold tracking-tight text-[#FFFBF4] sm:text-[0.611rem]">
                           {t(meta.labelKey)}
                         </span>
                       </div>
@@ -558,7 +558,7 @@ export function HandAndActions({
                           <h3 className="text-xs font-extrabold leading-tight text-[#2C241E]">
                             {t(DEV_CARD_META[activeDevGroup.type].nameKey)}
                             {activeDevGroup.count > 1 && (
-                              <span className="ml-1 text-[11px] font-bold text-[#6E6155]">
+                              <span className="ml-1 text-[0.611rem] font-bold text-[#6E6155]">
                                 ×{activeDevGroup.count}
                               </span>
                             )}
@@ -572,7 +572,7 @@ export function HandAndActions({
                             <X className="h-3.5 w-3.5" />
                           </button>
                         </div>
-                        <p className="mt-1 text-[10.5px] leading-snug text-[#5A4E44]">
+                        <p className="mt-1 text-[0.583rem] leading-snug text-[#5A4E44]">
                           {t(DEV_CARD_META[activeDevGroup.type].descKey)}
                         </p>
                       </div>
@@ -580,7 +580,7 @@ export function HandAndActions({
 
                     <div className="mt-2.5 flex items-center justify-end gap-2">
                       {activeDevGroup.isVp ? (
-                        <span className="rounded-lg bg-[#C8922E]/20 px-2 py-1 text-[11px] font-extrabold text-[#7C520C]">
+                        <span className="rounded-lg bg-[#C8922E]/20 px-2 py-1 text-[0.611rem] font-extrabold text-[#7C520C]">
                           +{t('hud.vpShort', { count: activeDevGroup.count })}
                         </span>
                       ) : activeDevGroup.legal ? (
@@ -597,7 +597,7 @@ export function HandAndActions({
                         </button>
                       ) : (
                         activeDevHint && (
-                          <p className="w-full rounded-lg bg-[#B95F3C]/10 px-2 py-1 text-center text-[10.5px] font-bold text-[#A54A28]">
+                          <p className="w-full rounded-lg bg-[#B95F3C]/10 px-2 py-1 text-center text-[0.583rem] font-bold text-[#A54A28]">
                             {activeDevHint}
                           </p>
                         )
@@ -642,13 +642,13 @@ export function HandAndActions({
                         <DevCardFace type={group.type} className="h-full w-full" />
 
                         {/* Top-right golden quantity badge */}
-                        <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E5B749] px-1 text-[11px] font-extrabold text-[#2C241E] shadow-xs">
+                        <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E5B749] px-1 text-[0.611rem] font-extrabold text-[#2C241E] shadow-xs">
                           {group.count}
                         </span>
 
                         {/* Bottom localized label strip */}
                         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1A1412]/92 via-[#1A1412]/70 to-transparent px-1 pb-1 pt-2.5 text-center">
-                          <span className="block truncate text-[9.5px] font-bold tracking-tight text-[#FFFBF4] sm:text-[10.5px]">
+                          <span className="block truncate text-[0.528rem] font-bold tracking-tight text-[#FFFBF4] sm:text-[0.583rem]">
                             {t(meta.nameKey)}
                           </span>
                         </div>
@@ -790,7 +790,7 @@ export function HandAndActions({
               <span>{buildButtonLabel}</span>
               {availableBuildCount > 0 && !isManualBuildActive && (
                 <span
-                  className={`tabular-nums ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-extrabold ${
+                  className={`tabular-nums ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.556rem] font-extrabold ${
                     buildMenuOpen
                       ? 'bg-[#FCF8F0]/25 text-[#FCF8F0]'
                       : 'bg-[#2F6343] text-[#FCF8F0]'

@@ -25,17 +25,17 @@ function DieFace({
   value: number | null;
   variant: 'red' | 'yellow';
 }): React.JSX.Element {
-  const body = variant === 'red' ? '#D8352E' : '#F2C443';
-  const pip = variant === 'red' ? '#FFF8EC' : '#2C221A';
+  const body = variant === 'red' ? '#C81E1E' : '#F5CF1B';
+  const pip = variant === 'red' ? '#F5D01A' : '#C81E1E';
   return (
     <svg
       viewBox="0 0 100 100"
       className={`h-8 w-8 drop-shadow-sm ${value === null ? 'animate-pulse opacity-40' : 'animate-soft-in'}`}
       aria-hidden="true"
     >
-      <rect x="6" y="6" width="88" height="88" rx="20" fill={body} stroke="#3A2A1E" strokeWidth="5" />
+      <rect x="6" y="6" width="88" height="88" rx="24" fill={body} stroke="#3A2A1E" strokeWidth="5" />
       {value !== null &&
-        PIP_LAYOUT[value].map(([cx, cy], i) => <circle key={i} cx={cx} cy={cy} r="9" fill={pip} />)}
+        PIP_LAYOUT[value].map(([cx, cy], i) => <circle key={i} cx={cx} cy={cy} r="10.5" fill={pip} />)}
     </svg>
   );
 }
@@ -93,7 +93,7 @@ export function TurnOrderIntro(): React.JSX.Element | null {
             return (
               <div key={round}>
                 {round > 0 && (
-                  <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#B95F3C]">
+                  <div className="mb-1.5 text-[0.611rem] font-bold uppercase tracking-wider text-[#B95F3C]">
                     {t('turnOrder.tieBreak')}
                   </div>
                 )}
@@ -150,7 +150,7 @@ export function TurnOrderIntro(): React.JSX.Element | null {
                     key={pid}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8CBB8] bg-[#FFFBF3] px-2 py-1 text-xs font-bold text-[#2C241E]"
                   >
-                    <span className="flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#2C241E] text-[10px] text-[#FCF8F0]">
+                    <span className="flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#2C241E] text-[0.556rem] text-[#FCF8F0]">
                       {i + 1}
                     </span>
                     <span

@@ -321,7 +321,7 @@ const BuildingPiece = React.memo(function BuildingPiece({
     }
   });
 
-  const basePadRadius = kind === 'city' ? 0.25 : 0.205;
+  const basePadRadius = kind === 'city' ? 0.212 : 0.188;
 
   return (
     <group>

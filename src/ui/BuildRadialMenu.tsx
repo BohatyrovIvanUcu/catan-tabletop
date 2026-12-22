@@ -181,14 +181,14 @@ export function BuildRadialMenu({
           }`}
         >
           {hoveredItem && (
-            <div className="paper-pill rounded-full px-3 py-1 text-[11px] font-semibold text-[#2C241E]">
+            <div className="paper-pill rounded-full px-3 py-1 text-[0.611rem] font-semibold text-[#2C241E]">
               <span className="font-bold">{hoveredItem.label}:</span>{' '}
               <span className="text-[#6E6155]">{hoveredItem.costText}</span>
             </div>
           )}
         </div>
 
-        <div className="relative h-[304px] w-[304px] select-none drop-shadow-[0_18px_32px_rgba(32,24,16,0.28)]">
+        <div className="relative h-[16.9rem] w-[16.9rem] select-none drop-shadow-[0_18px_32px_rgba(32,24,16,0.28)]">
           {/* Interactive SVG radial sectors */}
           <svg
             viewBox="0 0 272 272"
@@ -271,7 +271,7 @@ export function BuildRadialMenu({
                   transform: `translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px))`,
                   transition: 'transform 140ms ease-out',
                 }}
-                className={`pointer-events-none absolute flex w-[88px] flex-col items-center text-center ${
+                className={`pointer-events-none absolute flex w-[4.9rem] flex-col items-center text-center ${
                   item.active
                     ? 'text-[#FCF8F0]'
                     : item.available
@@ -291,7 +291,7 @@ export function BuildRadialMenu({
                         : 'text-[#A69788]'
                   }`}
                 />
-                <span className="mt-1 w-full truncate text-[12px] font-extrabold leading-tight tracking-tight">
+                <span className="mt-1 w-full truncate text-[0.667rem] font-extrabold leading-tight tracking-tight">
                   {item.label}
                 </span>
                 <div className="mt-1 flex items-center justify-center gap-0.5">
@@ -324,7 +324,7 @@ export function BuildRadialMenu({
             }}
             aria-label={closeLabel}
             title={closeLabel}
-            className="absolute left-1/2 top-1/2 flex h-[78px] w-[78px] -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-[#D8CBB8] bg-[#FCF8F0] text-[#5A4E44] shadow-md transition-all hover:scale-105 hover:bg-[#F3E9D6] hover:text-[#2C241E]"
+            className="absolute left-1/2 top-1/2 flex h-[4.33rem] w-[4.33rem] -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-[#D8CBB8] bg-[#FCF8F0] text-[#5A4E44] shadow-md transition-all hover:scale-105 hover:bg-[#F3E9D6] hover:text-[#2C241E]"
           >
             <X className="h-5 w-5" />
           </button>

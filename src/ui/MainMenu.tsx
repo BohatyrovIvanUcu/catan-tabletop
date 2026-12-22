@@ -1,5 +1,15 @@
 import React, { useState } from 'react';
-import { Check, LogOut, Play, Sparkles, Users, Map as MapIcon, Gauge } from 'lucide-react';
+import {
+  ArrowLeft,
+  Check,
+  Gauge,
+  LogOut,
+  Map as MapIcon,
+  Play,
+  Settings,
+  Sparkles,
+  Users,
+} from 'lucide-react';
 import type {
   Difficulty,
   GameConfig,
@@ -11,6 +21,7 @@ import type {
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
 import { exitApp } from './fullscreen.ts';
+import { SettingsPanel } from './SettingsPanel.tsx';
 
 export interface PlayerColorStyle {
   hex: string;
@@ -106,10 +117,17 @@ export function buildGameConfig(options: {
   };
 }
 
-export function MainMenu(): React.JSX.Element {
+interface MainMenuProps {
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
+}
+
+export function MainMenu({
+  isFullscreen = false,
+  onToggleFullscreen,
+}: MainMenuProps = {}): React.JSX.Element {
   const locale = useGameStore((s) => s.locale);
   const hasSavedMatch = useGameStore((s) => s.hasSavedMatch);
-  const setLocale = useGameStore((s) => s.setLocale);
   const startNewGame = useGameStore((s) => s.startNewGame);
   const continueSavedGame = useGameStore((s) => s.continueSavedGame);
 
@@ -117,6 +135,7 @@ export function MainMenu(): React.JSX.Element {
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [mapPreset, setMapPreset] = useState<MapPreset>('classic');
   const [playerColor, setPlayerColor] = useState<PlayerColor>('red');
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const t = (key: I18nKey, params?: Record<string, string | number>) =>
     translate(locale, key, params);
@@ -136,15 +155,40 @@ export function MainMenu(): React.JSX.Element {
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center p-4 md:justify-start md:pl-12 lg:pl-16">
       <section
-        aria-label={t('app.title')}
-        className="paper-modal pointer-events-auto animate-soft-in w-full max-w-[410px] rounded-3xl p-6 sm:p-7"
+        aria-label={settingsOpen ? t('controls.settings') : t('app.title')}
+        className="paper-modal paper-scroll pointer-events-auto animate-soft-in max-h-[calc(100vh-2rem)] w-full max-w-[22.75rem] overflow-y-auto rounded-3xl p-6 sm:p-7"
       >
+        {settingsOpen ? (
+          <div className="animate-soft-in">
+            <div className="flex items-center gap-2 border-b border-[#D8CBB8]/65 pb-3.5">
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(false)}
+                aria-label={t('controls.back')}
+                className="cursor-pointer rounded-xl p-1.5 text-[#6E6155] transition-colors hover:bg-[#EFE5D2] hover:text-[#2C241E]"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+              <h2 className="text-lg font-bold text-[#2C241E]">
+                {t('controls.settings')}
+              </h2>
+            </div>
+
+            <div className="mt-4">
+              <SettingsPanel
+                isFullscreen={isFullscreen}
+                onToggleFullscreen={onToggleFullscreen}
+              />
+            </div>
+          </div>
+        ) : (
+          <>
         {/* Hero CATAN Crest Plaque */}
         <div className="flex justify-center">
           <h1 className="sr-only">{t('app.title')}</h1>
           <svg
             viewBox="0 0 280 76"
-            className="h-16 w-full max-w-[320px] select-none sm:h-[76px]"
+            className="h-16 w-full max-w-[17.75rem] select-none sm:h-[4.22rem]"
             role="img"
             aria-label="CATAN"
           >
@@ -378,31 +422,16 @@ export function MainMenu(): React.JSX.Element {
             <span>{t('menu.startGame')}</span>
           </button>
 
-          {/* Footer Controls: Language Switcher + Exit Game */}
-          <div className="flex items-center justify-between gap-3 border-t border-[#D8CBB8]/65 pt-3.5">
-            <div
-              role="group"
-              aria-label={t('menu.language')}
-              className="inline-flex shrink-0 rounded-full border border-[#D8CBB8] bg-[#F3EAD8]/90 p-0.5 text-xs font-semibold"
+          {/* Footer Controls: Settings + Exit Game */}
+          <div className="flex items-center justify-between gap-2 border-t border-[#D8CBB8]/65 pt-3.5">
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="paper-btn-secondary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-[#2C241E]"
             >
-              {(['ua', 'en'] as const).map((lang) => {
-                const active = locale === lang;
-                return (
-                  <button
-                    key={lang}
-                    type="button"
-                    onClick={() => setLocale(lang)}
-                    className={`cursor-pointer rounded-full px-3 py-1 uppercase transition-colors ${
-                      active
-                        ? 'bg-[#2C241E] text-[#FCF8F0] shadow-xs'
-                        : 'text-[#6E6155] hover:text-[#2C241E]'
-                    }`}
-                  >
-                    {lang}
-                  </button>
-                );
-              })}
-            </div>
+              <Settings className="h-3.5 w-3.5 text-[#6E6155]" />
+              <span>{t('controls.settings')}</span>
+            </button>
 
             <button
               type="button"
@@ -414,6 +443,8 @@ export function MainMenu(): React.JSX.Element {
             </button>
           </div>
         </div>
+          </>
+        )}
       </section>
     </div>
   );

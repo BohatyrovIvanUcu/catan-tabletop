@@ -30,15 +30,15 @@ describe('Task 2 tabletop & player prop GLB assets', () => {
     expect(glb.vertices.length).toBeGreaterThan(20);
     expect(glb.min[1]).toBeGreaterThanOrEqual(-0.005);
     expect(glb.min[1]).toBeLessThanOrEqual(0.005);
-    expect(glb.max[1]).toBeGreaterThanOrEqual(0.28);
-    expect(glb.max[1]).toBeLessThanOrEqual(0.34);
+    expect(glb.max[1]).toBeGreaterThanOrEqual(0.17);
+    expect(glb.max[1]).toBeLessThanOrEqual(0.24);
 
     const sx = span(glb.min[0], glb.max[0]);
     const sz = span(glb.min[2], glb.max[2]);
-    expect(sx).toBeGreaterThanOrEqual(0.22);
-    expect(sx).toBeLessThanOrEqual(0.28);
-    expect(sz).toBeGreaterThanOrEqual(0.20);
-    expect(sz).toBeLessThanOrEqual(0.26);
+    expect(sx).toBeGreaterThanOrEqual(0.26);
+    expect(sx).toBeLessThanOrEqual(0.31);
+    expect(sz).toBeGreaterThanOrEqual(0.26);
+    expect(sz).toBeLessThanOrEqual(0.31);
 
     expect(glb.materialNames).toContain('player_primary');
     expect(glb.materialNames).toContain('player_trim');
@@ -52,15 +52,15 @@ describe('Task 2 tabletop & player prop GLB assets', () => {
     expect(glb.vertices.length).toBeGreaterThan(30);
     expect(glb.min[1]).toBeGreaterThanOrEqual(-0.005);
     expect(glb.min[1]).toBeLessThanOrEqual(0.005);
-    expect(glb.max[1]).toBeGreaterThanOrEqual(0.47);
-    expect(glb.max[1]).toBeLessThanOrEqual(0.54);
+    expect(glb.max[1]).toBeGreaterThanOrEqual(0.30);
+    expect(glb.max[1]).toBeLessThanOrEqual(0.40);
 
     const sx = span(glb.min[0], glb.max[0]);
     const sz = span(glb.min[2], glb.max[2]);
-    expect(sx).toBeGreaterThanOrEqual(0.29);
-    expect(sx).toBeLessThanOrEqual(0.36);
-    expect(sz).toBeGreaterThanOrEqual(0.24);
-    expect(sz).toBeLessThanOrEqual(0.30);
+    expect(sx).toBeGreaterThanOrEqual(0.30);
+    expect(sx).toBeLessThanOrEqual(0.35);
+    expect(sz).toBeGreaterThanOrEqual(0.30);
+    expect(sz).toBeLessThanOrEqual(0.35);
 
     expect(glb.materialNames).toContain('player_primary');
     expect(glb.materialNames).toContain('player_trim');

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { soundEngine } from './audio/soundEngine.ts';
 import { translate } from './i18n/index.ts';
 import { TabletopCanvas } from './scene/TabletopCanvas';
 import { useGameStore } from './store/gameStore.ts';
@@ -14,6 +15,7 @@ import { TurnOrderIntro } from './ui/TurnOrderIntro.tsx';
 export function App(): React.JSX.Element {
   const screen = useGameStore((s) => s.screen);
   const locale = useGameStore((s) => s.locale);
+  const uiScale = useGameStore((s) => s.uiScale);
   const gameState = useGameStore((s) => s.gameState);
   const interactionMode = useGameStore((s) => s.interactionMode);
   const tradeModalOpen = useGameStore((s) => s.tradeModalOpen);
@@ -36,6 +38,13 @@ export function App(): React.JSX.Element {
   }, [initApp]);
 
   useEffect(() => {
+    soundEngine.startMusic();
+    return () => {
+      soundEngine.stopMusic();
+    };
+  }, []);
+
+  useEffect(() => {
     let active = true;
     void getFullscreenState().then((fs) => {
       if (active) setIsFullscreen(fs);
@@ -56,6 +65,10 @@ export function App(): React.JSX.Element {
     document.documentElement.lang = locale === 'ua' ? 'uk' : 'en';
     document.title = translate(locale, 'app.title');
   }, [locale]);
+
+  useEffect(() => {
+    document.documentElement.dataset.uiScale = uiScale;
+  }, [uiScale]);
 
   useEffect(() => {
     if (screen !== 'playing') {
@@ -126,12 +139,13 @@ export function App(): React.JSX.Element {
       <TabletopCanvas />
 
       {screen === 'menu' ? (
-        <MainMenu />
+        <MainMenu
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={handleToggleFullscreen}
+        />
       ) : (
         <>
           <TopBar
-            isFullscreen={isFullscreen}
-            onToggleFullscreen={handleToggleFullscreen}
             onOpenPauseMenu={() => setPauseMenuOpen(true)}
           />
           <EventFeedAndCostCard />
@@ -145,6 +159,8 @@ export function App(): React.JSX.Element {
             onCloseDevModal={() => setActiveDevModal(null)}
             pauseMenuOpen={pauseMenuOpen}
             onClosePauseMenu={() => setPauseMenuOpen(false)}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={handleToggleFullscreen}
           />
           <TurnOrderIntro />
         </>

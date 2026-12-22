@@ -28,6 +28,7 @@ import { saveStore, type SaveStore } from '../persistence/saveStore.ts';
 export type ScreenMode = 'menu' | 'playing';
 export type CameraPreset = 'table45' | 'top';
 export type BotSpeed = 1 | 2;
+export type UiScale = 'standard' | 'large';
 export type InteractionMode =
   | 'idle'
   | 'build_road'
@@ -81,7 +82,10 @@ export interface GameStoreState {
   locale: Locale;
   cameraPreset: CameraPreset;
   botSpeed: BotSpeed;
+  uiScale: UiScale;
   muted: boolean;
+  sfxVolume: number;
+  musicVolume: number;
   hasSavedMatch: boolean;
   gameState: GameState | null;
   menuPreviewBoard: BoardState;
@@ -112,7 +116,10 @@ export interface GameStoreActions {
   setLocale: (locale: Locale) => void;
   setCameraPreset: (preset: CameraPreset) => void;
   setBotSpeed: (speed: BotSpeed) => void;
+  setUiScale: (scale: UiScale) => void;
   toggleMute: () => void;
+  setSfxVolume: (volume: number) => void;
+  setMusicVolume: (volume: number) => void;
   stepBotOnce: () => void;
   dismissTurnOrderIntro: () => void;
 }
@@ -125,6 +132,7 @@ export interface GameStoreDeps {
 }
 
 const LOCALE_STORAGE_KEY = 'catan.locale.v1';
+const UI_SCALE_STORAGE_KEY = 'catan.uiScale.v1';
 const EVENT_FEED_LIMIT = 30;
 const BOT_DELAY_1X_MS = 2600;
 const BOT_DELAY_2X_MS = 1300;
@@ -178,6 +186,38 @@ function persistLocale(locale: Locale): void {
       globalThis.localStorage
     ) {
       globalThis.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
+    }
+  } catch {
+    // Ignore restricted localStorage access
+  }
+}
+
+function readPersistedUiScale(): UiScale {
+  try {
+    if (
+      typeof globalThis !== 'undefined' &&
+      'localStorage' in globalThis &&
+      globalThis.localStorage
+    ) {
+      const saved = globalThis.localStorage.getItem(UI_SCALE_STORAGE_KEY);
+      if (saved === 'standard' || saved === 'large') {
+        return saved;
+      }
+    }
+  } catch {
+    // Ignore restricted localStorage access
+  }
+  return 'standard';
+}
+
+function persistUiScale(scale: UiScale): void {
+  try {
+    if (
+      typeof globalThis !== 'undefined' &&
+      'localStorage' in globalThis &&
+      globalThis.localStorage
+    ) {
+      globalThis.localStorage.setItem(UI_SCALE_STORAGE_KEY, scale);
     }
   } catch {
     // Ignore restricted localStorage access
@@ -506,7 +546,10 @@ function createInitialStoreState(): GameStoreState {
     locale: readPersistedLocale(),
     cameraPreset: 'table45',
     botSpeed: 1,
+    uiScale: readPersistedUiScale(),
     muted: activeSoundEngine.isMuted(),
+    sfxVolume: activeSoundEngine.getSfxVolume(),
+    musicVolume: activeSoundEngine.getMusicVolume(),
     hasSavedMatch: false,
     gameState: null,
     menuPreviewBoard: MENU_PREVIEW_BOARD,
@@ -529,7 +572,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   async initApp(): Promise<void> {
     const locale = readPersistedLocale();
+    const uiScale = readPersistedUiScale();
     const muted = activeSoundEngine.isMuted();
+    const sfxVolume = activeSoundEngine.getSfxVolume();
+    const musicVolume = activeSoundEngine.getMusicVolume();
     let hasSave = false;
     try {
       hasSave = await activeSaveStore.hasSave();
@@ -538,7 +584,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
     }
     set({
       locale,
+      uiScale,
       muted,
+      sfxVolume,
+      musicVolume,
       hasSavedMatch: hasSave,
     });
   },
@@ -820,10 +869,25 @@ export const useGameStore = create<GameStore>((set, get) => ({
     syncBotTimer();
   },
 
+  setUiScale(scale: UiScale): void {
+    persistUiScale(scale);
+    set({ uiScale: scale });
+  },
+
   toggleMute(): void {
     const nextMuted = !activeSoundEngine.isMuted();
     activeSoundEngine.setMuted(nextMuted);
     set({ muted: activeSoundEngine.isMuted() });
+  },
+
+  setSfxVolume(volume: number): void {
+    activeSoundEngine.setSfxVolume(volume);
+    set({ sfxVolume: activeSoundEngine.getSfxVolume() });
+  },
+
+  setMusicVolume(volume: number): void {
+    activeSoundEngine.setMusicVolume(volume);
+    set({ musicVolume: activeSoundEngine.getMusicVolume() });
   },
 
   stepBotOnce(): void {

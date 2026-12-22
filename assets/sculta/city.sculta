@@ -1,47 +1,145 @@
-# Charming Dorfromantik-style town hall / bell-tower city piece
+# Stylized miniature medieval Cathedral City ("великий храм") on a wider round stepped plinth
 # Z-up in Sculta -> Y-up in glTF: (x, y, z)_sculta -> (x, z, -y)_gltf
-# Base ~0.32 x 0.26, height ~0.50, resting at z0 = 0
+# Footprint: round base r=0.160 (diameter 0.320), monumental lower height ~0.34, resting at z0 = 0
 
-# Stepped stone plinth
-_plinth = box(0.320, 0.256, 0.036, z0=0) | bevel(vertical, 0.014, segs=2)
+def gable_house(w, d, hw, hr, eave=0.009) = union([box(w, d, hw, z0=0) | bevel(vertical, 0.004, segs=1), loft([(hw - 0.007, [(-w/2 - eave, -d/2 - eave), (w/2 + eave, -d/2 - eave), (w/2 + eave, d/2 + eave), (-w/2 - eave, d/2 + eave)]), (hw + 0.005, [(-w/2 - eave, -d/2 - eave), (w/2 + eave, -d/2 - eave), (w/2 + eave, d/2 + eave), (-w/2 - eave, d/2 + eave)]), (hw + hr, [(-w/2 - eave, -0.005), (w/2 + eave, -0.005), (w/2 + eave, 0.005), (-w/2 - eave, 0.005)])], segs=8)])
 
-# Arched front portal, buttresses, belfry collar, spire cap & chimney
-_portal = box(0.064, 0.024, 0.112, at=(-0.055, -0.120, 0.086)) | bevel(vertical, 0.006, segs=2)
-_buttress_l = box(0.028, 0.032, 0.165, at=(-0.135, -0.102, 0.112)) | bevel(vertical, 0.005, segs=1)
-_buttress_r = box(0.028, 0.032, 0.165, at=(0.128, -0.102, 0.112)) | bevel(vertical, 0.005, segs=1)
-_belfry_collar = box(0.144, 0.144, 0.026, at=(0.072, 0.0, 0.348)) | bevel(vertical, 0.010, segs=2)
-_belfry_crown = box(0.148, 0.148, 0.018, at=(0.072, 0.0, 0.382)) | bevel(vertical, 0.008, segs=2)
-_spire_finial = cyl(0.014, 0.032, segs=16, at=(0.072, 0.0, 0.490))
-_spire_orb = sphere(0.018, segs=16, at=(0.072, 0.0, 0.478))
-_chimney = box(0.042, 0.042, 0.140, at=(-0.105, 0.055, 0.285)) | bevel(vertical, 0.005, segs=1)
-_chimney_cap = box(0.054, 0.054, 0.016, at=(-0.105, 0.055, 0.355)) | bevel(vertical, 0.005, segs=1)
-_hall_ridge = box(0.240, 0.024, 0.018, at=(-0.038, 0.0, 0.326)) | bevel(vertical, 0.004, segs=1)
+def house_ridge(w, hw, hr, eave=0.009) = box(w + 2 * eave + 0.003, 0.011, 0.009, at=(0, 0, hw + hr + 0.001)) | bevel(vertical, 0.002, segs=1)
+
+def hipped_tower(w, d, hw, hr, eave=0.010) = union([box(w, d, hw, z0=0) | bevel(vertical, 0.005, segs=1), loft([(hw - 0.006, [(-w/2 - eave, -d/2 - eave), (w/2 + eave, -d/2 - eave), (w/2 + eave, d/2 + eave), (-w/2 - eave, d/2 + eave)]), (hw + 0.006, [(-w/2 - eave, -d/2 - eave), (w/2 + eave, -d/2 - eave), (w/2 + eave, d/2 + eave), (-w/2 - eave, d/2 + eave)]), (hw + hr, [(-w/4, -0.008), (w/4, -0.008), (w/4, 0.008), (-w/4, 0.008)])], segs=8)])
+
+# --- Wider circular stepped stone plinth (r=0.160, diameter 0.320) & front terrace ---
+_base_disc = cyl(0.160, 0.022, segs=44, z0=0) | bevel(top_rim, 0.006, segs=2)
+_base_lip = cyl(0.148, 0.018, segs=40, z0=0.018) | bevel(top_rim, 0.005, segs=2)
+
+# Gentle stepped citadel hillside mound supporting the cathedral & tiered town
+_terrace_1 = cyl(0.136, 0.034, segs=30, z0=0.022) | scale(1.02, 0.96, 1.0) | move(0.0, 0.010, 0) | bevel(top_rim, 0.012, segs=2)
+_terrace_2 = cyl(0.102, 0.044, segs=22, z0=0.030) | scale(1.06, 0.88, 1.0) | move(0.012, 0.024, 0) | bevel(top_rim, 0.012, segs=2)
+
+# Neat sculpted stone staircase climbing up the front-right rim
+_stairs = [
+  box(0.042, 0.016, 0.012, at=(0.044, -0.128, 0.024)) | rot(0, 0, 20),
+  box(0.040, 0.016, 0.016, at=(0.038, -0.114, 0.031)) | rot(0, 0, 20),
+  box(0.038, 0.016, 0.020, at=(0.032, -0.100, 0.039)) | rot(0, 0, 20),
+  box(0.036, 0.016, 0.022, at=(0.026, -0.086, 0.047)) | rot(0, 0, 20),
+  box(0.034, 0.016, 0.024, at=(0.020, -0.072, 0.055)) | rot(0, 0, 20),
+]
+
+# Low curved perimeter parapet along front edge
+_parapet_l = box(0.044, 0.014, 0.024, at=(-0.036, -0.124, 0.038)) | rot(0, 0, -14) | bevel(vertical, 0.003, segs=1)
+_parapet_r = box(0.038, 0.014, 0.024, at=( 0.092, -0.098, 0.038)) | rot(0, 0,  42) | bevel(vertical, 0.003, segs=1)
+
+# --- GRAND CATHEDRAL / ABBEY CHURCH ("великий храм") spanning the right & upper flank ---
+_cath_rot = -26
+_cath_x = 0.028
+_cath_y = 0.024
+_cath_z = 0.054
+
+# Long cathedral nave + polygonal Gothic apse + rear cross-transept + twin hipped abbey towers
+_nave = gable_house(0.162, 0.082, 0.122, 0.064, 0.008)
+_apse_wall = cyl(0.043, 0.122, segs=6, z0=0) | move(0.081, 0, 0)
+_apse_roof = cone(0.049, 0.008, 0.060, segs=6) | move(0.081, 0, 0.152)
+_transept = gable_house(0.062, 0.064, 0.116, 0.058, 0.007) | rot(0, 0, 90) | move(-0.010, 0.042, 0)
+_tower_a = hipped_tower(0.078, 0.072, 0.212, 0.054, 0.009) | move(-0.046, 0.008, 0)
+_tower_b = hipped_tower(0.072, 0.070, 0.226, 0.054, 0.009) | move(-0.102, 0.012, 0)
+
+_cath_primary = union([_nave, _apse_wall, _apse_roof, _transept, _tower_a, _tower_b]) | rot(0, 0, _cath_rot) | move(_cath_x, _cath_y, _cath_z)
+
+# Grounded cathedral crypt foundation + Gothic buttresses + tall lancet windows + abbey belfry trims
+_cath_crypt = union([
+  box(0.168, 0.088, 0.042, z0=-0.034) | bevel(vertical, 0.004, segs=1),
+  cyl(0.046, 0.042, segs=6, z0=-0.034) | move(0.081, 0, 0),
+])
+_buttresses_f = [box(0.011, 0.016, 0.116, at=(x, -0.044, 0.058)) for x in [-0.020, 0.014, 0.048, 0.080]]
+_buttresses_b = [box(0.011, 0.016, 0.116, at=(x,  0.044, 0.058)) for x in [0.022, 0.054, 0.080]]
+_lancets_f = [box(0.013, 0.010, 0.066, at=(x, -0.040, 0.074)) for x in [-0.003, 0.031, 0.064]]
+_lancets_b = [box(0.013, 0.010, 0.066, at=(x,  0.040, 0.074)) for x in [0.038, 0.066]]
+_apse_lancets = [
+  box(0.010, 0.013, 0.066, at=(0.121,  0.000, 0.074)),
+  box(0.011, 0.011, 0.066, at=(0.102, -0.033, 0.074)) | rot(0, 0, 30),
+  box(0.011, 0.011, 0.066, at=(0.102,  0.033, 0.074)) | rot(0, 0, -30),
+]
+_belfry_wins = [
+  box(0.013, 0.010, 0.024, at=(-0.064, -0.035, 0.182)),
+  box(0.013, 0.010, 0.024, at=(-0.046, -0.035, 0.182)),
+  box(0.013, 0.010, 0.024, at=(-0.028, -0.035, 0.182)),
+  box(0.013, 0.010, 0.024, at=(-0.118, -0.033, 0.196)),
+  box(0.013, 0.010, 0.024, at=(-0.090, -0.033, 0.196)),
+  box(0.013, 0.010, 0.024, at=(-0.060,  0.043, 0.182)),
+  box(0.013, 0.010, 0.024, at=(-0.034,  0.043, 0.182)),
+  box(0.013, 0.010, 0.024, at=(-0.114,  0.045, 0.196)),
+  box(0.013, 0.010, 0.024, at=(-0.088,  0.045, 0.196)),
+]
+_tower_collars = [
+  box(0.088, 0.082, 0.012, at=(-0.046, 0.008, 0.208)) | bevel(vertical, 0.004, segs=1),
+  box(0.082, 0.080, 0.012, at=(-0.102, 0.012, 0.222)) | bevel(vertical, 0.004, segs=1),
+  box(0.044, 0.012, 0.010, at=(-0.046, 0.008, 0.268)),
+  box(0.040, 0.012, 0.010, at=(-0.102, 0.012, 0.282)),
+]
+_cath_trim = union([
+  _cath_crypt,
+  house_ridge(0.162, 0.122, 0.064, 0.008),
+  box(0.012, 0.012, 0.022, at=(0.081, 0.0, 0.188)),
+] + _buttresses_f + _buttresses_b + _lancets_f + _lancets_b + _apse_lancets + _belfry_wins + _tower_collars) | rot(0, 0, _cath_rot) | move(_cath_x, _cath_y, _cath_z)
+
+# --- TIERED MEDIEVAL TOWNHOUSES cascading down the front-left flank below the cathedral ---
+_t1x = -0.026
+_t1y = -0.042
+_t1z = 0.054
+_t1_rot = 64
+_t1_p = gable_house(0.074, 0.056, 0.074, 0.056, 0.007) | rot(0, 0, _t1_rot) | move(_t1x, _t1y, _t1z)
+_t1_trim = union([
+  house_ridge(0.074, 0.074, 0.056, 0.007),
+  box(0.010, 0.016, 0.026, at=( 0.035,  0.000, 0.016)),
+  box(0.010, 0.013, 0.014, at=( 0.035, -0.013, 0.048)),
+  box(0.010, 0.013, 0.014, at=( 0.035,  0.013, 0.048)),
+  box(0.014, 0.010, 0.014, at=( 0.008, -0.027, 0.046)),
+  box(0.014, 0.010, 0.014, at=(-0.016, -0.027, 0.046)),
+]) | rot(0, 0, _t1_rot) | move(_t1x, _t1y, _t1z)
+
+_t2x = -0.074
+_t2y = -0.050
+_t2z = 0.046
+_t2_rot = 52
+_t2_p = gable_house(0.070, 0.054, 0.066, 0.052, 0.007) | rot(0, 0, _t2_rot) | move(_t2x, _t2y, _t2z)
+_t2_trim = union([
+  house_ridge(0.070, 0.066, 0.052, 0.007),
+  box(0.010, 0.015, 0.024, at=( 0.033,  0.000, 0.015)),
+  box(0.010, 0.012, 0.013, at=( 0.033, -0.013, 0.044)),
+  box(0.010, 0.012, 0.013, at=( 0.033,  0.013, 0.044)),
+  box(0.013, 0.010, 0.014, at=( 0.000, -0.026, 0.042)),
+]) | rot(0, 0, _t2_rot) | move(_t2x, _t2y, _t2z)
+
+_t3x = -0.096
+_t3y = 0.004
+_t3z = 0.054
+_t3_rot = 22
+_t3_p = gable_house(0.072, 0.056, 0.086, 0.056, 0.007) | rot(0, 0, _t3_rot) | move(_t3x, _t3y, _t3z)
+_t3_trim = union([
+  house_ridge(0.072, 0.086, 0.056, 0.007),
+  box(0.010, 0.014, 0.016, at=(-0.035, -0.012, 0.054)),
+  box(0.010, 0.014, 0.016, at=(-0.035,  0.014, 0.054)),
+  box(0.014, 0.010, 0.016, at=(-0.012, -0.027, 0.056)),
+  box(0.014, 0.010, 0.016, at=( 0.014, -0.027, 0.056)),
+]) | rot(0, 0, _t3_rot) | move(_t3x, _t3y, _t3z)
+
+_t4x = 0.014
+_t4y = -0.068
+_t4z = 0.044
+_t4_rot = 72
+_t4_p = gable_house(0.060, 0.046, 0.054, 0.044, 0.006) | rot(0, 0, _t4_rot) | move(_t4x, _t4y, _t4z)
+_t4_trim = union([
+  house_ridge(0.060, 0.054, 0.044, 0.006),
+  box(0.010, 0.014, 0.022, at=( 0.029,  0.000, 0.014)),
+  box(0.010, 0.012, 0.013, at=( 0.029,  0.000, 0.038)),
+]) | rot(0, 0, _t4_rot) | move(_t4x, _t4y, _t4z)
 
 player_trim = union([
-  _plinth, _portal, _buttress_l, _buttress_r,
-  _belfry_collar, _belfry_crown, _spire_finial, _spire_orb,
-  _chimney, _chimney_cap, _hall_ridge,
-]) | mat("player_trim", color=(0.76, 0.72, 0.66), metallic=0.04, roughness=0.65)
+  _base_disc, _base_lip, _terrace_1, _terrace_2,
+  _parapet_l, _parapet_r,
+  _cath_trim, _t1_trim, _t2_trim, _t3_trim, _t4_trim,
+] + _stairs)
+  | mat("player_trim", color=(0.76, 0.72, 0.66), metallic=0.04, roughness=0.66)
 
-# Main guildhall wing
-_hall = box(0.235, 0.205, 0.175, at=(-0.032, 0.0, 0.115)) | bevel(vertical, 0.012, segs=2)
-_hall_roof = loft([
-  (0.195, [(-0.158, -0.125), (0.088, -0.125), (0.088, 0.125), (-0.158, 0.125)]),
-  (0.212, [(-0.158, -0.125), (0.088, -0.125), (0.088, 0.125), (-0.158, 0.125)]),
-  (0.324, [(-0.158, -0.012), (0.088, -0.012), (0.088, 0.012), (-0.158, 0.012)]),
-], segs=16)
-
-# Side transept gable facing front (-Y_sculta)
-_transept = box(0.105, 0.065, 0.165, at=(-0.055, -0.092, 0.110)) | bevel(vertical, 0.008, segs=2)
-_transept_roof = loft([
-  (0.185, [(-0.114, -0.130), (0.004, -0.130), (0.004, -0.020), (-0.114, -0.020)]),
-  (0.200, [(-0.114, -0.130), (0.004, -0.130), (0.004, -0.020), (-0.114, -0.020)]),
-  (0.275, [(-0.062, -0.130), (-0.048, -0.130), (-0.048, -0.020), (-0.062, -0.020)]),
-], segs=16)
-
-# Tall bell tower + steep Gothic spire on +X side
-_tower = box(0.132, 0.132, 0.355, at=(0.072, 0.0, 0.205)) | bevel(vertical, 0.010, segs=2)
-_spire = cone(0.098, 0.008, 0.102, segs=4) | rot(0, 0, 45) | move(0.072, 0.0, 0.435)
-
-player_primary = union([_hall, _hall_roof, _transept, _transept_roof, _tower, _spire])
-  | mat("player_primary", color=(0.95, 0.95, 0.95), metallic=0.02, roughness=0.48)
+player_primary = union([_cath_primary, _t1_p, _t2_p, _t3_p, _t4_p])
+  | mat("player_primary", color=(0.95, 0.95, 0.95), metallic=0.02, roughness=0.46)

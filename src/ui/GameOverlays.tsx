@@ -1,17 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowLeftRight,
   BookOpen,
   Check,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Home,
   Minus,
   Plus,
   RotateCcw,
+  Settings,
   Trophy,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import {
@@ -35,12 +36,15 @@ import {
   getPlayerDisplayName,
   PLAYER_COLOR_STYLES,
 } from './MainMenu.tsx';
+import { SettingsPanel } from './SettingsPanel.tsx';
 
 interface GameOverlaysProps {
   activeDevModal: 'year_of_plenty' | 'monopoly' | null;
   onCloseDevModal: () => void;
   pauseMenuOpen: boolean;
   onClosePauseMenu: () => void;
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
 }
 
 function createZeroBundle(): ResourceBundle {
@@ -52,23 +56,23 @@ export function GameOverlays({
   onCloseDevModal,
   pauseMenuOpen,
   onClosePauseMenu,
+  isFullscreen,
+  onToggleFullscreen,
 }: GameOverlaysProps): React.JSX.Element | null {
   const gameState = useGameStore((s) => s.gameState);
   const locale = useGameStore((s) => s.locale);
-  const muted = useGameStore((s) => s.muted);
   const incomingBotTrade = useGameStore((s) => s.incomingBotTrade);
   const stealNotice = useGameStore((s) => s.stealNotice);
   const dispatchHumanAction = useGameStore((s) => s.dispatchHumanAction);
   const respondToIncomingBotTrade = useGameStore((s) => s.respondToIncomingBotTrade);
   const startNewGame = useGameStore((s) => s.startNewGame);
   const returnToMenu = useGameStore((s) => s.returnToMenu);
-  const setLocale = useGameStore((s) => s.setLocale);
-  const toggleMute = useGameStore((s) => s.toggleMute);
 
   const [discardBundle, setDiscardBundle] = useState<ResourceBundle>(createZeroBundle);
   const [yopSelected, setYopSelected] = useState<ResourceType[]>([]);
   const [monopolyResource, setMonopolyResource] = useState<ResourceType>('lumber');
   const [pauseCostsOpen, setPauseCostsOpen] = useState(false);
+  const [pauseView, setPauseView] = useState<'main' | 'settings'>('main');
 
   const human = gameState?.players.find((p) => p.isHuman) ?? null;
 
@@ -79,6 +83,7 @@ export function GameOverlays({
   useEffect(() => {
     if (!pauseMenuOpen) {
       setPauseCostsOpen(false);
+      setPauseView('main');
     }
   }, [pauseMenuOpen]);
 
@@ -351,7 +356,7 @@ export function GameOverlays({
                     {resLabel}
                   </span>
                 </div>
-                <div className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold text-[#5A4E44]">
+                <div className="mt-1 flex items-center gap-1.5 text-[0.611rem] font-semibold text-[#5A4E44]">
                   {otherStyle && (
                     <span
                       className="h-2.5 w-2.5 shrink-0 rounded-full border"
@@ -393,7 +398,7 @@ export function GameOverlays({
                       {t('trade.incomingTitle')}
                     </span>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8CBB8]/70 bg-[#F4ECDC]/85 px-2 py-0.5 text-[11px] font-bold text-[#2C241E]">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8CBB8]/70 bg-[#F4ECDC]/85 px-2 py-0.5 text-[0.611rem] font-bold text-[#2C241E]">
                     <span
                       className="h-2.5 w-2.5 rounded-full border"
                       style={{
@@ -407,13 +412,13 @@ export function GameOverlays({
 
                 <div className="space-y-1.5 rounded-xl border border-[#D8CBB8]/65 bg-[#F8F1E4]/85 p-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="text-[11px] font-bold text-[#C8433A]">
+                    <span className="text-[0.611rem] font-bold text-[#C8433A]">
                       {t('trade.youGive')}:
                     </span>
                     <ResourceBundlePills bundle={incomingBotTrade.want} locale={locale} />
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="text-[11px] font-bold text-[#2F6343]">
+                    <span className="text-[0.611rem] font-bold text-[#2F6343]">
                       {t('trade.youWant')}:
                     </span>
                     <ResourceBundlePills bundle={incomingBotTrade.give} locale={locale} />
@@ -471,7 +476,7 @@ export function GameOverlays({
                         <div className="text-xs font-bold text-[#2C241E]">
                           {t(meta.labelKey)}
                         </div>
-                        <div className="tabular-nums text-[11px] text-[#6E6155]">
+                        <div className="tabular-nums text-[0.611rem] text-[#6E6155]">
                           {maxOwned}
                         </div>
                       </div>
@@ -640,11 +645,11 @@ export function GameOverlays({
                       <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
                         <ResourceCardFace resource={res} className="h-full w-full" />
                       </div>
-                      <span className="mt-1 truncate text-[11px] font-bold text-[#2C241E]">
+                      <span className="mt-1 truncate text-[0.611rem] font-bold text-[#2C241E]">
                         {t(meta.labelKey)}
                       </span>
                     </button>
-                    <span className="tabular-nums text-[10px] text-[#6E6155]">
+                    <span className="tabular-nums text-[0.556rem] text-[#6E6155]">
                       {gameState.bank[res]}
                     </span>
                     {picked > 0 && (
@@ -656,7 +661,7 @@ export function GameOverlays({
                             setYopSelected((prev) => prev.filter((_, i) => i !== idx));
                           }
                         }}
-                        className="mt-1 cursor-pointer rounded-md bg-[#2F6343] px-2 py-0.5 text-[10px] font-bold text-white"
+                        className="mt-1 cursor-pointer rounded-md bg-[#2F6343] px-2 py-0.5 text-[0.556rem] font-bold text-white"
                       >
                         ×{picked}
                       </button>
@@ -749,7 +754,7 @@ export function GameOverlays({
                     <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
                       <ResourceCardFace resource={res} className="h-full w-full" />
                     </div>
-                    <span className="mt-1.5 truncate text-[11px] font-bold text-[#2C241E]">
+                    <span className="mt-1.5 truncate text-[0.611rem] font-bold text-[#2C241E]">
                       {t(meta.labelKey)}
                     </span>
                   </button>
@@ -791,14 +796,32 @@ export function GameOverlays({
           onClick={onClosePauseMenu}
         >
           <section
-            aria-label={t('menu.pauseTitle')}
+            aria-label={
+              pauseView === 'settings' ? t('controls.settings') : t('menu.pauseTitle')
+            }
             onClick={(e) => e.stopPropagation()}
             className="paper-modal paper-scroll animate-soft-in max-h-[90vh] w-full max-w-sm overflow-y-auto rounded-3xl p-6"
           >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-[#2C241E]">
-                {t('menu.pauseTitle')}
-              </h2>
+            <div className="flex items-center justify-between gap-2">
+              {pauseView === 'settings' ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPauseView('main')}
+                    aria-label={t('controls.back')}
+                    className="cursor-pointer rounded-xl p-1.5 text-[#6E6155] transition-colors hover:bg-[#EFE5D2] hover:text-[#2C241E]"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                  </button>
+                  <h2 className="text-lg font-bold text-[#2C241E]">
+                    {t('controls.settings')}
+                  </h2>
+                </div>
+              ) : (
+                <h2 className="text-lg font-bold text-[#2C241E]">
+                  {t('menu.pauseTitle')}
+                </h2>
+              )}
               <button
                 type="button"
                 onClick={onClosePauseMenu}
@@ -809,139 +832,126 @@ export function GameOverlays({
               </button>
             </div>
 
-            <div className="mt-4 space-y-2.5">
-              <button
-                type="button"
-                onClick={onClosePauseMenu}
-                className="paper-btn-forest w-full cursor-pointer rounded-2xl px-4 py-2.5 text-sm font-bold"
-              >
-                {t('menu.resumeGame')}
-              </button>
-
-              {/* Building Costs expandable section inside menu */}
-              <div>
+            {pauseView === 'settings' ? (
+              <div className="animate-soft-in mt-4">
+                <SettingsPanel
+                  isFullscreen={isFullscreen}
+                  onToggleFullscreen={onToggleFullscreen}
+                />
+              </div>
+            ) : (
+              <div className="mt-4 space-y-2.5">
                 <button
                   type="button"
-                  onClick={() => setPauseCostsOpen((v) => !v)}
-                  aria-expanded={pauseCostsOpen}
+                  onClick={onClosePauseMenu}
+                  className="paper-btn-forest w-full cursor-pointer rounded-2xl px-4 py-2.5 text-sm font-bold"
+                >
+                  {t('menu.resumeGame')}
+                </button>
+
+                {/* Building Costs expandable section inside menu */}
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setPauseCostsOpen((v) => !v)}
+                    aria-expanded={pauseCostsOpen}
+                    className="paper-btn-secondary flex w-full cursor-pointer items-center justify-between rounded-2xl px-4 py-2.5 text-sm font-bold"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <BookOpen className="h-4 w-4 text-[#C8922E]" />
+                      <span>{t('costs.title')}</span>
+                    </span>
+                    {pauseCostsOpen ? (
+                      <ChevronUp className="h-4 w-4 text-[#6E6155]" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-[#6E6155]" />
+                    )}
+                  </button>
+
+                  {pauseCostsOpen && (
+                    <div className="animate-soft-in mt-2 rounded-2xl border border-[#D8CBB8]/75 bg-[#FAF4E8]/90 p-3">
+                      <ul className="space-y-2.5">
+                        {(
+                          [
+                            { id: 'road', titleKey: 'piece.road', costKey: 'costs.road' },
+                            {
+                              id: 'settlement',
+                              titleKey: 'piece.settlement',
+                              costKey: 'costs.settlement',
+                              vpCount: 1,
+                            },
+                            {
+                              id: 'city',
+                              titleKey: 'piece.city',
+                              costKey: 'costs.city',
+                              vpCount: 2,
+                            },
+                            {
+                              id: 'dev_card',
+                              titleKey: 'piece.devCard',
+                              costKey: 'costs.devCard',
+                            },
+                          ] as const
+                        ).map((item) => (
+                          <li
+                            key={item.id}
+                            className="border-b border-[#D8CBB8]/45 pb-2 last:border-b-0 last:pb-0"
+                          >
+                            <div className="flex items-center justify-between text-xs font-bold text-[#2C241E]">
+                              <span>{t(item.titleKey)}</span>
+                              {'vpCount' in item && item.vpCount && (
+                                <span className="rounded-md bg-[#2F6343]/12 px-1.5 py-0.5 text-[0.556rem] font-bold text-[#2F6343]">
+                                  +{t('hud.vpShort', { count: item.vpCount })}
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1.5">
+                              <ResourceBundlePills
+                                bundle={BUILDING_COSTS[item.id]}
+                                locale={locale}
+                              />
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setPauseView('settings')}
                   className="paper-btn-secondary flex w-full cursor-pointer items-center justify-between rounded-2xl px-4 py-2.5 text-sm font-bold"
                 >
                   <span className="inline-flex items-center gap-2">
-                    <BookOpen className="h-4 w-4 text-[#C8922E]" />
-                    <span>{t('costs.title')}</span>
+                    <Settings className="h-4 w-4 text-[#6E6155]" />
+                    <span>{t('controls.settings')}</span>
                   </span>
-                  {pauseCostsOpen ? (
-                    <ChevronUp className="h-4 w-4 text-[#6E6155]" />
-                  ) : (
-                    <ChevronDown className="h-4 w-4 text-[#6E6155]" />
-                  )}
+                  <ChevronRight className="h-4 w-4 text-[#6E6155]" />
                 </button>
 
-                {pauseCostsOpen && (
-                  <div className="animate-soft-in mt-2 rounded-2xl border border-[#D8CBB8]/75 bg-[#FAF4E8]/90 p-3">
-                    <ul className="space-y-2.5">
-                      {(
-                        [
-                          { id: 'road', titleKey: 'piece.road', costKey: 'costs.road' },
-                          {
-                            id: 'settlement',
-                            titleKey: 'piece.settlement',
-                            costKey: 'costs.settlement',
-                            vpCount: 1,
-                          },
-                          {
-                            id: 'city',
-                            titleKey: 'piece.city',
-                            costKey: 'costs.city',
-                            vpCount: 2,
-                          },
-                          {
-                            id: 'dev_card',
-                            titleKey: 'piece.devCard',
-                            costKey: 'costs.devCard',
-                          },
-                        ] as const
-                      ).map((item) => (
-                        <li
-                          key={item.id}
-                          className="border-b border-[#D8CBB8]/45 pb-2 last:border-b-0 last:pb-0"
-                        >
-                          <div className="flex items-center justify-between text-xs font-bold text-[#2C241E]">
-                            <span>{t(item.titleKey)}</span>
-                            {'vpCount' in item && item.vpCount && (
-                              <span className="rounded-md bg-[#2F6343]/12 px-1.5 py-0.5 text-[10px] font-bold text-[#2F6343]">
-                                +{t('hud.vpShort', { count: item.vpCount })}
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-1.5">
-                            <ResourceBundlePills
-                              bundle={BUILDING_COSTS[item.id]}
-                              locale={locale}
-                            />
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                <button
+                  type="button"
+                  onClick={handleRestartSameConfig}
+                  className="paper-btn-secondary flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  <span>{t('menu.restartGame')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClosePauseMenu();
+                    returnToMenu();
+                  }}
+                  className="paper-btn-secondary flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold"
+                >
+                  <Home className="h-4 w-4" />
+                  <span>{t('menu.backToMenu')}</span>
+                </button>
               </div>
-
-              <button
-                type="button"
-                onClick={handleRestartSameConfig}
-                className="paper-btn-secondary flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold"
-              >
-                <RotateCcw className="h-4 w-4" />
-                <span>{t('menu.restartGame')}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  onClosePauseMenu();
-                  returnToMenu();
-                }}
-                className="paper-btn-secondary flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold"
-              >
-                <Home className="h-4 w-4" />
-                <span>{t('menu.backToMenu')}</span>
-              </button>
-            </div>
-
-            <div className="mt-4 flex items-center justify-between border-t border-[#D8CBB8]/65 pt-4">
-              <button
-                type="button"
-                onClick={toggleMute}
-                className="paper-btn-secondary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
-              >
-                {muted ? (
-                  <VolumeX className="h-3.5 w-3.5 text-[#C8433A]" />
-                ) : (
-                  <Volume2 className="h-3.5 w-3.5" />
-                )}
-                <span>
-                  {muted ? t('controls.unmuteTooltip') : t('controls.muteTooltip')}
-                </span>
-              </button>
-
-              <div className="inline-flex rounded-xl border border-[#D8CBB8] bg-[#F2E9D8] p-0.5 text-xs font-bold">
-                {(['ua', 'en'] as const).map((lang) => (
-                  <button
-                    key={lang}
-                    type="button"
-                    onClick={() => setLocale(lang)}
-                    className={`cursor-pointer rounded-lg px-2.5 py-1 uppercase ${
-                      locale === lang
-                        ? 'bg-[#2C241E] text-[#FCF8F0]'
-                        : 'text-[#6E6155]'
-                    }`}
-                  >
-                    {lang}
-                  </button>
-                ))}
-              </div>
-            </div>
+            )}
           </section>
         </div>
       )}

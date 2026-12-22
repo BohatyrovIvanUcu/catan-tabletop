@@ -15,6 +15,12 @@ export interface SoundEngine {
   play(id: SoundId): void;
   setMuted(muted: boolean): void;
   isMuted(): boolean;
+  setSfxVolume(volume: number): void;
+  getSfxVolume(): number;
+  setMusicVolume(volume: number): void;
+  getMusicVolume(): number;
+  startMusic(): void;
+  stopMusic(): void;
 }
 
 export interface SoundEngineStorage {
@@ -24,13 +30,45 @@ export interface SoundEngineStorage {
 
 export interface SoundEngineOptions {
   storage?: SoundEngineStorage | null;
+  tracks?: readonly string[];
 }
 
+export const DEFAULT_SFX_VOLUME = 0.8;
+export const DEFAULT_MUSIC_VOLUME = 0.35;
+
+export const MUSIC_TRACKS = [
+  '/audio/chill_lofi.mp3',
+  '/audio/a_cup_of_tea.mp3',
+  '/audio/bartender.mp3',
+] as const;
+
 const MUTE_STORAGE_KEY = 'catan.audio.muted';
+const SFX_VOLUME_STORAGE_KEY = 'catan.audio.sfxVolume';
+const MUSIC_VOLUME_STORAGE_KEY = 'catan.audio.musicVolume';
+const MUSIC_MAX_GAIN = 0.75;
+
+function clampVolume(value: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return fallback;
+  }
+  return Math.min(1, Math.max(0, Math.round(value * 100) / 100));
+}
+
+function computeMusicElementVolume(volume: number): number {
+  const clamped = clampVolume(volume, 0);
+  if (clamped <= 0) {
+    return 0;
+  }
+  return Math.min(1, Math.pow(clamped, 1.4) * MUSIC_MAX_GAIN);
+}
 
 function getDefaultStorage(): SoundEngineStorage | null {
   try {
-    if (typeof globalThis !== 'undefined' && 'localStorage' in globalThis && globalThis.localStorage) {
+    if (
+      typeof globalThis !== 'undefined' &&
+      'localStorage' in globalThis &&
+      globalThis.localStorage
+    ) {
       return globalThis.localStorage;
     }
   } catch {
@@ -40,6 +78,7 @@ function getDefaultStorage(): SoundEngineStorage | null {
 }
 
 type AudioContextConstructor = new () => AudioContext;
+type HtmlAudioConstructor = new (src?: string) => HTMLAudioElement;
 
 function resolveAudioContextConstructor(): AudioContextConstructor | null {
   if (typeof window === 'undefined') {
@@ -52,8 +91,19 @@ function resolveAudioContextConstructor(): AudioContextConstructor | null {
   return win.AudioContext ?? win.webkitAudioContext ?? null;
 }
 
+function resolveHtmlAudioConstructor(): HtmlAudioConstructor | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  const win = window as unknown as {
+    Audio?: HtmlAudioConstructor;
+  };
+  return typeof win.Audio === 'function' ? win.Audio : null;
+}
+
 function playTone(
   ctx: AudioContext,
+  destination: AudioNode,
   startTime: number,
   duration: number,
   startFreq: number,
@@ -74,7 +124,7 @@ function playTone(
   gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(destination);
 
   osc.start(startTime);
   osc.stop(startTime + duration + 0.01);
@@ -82,6 +132,7 @@ function playTone(
 
 function playNoiseBurst(
   ctx: AudioContext,
+  destination: AudioNode,
   startTime: number,
   duration: number,
   filterType: BiquadFilterType,
@@ -111,13 +162,13 @@ function playNoiseBurst(
 
   source.connect(filter);
   filter.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(destination);
 
   source.start(startTime);
   source.stop(startTime + duration + 0.01);
 }
 
-function synthesizeSound(ctx: AudioContext, id: SoundId): void {
+function synthesizeSound(ctx: AudioContext, destination: AudioNode, id: SoundId): void {
   const now = ctx.currentTime;
 
   switch (id) {
@@ -126,65 +177,74 @@ function synthesizeSound(ctx: AudioContext, id: SoundId): void {
       offsets.forEach((offset, idx) => {
         const t = now + offset;
         const decay = 1 - idx * 0.14;
-        playNoiseBurst(ctx, t, 0.035, 'bandpass', 1100 + idx * 160, 2.2, 0.18 * decay);
-        playTone(ctx, t, 0.04, 240 - idx * 18, 95, 0.16 * decay, 'triangle');
+        playNoiseBurst(
+          ctx,
+          destination,
+          t,
+          0.035,
+          'bandpass',
+          1100 + idx * 160,
+          2.2,
+          0.18 * decay,
+        );
+        playTone(ctx, destination, t, 0.04, 240 - idx * 18, 95, 0.16 * decay, 'triangle');
       });
       break;
     }
     case 'placeSettlement': {
-      playTone(ctx, now, 0.11, 175, 72, 0.28, 'triangle');
-      playNoiseBurst(ctx, now, 0.03, 'lowpass', 700, 1.0, 0.12);
+      playTone(ctx, destination, now, 0.11, 175, 72, 0.28, 'triangle');
+      playNoiseBurst(ctx, destination, now, 0.03, 'lowpass', 700, 1.0, 0.12);
       break;
     }
     case 'placeCity': {
-      playTone(ctx, now, 0.14, 145, 58, 0.3, 'triangle');
-      playTone(ctx, now + 0.035, 0.14, 290, 140, 0.16, 'sine');
-      playNoiseBurst(ctx, now, 0.04, 'lowpass', 650, 1.0, 0.14);
+      playTone(ctx, destination, now, 0.14, 145, 58, 0.3, 'triangle');
+      playTone(ctx, destination, now + 0.035, 0.14, 290, 140, 0.16, 'sine');
+      playNoiseBurst(ctx, destination, now, 0.04, 'lowpass', 650, 1.0, 0.14);
       break;
     }
     case 'placeRoad': {
-      playTone(ctx, now, 0.075, 250, 115, 0.2, 'triangle');
-      playNoiseBurst(ctx, now, 0.022, 'bandpass', 950, 1.4, 0.09);
+      playTone(ctx, destination, now, 0.075, 250, 115, 0.2, 'triangle');
+      playNoiseBurst(ctx, destination, now, 0.022, 'bandpass', 950, 1.4, 0.09);
       break;
     }
     case 'cardRustle': {
-      playNoiseBurst(ctx, now, 0.095, 'bandpass', 2400, 1.8, 0.14);
-      playNoiseBurst(ctx, now + 0.03, 0.07, 'highpass', 3200, 0.9, 0.07);
+      playNoiseBurst(ctx, destination, now, 0.095, 'bandpass', 2400, 1.8, 0.14);
+      playNoiseBurst(ctx, destination, now + 0.03, 0.07, 'highpass', 3200, 0.9, 0.07);
       break;
     }
     case 'cardSteal': {
       // Crisp card flick + playful ascending double-ping ("pilin-pilin")
-      playNoiseBurst(ctx, now, 0.06, 'bandpass', 2600, 1.8, 0.11);
-      playTone(ctx, now + 0.02, 0.14, 659.25, 783.99, 0.16, 'triangle');
-      playTone(ctx, now + 0.11, 0.24, 987.77, 1046.5, 0.17, 'sine');
+      playNoiseBurst(ctx, destination, now, 0.06, 'bandpass', 2600, 1.8, 0.11);
+      playTone(ctx, destination, now + 0.02, 0.14, 659.25, 783.99, 0.16, 'triangle');
+      playTone(ctx, destination, now + 0.11, 0.24, 987.77, 1046.5, 0.17, 'sine');
       break;
     }
     case 'tradeChime': {
-      playTone(ctx, now, 0.26, 523.25, 523.25, 0.16, 'sine');
-      playTone(ctx, now + 0.07, 0.32, 659.25, 659.25, 0.16, 'sine');
+      playTone(ctx, destination, now, 0.26, 523.25, 523.25, 0.16, 'sine');
+      playTone(ctx, destination, now + 0.07, 0.32, 659.25, 659.25, 0.16, 'sine');
       break;
     }
     case 'robberMove': {
-      playTone(ctx, now, 0.22, 115, 48, 0.28, 'sine');
-      playNoiseBurst(ctx, now, 0.08, 'lowpass', 340, 1.2, 0.14);
+      playTone(ctx, destination, now, 0.22, 115, 48, 0.28, 'sine');
+      playNoiseBurst(ctx, destination, now, 0.08, 'lowpass', 340, 1.2, 0.14);
       break;
     }
     case 'awardGain': {
       const notes = [523.25, 659.25, 783.99];
       notes.forEach((freq, idx) => {
-        playTone(ctx, now + idx * 0.075, 0.28, freq, freq, 0.15, 'triangle');
+        playTone(ctx, destination, now + idx * 0.075, 0.28, freq, freq, 0.15, 'triangle');
       });
       break;
     }
     case 'victoryFanfare': {
       const chord = [523.25, 659.25, 783.99, 1046.5];
       chord.forEach((freq, idx) => {
-        playTone(ctx, now + idx * 0.09, 0.55, freq, freq, 0.16, 'triangle');
+        playTone(ctx, destination, now + idx * 0.09, 0.55, freq, freq, 0.16, 'triangle');
       });
       break;
     }
     case 'uiClick': {
-      playTone(ctx, now, 0.028, 620, 310, 0.09, 'sine');
+      playTone(ctx, destination, now, 0.028, 620, 310, 0.09, 'sine');
       break;
     }
   }
@@ -192,6 +252,7 @@ function synthesizeSound(ctx: AudioContext, id: SoundId): void {
 
 export function createSoundEngine(options: SoundEngineOptions = {}): SoundEngine {
   const storage = options.storage !== undefined ? options.storage : getDefaultStorage();
+  const tracks = options.tracks ?? MUSIC_TRACKS;
 
   const readPersistedMute = (): boolean => {
     if (!storage) {
@@ -204,12 +265,54 @@ export function createSoundEngine(options: SoundEngineOptions = {}): SoundEngine
     }
   };
 
-  let muted = readPersistedMute();
-  let ctx: AudioContext | null = null;
+  const readPersistedVolume = (key: string, fallback: number): number => {
+    if (!storage) {
+      return fallback;
+    }
+    try {
+      const raw = storage.getItem(key);
+      if (raw === null) {
+        return fallback;
+      }
+      return clampVolume(Number(raw), fallback);
+    } catch {
+      return fallback;
+    }
+  };
 
-  const ensureContext = (): AudioContext | null => {
-    if (ctx) {
-      return ctx;
+  const persistValue = (key: string, value: string): void => {
+    if (!storage) {
+      return;
+    }
+    try {
+      storage.setItem(key, value);
+    } catch {
+      // Ignore storage write errors
+    }
+  };
+
+  let muted = readPersistedMute();
+  let sfxVolume = readPersistedVolume(SFX_VOLUME_STORAGE_KEY, DEFAULT_SFX_VOLUME);
+  let musicVolume = readPersistedVolume(MUSIC_VOLUME_STORAGE_KEY, DEFAULT_MUSIC_VOLUME);
+
+  let ctx: AudioContext | null = null;
+  let sfxGain: GainNode | null = null;
+
+  let musicAudio: HTMLAudioElement | null = null;
+  let musicWanted = false;
+  let currentTrackIndex = 0;
+  let consecutiveTrackErrors = 0;
+  let unlockListenersAttached = false;
+
+  const syncSfxGain = (): void => {
+    if (sfxGain) {
+      sfxGain.gain.value = muted ? 0 : sfxVolume;
+    }
+  };
+
+  const ensureContext = (): { audioCtx: AudioContext; masterGain: GainNode } | null => {
+    if (ctx && sfxGain) {
+      return { audioCtx: ctx, masterGain: sfxGain };
     }
     const Ctor = resolveAudioContextConstructor();
     if (!Ctor) {
@@ -217,26 +320,158 @@ export function createSoundEngine(options: SoundEngineOptions = {}): SoundEngine
     }
     try {
       ctx = new Ctor();
-      return ctx;
+      sfxGain = ctx.createGain();
+      syncSfxGain();
+      sfxGain.connect(ctx.destination);
+      return { audioCtx: ctx, masterGain: sfxGain };
+    } catch {
+      ctx = null;
+      sfxGain = null;
+      return null;
+    }
+  };
+
+  const handleUserGestureUnlock = (): void => {
+    removeUnlockListeners();
+    syncMusicPlayback();
+  };
+
+  const attachUnlockListeners = (): void => {
+    if (
+      unlockListenersAttached ||
+      typeof window === 'undefined' ||
+      typeof window.addEventListener !== 'function'
+    ) {
+      return;
+    }
+    unlockListenersAttached = true;
+    window.addEventListener('pointerdown', handleUserGestureUnlock, { passive: true });
+    window.addEventListener('keydown', handleUserGestureUnlock, { passive: true });
+  };
+
+  const removeUnlockListeners = (): void => {
+    if (
+      !unlockListenersAttached ||
+      typeof window === 'undefined' ||
+      typeof window.removeEventListener !== 'function'
+    ) {
+      return;
+    }
+    unlockListenersAttached = false;
+    window.removeEventListener('pointerdown', handleUserGestureUnlock);
+    window.removeEventListener('keydown', handleUserGestureUnlock);
+  };
+
+  const advanceTrack = (): void => {
+    if (!musicAudio || tracks.length === 0) {
+      return;
+    }
+    currentTrackIndex = (currentTrackIndex + 1) % tracks.length;
+    musicAudio.src = tracks[currentTrackIndex];
+    syncMusicPlayback(true);
+  };
+
+  const ensureMusicAudio = (): HTMLAudioElement | null => {
+    if (musicAudio) {
+      return musicAudio;
+    }
+    if (tracks.length === 0) {
+      return null;
+    }
+    const AudioCtor = resolveHtmlAudioConstructor();
+    if (!AudioCtor) {
+      return null;
+    }
+    try {
+      const audio = new AudioCtor(tracks[currentTrackIndex]);
+      audio.preload = 'auto';
+      audio.loop = tracks.length === 1;
+      audio.volume = computeMusicElementVolume(musicVolume);
+
+      if (typeof audio.addEventListener === 'function') {
+        audio.addEventListener('ended', () => {
+          consecutiveTrackErrors = 0;
+          advanceTrack();
+        });
+        audio.addEventListener('playing', () => {
+          consecutiveTrackErrors = 0;
+          removeUnlockListeners();
+        });
+        audio.addEventListener('error', () => {
+          consecutiveTrackErrors += 1;
+          if (consecutiveTrackErrors < tracks.length && musicWanted && !muted && musicVolume > 0) {
+            advanceTrack();
+          }
+        });
+      }
+
+      musicAudio = audio;
+      return audio;
     } catch {
       return null;
     }
   };
 
-  return {
-    play(id: SoundId): void {
-      if (muted) {
+  const syncMusicPlayback = (forcePlay = false): void => {
+    const shouldPlay = musicWanted && !muted && musicVolume > 0 && tracks.length > 0;
+    if (!shouldPlay) {
+      removeUnlockListeners();
+      if (musicAudio) {
+        try {
+          musicAudio.volume = 0;
+          musicAudio.pause();
+        } catch {
+          // Keep audio pause strictly non-fatal
+        }
+      }
+      return;
+    }
+
+    const audio = ensureMusicAudio();
+    if (!audio) {
+      return;
+    }
+
+    try {
+      audio.volume = computeMusicElementVolume(musicVolume);
+      if (!forcePlay && audio.paused === false) {
         return;
       }
-      const audioCtx = ensureContext();
-      if (!audioCtx) {
+      const playResult = audio.play();
+      if (playResult && typeof playResult.then === 'function') {
+        void playResult
+          .then(() => {
+            removeUnlockListeners();
+          })
+          .catch(() => {
+            if (musicWanted && !muted && musicVolume > 0) {
+              attachUnlockListeners();
+            }
+          });
+      }
+    } catch {
+      if (musicWanted && !muted && musicVolume > 0) {
+        attachUnlockListeners();
+      }
+    }
+  };
+
+  return {
+    play(id: SoundId): void {
+      if (muted || sfxVolume <= 0) {
+        return;
+      }
+      const ensured = ensureContext();
+      if (!ensured) {
         return;
       }
       try {
+        const { audioCtx, masterGain } = ensured;
+        syncSfxGain();
         if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
           void audioCtx.resume().catch(() => {});
         }
-        synthesizeSound(audioCtx, id);
+        synthesizeSound(audioCtx, masterGain, id);
       } catch {
         // Keep audio playback strictly non-fatal
       }
@@ -244,14 +479,9 @@ export function createSoundEngine(options: SoundEngineOptions = {}): SoundEngine
 
     setMuted(nextMuted: boolean): void {
       muted = Boolean(nextMuted);
-      if (!storage) {
-        return;
-      }
-      try {
-        storage.setItem(MUTE_STORAGE_KEY, muted ? 'true' : 'false');
-      } catch {
-        // Ignore storage write errors
-      }
+      persistValue(MUTE_STORAGE_KEY, muted ? 'true' : 'false');
+      syncSfxGain();
+      syncMusicPlayback();
     },
 
     isMuted(): boolean {
@@ -259,6 +489,43 @@ export function createSoundEngine(options: SoundEngineOptions = {}): SoundEngine
         muted = readPersistedMute();
       }
       return muted;
+    },
+
+    setSfxVolume(volume: number): void {
+      sfxVolume = clampVolume(volume, DEFAULT_SFX_VOLUME);
+      persistValue(SFX_VOLUME_STORAGE_KEY, String(sfxVolume));
+      syncSfxGain();
+    },
+
+    getSfxVolume(): number {
+      if (storage) {
+        sfxVolume = readPersistedVolume(SFX_VOLUME_STORAGE_KEY, DEFAULT_SFX_VOLUME);
+      }
+      return sfxVolume;
+    },
+
+    setMusicVolume(volume: number): void {
+      musicVolume = clampVolume(volume, DEFAULT_MUSIC_VOLUME);
+      persistValue(MUSIC_VOLUME_STORAGE_KEY, String(musicVolume));
+      syncMusicPlayback();
+    },
+
+    getMusicVolume(): number {
+      if (storage) {
+        musicVolume = readPersistedVolume(MUSIC_VOLUME_STORAGE_KEY, DEFAULT_MUSIC_VOLUME);
+      }
+      return musicVolume;
+    },
+
+    startMusic(): void {
+      musicWanted = true;
+      consecutiveTrackErrors = 0;
+      syncMusicPlayback();
+    },
+
+    stopMusic(): void {
+      musicWanted = false;
+      syncMusicPlayback();
     },
   };
 }

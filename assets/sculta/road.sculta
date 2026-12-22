@@ -1,30 +1,62 @@
-# Cobblestone & timber-curbed road segment aligned along X axis
-# Length 0.62, width 0.112, height 0.068, resting at z0 = 0
+# Stylized miniature cobblestone & stone-walled medieval road segment aligned along X
+# Length 0.620, width 0.118, height 0.072 (arched crest), resting at z0 = 0
 
-# Stone bed & beveled side curbs
-_bed = box(0.620, 0.112, 0.032, z0=0) | bevel(vertical, 0.012, segs=2)
-_curb_n = box(0.580, 0.016, 0.028, at=(0, 0.046, 0.036)) | bevel(vertical, 0.005, segs=1)
-_curb_s = box(0.580, 0.016, 0.028, at=(0, -0.046, 0.036)) | bevel(vertical, 0.005, segs=1)
-_bollard_posts = [
-  cyl(0.011, 0.042, segs=10, at=(x, -0.046, 0.034)) for x in [-0.26, 0.0, 0.26]
-] + [
-  cyl(0.011, 0.042, segs=10, at=(x, 0.046, 0.034)) for x in [-0.26, 0.0, 0.26]
+# Rounded-end stone foundation bed (capsule-like ends nest cleanly into round village/city bases)
+_bed_core = box(0.508, 0.112, 0.024, z0=0) | bevel(top_rim, 0.004, segs=1)
+_bed_end_l = cyl(0.056, 0.024, segs=22, z0=0) | move(-0.254, 0, 0) | bevel(top_rim, 0.004, segs=1)
+_bed_end_r = cyl(0.056, 0.024, segs=22, z0=0) | move( 0.254, 0, 0) | bevel(top_rim, 0.004, segs=1)
+
+# Sculpted arched low stone parapet walls along both edges (taller in the middle like a stone causeway)
+_curb_segs = [
+  box(0.165, 0.015, 0.032, at=(-0.175,  0.047, 0.030)) | bevel(vertical, 0.004, segs=1),
+  box(0.165, 0.015, 0.032, at=(-0.175, -0.047, 0.030)) | bevel(vertical, 0.004, segs=1),
+  box(0.190, 0.016, 0.040, at=( 0.0,    0.047, 0.035)) | bevel(vertical, 0.004, segs=1),
+  box(0.190, 0.016, 0.040, at=( 0.0,   -0.047, 0.035)) | bevel(vertical, 0.004, segs=1),
+  box(0.165, 0.015, 0.032, at=( 0.175,  0.047, 0.030)) | bevel(vertical, 0.004, segs=1),
+  box(0.165, 0.015, 0.032, at=( 0.175, -0.047, 0.030)) | bevel(vertical, 0.004, segs=1),
 ]
 
-player_trim = union([_bed, _curb_n, _curb_s] + _bollard_posts)
-  | mat("player_trim", color=(0.76, 0.72, 0.66), metallic=0.04, roughness=0.68)
+# Stone buttress piers + rounded capstones along both sides
+_pier_xs = [-0.246, -0.092, 0.092, 0.246]
+_piers_n = [box(0.025, 0.019, 0.044, at=(x,  0.048, 0.033)) | bevel(vertical, 0.005, segs=1) for x in _pier_xs]
+_piers_s = [box(0.025, 0.019, 0.044, at=(x, -0.048, 0.033)) | bevel(vertical, 0.005, segs=1) for x in _pier_xs]
+_caps_n = [sphere(0.010, segs=12, at=(x,  0.048, 0.056)) for x in [-0.246, 0.246]]
+_caps_s = [sphere(0.010, segs=12, at=(x, -0.048, 0.056)) for x in [-0.246, 0.246]]
 
-# Cambered player-colored cobblestone spine + raised paving blocks
-_spine = loft([
-  (0.024, [(-0.295, -0.038), (0.295, -0.038), (0.295, 0.038), (-0.295, 0.038)]),
-  (0.056, [(-0.285, -0.034), (0.285, -0.034), (0.285, 0.034), (-0.285, 0.034)]),
-  (0.066, [(-0.275, -0.020), (0.275, -0.020), (0.275, 0.020), (-0.275, 0.020)]),
-], segs=16)
+# Center low bridge-like coping piers
+_mid_n = box(0.032, 0.020, 0.048, at=(0.0,  0.048, 0.038)) | bevel(vertical, 0.005, segs=1)
+_mid_s = box(0.032, 0.020, 0.048, at=(0.0, -0.048, 0.038)) | bevel(vertical, 0.005, segs=1)
 
-_cobbles = [
-  box(0.056, 0.052, 0.014, at=(-0.232 + i * 0.077, 0, 0.062)) | bevel(vertical, 0.006, segs=1)
-  for i in range(7)
-]
+# --- Player-colored cambered cobblestone roadway spine ---
+# Straight core ends cleanly inside the rounded cylinder caps (zero sharp corner overhang)
+_spine_mid = loft([
+  (0.020, [(-0.254, -0.039), (0.254, -0.039), (0.254, 0.039), (-0.254, 0.039)]),
+  (0.045, [(-0.254, -0.036), (0.254, -0.036), (0.254, 0.036), (-0.254, 0.036)]),
+  (0.055, [(-0.246, -0.028), (0.246, -0.028), (0.246, 0.028), (-0.246, 0.028)]),
+], segs=12)
+_spine_crown = loft([
+  (0.044, [(-0.180, -0.032), (0.180, -0.032), (0.180, 0.032), (-0.180, 0.032)]),
+  (0.060, [(-0.140, -0.026), (0.140, -0.026), (0.140, 0.026), (-0.140, 0.026)]),
+], segs=12)
+_spine_end_l = cyl(0.039, 0.036, segs=18, z0=0.018) | move(-0.254, 0, 0) | bevel(top_rim, 0.009, segs=2)
+_spine_end_r = cyl(0.039, 0.036, segs=18, z0=0.018) | move( 0.254, 0, 0) | bevel(top_rim, 0.009, segs=2)
 
-player_primary = union([_spine] + _cobbles)
-  | mat("player_primary", color=(0.95, 0.95, 0.95), metallic=0.02, roughness=0.48)
+# Staggered double-row running-bond rounded flagstones following the gentle arch
+def arch_z(x) = 0.062 - 0.14 * x * x
+
+_stones_a = [box(0.064, 0.032, 0.014, at=(x,  0.017, arch_z(x))) | bevel(vertical, 0.008, segs=2) | rot(0, 0, ((i % 2) * 2 - 1) * 2.5) for (i, x) in [(0, -0.212), (1, -0.128), (2, -0.042), (3, 0.042), (4, 0.128), (5, 0.212)]]
+_stones_b = [box(0.062, 0.032, 0.014, at=(x, -0.017, arch_z(x))) | bevel(vertical, 0.008, segs=2) | rot(0, 0, ((i % 2) * 2 - 1) * -2.5) for (i, x) in [(0, -0.170), (1, -0.085), (2, 0.000), (3, 0.085), (4, 0.170)]]
+_stone_end_l = box(0.046, 0.034, 0.012, at=(-0.254, -0.004, 0.052)) | bevel(vertical, 0.008, segs=2)
+_stone_end_r = box(0.046, 0.034, 0.012, at=( 0.254,  0.004, 0.052)) | bevel(vertical, 0.008, segs=2)
+
+player_trim = union([
+  _bed_core, _bed_end_l, _bed_end_r,
+  _mid_n, _mid_s,
+] + _curb_segs + _piers_n + _piers_s + _caps_n + _caps_s)
+  | mat("player_trim", color=(0.76, 0.72, 0.66), metallic=0.04, roughness=0.66)
+
+player_primary = union([
+  _spine_mid, _spine_crown, _spine_end_l, _spine_end_r,
+  _stone_end_l, _stone_end_r,
+] + _stones_a + _stones_b)
+  | mat("player_primary", color=(0.95, 0.95, 0.95), metallic=0.02, roughness=0.46)

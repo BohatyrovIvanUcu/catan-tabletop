@@ -1,16 +1,11 @@
 import React from 'react';
 import {
-  Camera,
   Crown,
-  Gauge,
   Layers,
-  Maximize2,
   Menu,
-  Minimize2,
   Route,
   Shield,
-  Volume2,
-  VolumeX,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { getTotalResourceCount, getVisibleVP } from '../engine/rules.ts';
@@ -20,8 +15,6 @@ import { useGameStore } from '../store/gameStore.ts';
 import { getPlayerDisplayName, PLAYER_COLOR_STYLES } from './MainMenu.tsx';
 
 interface TopBarProps {
-  isFullscreen: boolean;
-  onToggleFullscreen: () => void;
   onOpenPauseMenu: () => void;
 }
 
@@ -94,20 +87,11 @@ function getPhaseText(
 }
 
 export function TopBar({
-  isFullscreen,
-  onToggleFullscreen,
   onOpenPauseMenu,
 }: TopBarProps): React.JSX.Element | null {
   const gameState = useGameStore((s) => s.gameState);
   const locale = useGameStore((s) => s.locale);
-  const cameraPreset = useGameStore((s) => s.cameraPreset);
-  const botSpeed = useGameStore((s) => s.botSpeed);
-  const muted = useGameStore((s) => s.muted);
   const interactionMode = useGameStore((s) => s.interactionMode);
-  const setCameraPreset = useGameStore((s) => s.setCameraPreset);
-  const setBotSpeed = useGameStore((s) => s.setBotSpeed);
-  const toggleMute = useGameStore((s) => s.toggleMute);
-  const setLocale = useGameStore((s) => s.setLocale);
   const setInteractionMode = useGameStore((s) => s.setInteractionMode);
 
   if (!gameState) return null;
@@ -135,9 +119,9 @@ export function TopBar({
       gameState.phase === 'ROAD_BUILDING');
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-20 grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 p-3 sm:gap-3 sm:p-4">
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-20 grid grid-cols-[1fr_minmax(0,auto)_1fr] items-start gap-2 p-3 sm:gap-3 sm:p-4">
       {/* Top-Left: Unified Opponents Scoreboard Panel */}
-      <div className="paper-glass pointer-events-auto inline-flex items-stretch divide-x divide-[#D8CBB8]/70 overflow-hidden rounded-2xl">
+      <div className="paper-glass pointer-events-auto inline-flex items-stretch justify-self-start divide-x divide-[#D8CBB8]/70 overflow-hidden rounded-2xl">
         {opponents.map((bot, botIdx) => {
           const colorStyle = PLAYER_COLOR_STYLES[bot.color];
           const isActive =
@@ -145,6 +129,7 @@ export function TopBar({
           const visibleVp = getVisibleVP(gameState, bot.id);
           const vpPercent = Math.min(100, (visibleVp / 10) * 100);
           const handCount = getTotalResourceCount(bot.resources);
+          const devCardCount = bot.devCards.length;
           const isDiscardRisk = handCount > 7;
           const roadLen = gameState.longestRoadLengths[bot.id] ?? 0;
           const hasLongestRoad = gameState.longestRoadHolder === bot.id;
@@ -168,7 +153,7 @@ export function TopBar({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border text-[11px] font-black shadow-xs ${
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border text-[0.611rem] font-black shadow-xs ${
                       bot.color === 'white' ? 'text-[#2C241E]' : 'text-[#FFFDF9]'
                     }`}
                     style={{
@@ -189,12 +174,12 @@ export function TopBar({
                 >
                   <Crown className="h-3 w-3 text-[#F2C95D]" />
                   <span>{visibleVp}</span>
-                  <span className="text-[10px] font-semibold text-[#D8CBB8]/80">/10</span>
+                  <span className="text-[0.556rem] font-semibold text-[#D8CBB8]/80">/10</span>
                 </div>
               </div>
 
-              {/* Row 2: High-Contrast Tactical Chips (Hand / Knights / Road) */}
-              <div className="flex items-center gap-1 text-[11px] font-bold">
+              {/* Row 2: High-Contrast Tactical Chips (Hand / Unrevealed Dev Cards / Knights / Road) */}
+              <div className="flex items-center gap-1 text-[0.611rem] font-bold">
                 <span
                   className={`tabular-nums inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${
                     isDiscardRisk
@@ -205,6 +190,18 @@ export function TopBar({
                 >
                   <Layers className="h-3 w-3 shrink-0" />
                   {handCount}
+                </span>
+
+                <span
+                  className={`tabular-nums inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${
+                    devCardCount > 0
+                      ? 'border-[#3E5888]/45 bg-[#2A3F6E]/12 text-[#263C6B]'
+                      : 'border-[#D8CBB8]/60 bg-[#F7F1E4]/70 text-[#6E6155]'
+                  }`}
+                  title={t('hud.unrevealedDevCards', { count: devCardCount })}
+                >
+                  <Sparkles className="h-3 w-3 shrink-0" />
+                  {devCardCount}
                 </span>
 
                 <span
@@ -221,7 +218,7 @@ export function TopBar({
                 >
                   <Shield className="h-3 w-3 shrink-0" />
                   {bot.playedKnights}
-                  {hasLargestArmy && <span className="text-[9px] font-black">+2</span>}
+                  {hasLargestArmy && <span className="text-[0.5rem] font-black">+2</span>}
                 </span>
 
                 <span
@@ -238,7 +235,7 @@ export function TopBar({
                 >
                   <Route className="h-3 w-3 shrink-0" />
                   {roadLen}
-                  {hasLongestRoad && <span className="text-[9px] font-black">+2</span>}
+                  {hasLongestRoad && <span className="text-[0.5rem] font-black">+2</span>}
                 </span>
               </div>
 
@@ -274,17 +271,17 @@ export function TopBar({
             <div className="truncate text-xs font-extrabold text-[#2C241E]">
               {phaseTitle}
             </div>
-            <div className="line-clamp-2 text-[11px] leading-snug text-[#5A4E44]">
+            <div className="line-clamp-2 text-[0.611rem] leading-snug text-[#5A4E44]">
               {phaseHint}
             </div>
           </div>
 
           {showDicePill && gameState.diceRoll && (
             <div className="ml-0.5 flex shrink-0 items-center gap-1 rounded-xl border border-[#D8CBB8] bg-[#F7EFE0]/95 px-2 py-1 text-xs font-extrabold tabular-nums shadow-xs">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#C8433A] text-[11px] font-black text-white shadow-xs">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#C8433A] text-[0.611rem] font-black text-white shadow-xs">
                 {gameState.diceRoll[0]}
               </span>
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#E5B83B] text-[11px] font-black text-[#2C241E] shadow-xs">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#E5B83B] text-[0.611rem] font-black text-[#2C241E] shadow-xs">
                 {gameState.diceRoll[1]}
               </span>
               <span className="pl-0.5 text-xs font-black text-[#2C241E]">
@@ -306,115 +303,16 @@ export function TopBar({
         </div>
       </div>
 
-      {/* Top-Right: Unified Quick Controls Panel */}
-      <div className="paper-glass pointer-events-auto inline-flex shrink-0 items-center gap-0.5 justify-self-end rounded-2xl p-1 text-xs font-semibold">
-        {/* Camera Preset */}
-        <div
-          title={t('controls.cameraTooltip')}
-          className="inline-flex items-center gap-0.5"
-        >
-          <Camera className="mx-1.5 h-3.5 w-3.5 text-[#6E6155]" />
-          <button
-            type="button"
-            onClick={() => setCameraPreset('table45')}
-            className={`cursor-pointer rounded-xl px-2 py-1.5 transition-colors ${
-              cameraPreset === 'table45'
-                ? 'bg-[#2C241E] text-[#FCF8F0]'
-                : 'text-[#6E6155] hover:bg-[#EFE5D2]/80 hover:text-[#2C241E]'
-            }`}
-          >
-            {t('controls.cameraTable')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setCameraPreset('top')}
-            className={`cursor-pointer rounded-xl px-2 py-1.5 transition-colors ${
-              cameraPreset === 'top'
-                ? 'bg-[#2C241E] text-[#FCF8F0]'
-                : 'text-[#6E6155] hover:bg-[#EFE5D2]/80 hover:text-[#2C241E]'
-            }`}
-          >
-            {t('controls.cameraTop')}
-          </button>
-        </div>
-
-        <span className="h-5 w-px bg-[#D8CBB8]/75" aria-hidden="true" />
-
-        {/* Bot Speed */}
-        <div
-          title={t('controls.speedTooltip')}
-          className="inline-flex items-center gap-0.5 tabular-nums"
-        >
-          <Gauge className="mx-1 h-3.5 w-3.5 text-[#6E6155]" />
-          {([1, 2] as const).map((spd) => (
-            <button
-              key={spd}
-              type="button"
-              onClick={() => setBotSpeed(spd)}
-              className={`cursor-pointer rounded-xl px-2 py-1.5 transition-colors ${
-                botSpeed === spd
-                  ? 'bg-[#2C241E] text-[#FCF8F0]'
-                  : 'text-[#6E6155] hover:bg-[#EFE5D2]/80 hover:text-[#2C241E]'
-              }`}
-            >
-              {spd === 1 ? t('controls.speed1x') : t('controls.speed2x')}
-            </button>
-          ))}
-        </div>
-
-        <span className="h-5 w-px bg-[#D8CBB8]/75" aria-hidden="true" />
-
-        {/* Mute */}
-        <button
-          type="button"
-          onClick={toggleMute}
-          aria-label={muted ? t('controls.unmuteTooltip') : t('controls.muteTooltip')}
-          title={muted ? t('controls.unmuteTooltip') : t('controls.muteTooltip')}
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl text-[#2C241E] transition-colors hover:bg-[#EFE5D2]/80"
-        >
-          {muted ? <VolumeX className="h-4 w-4 text-[#C8433A]" /> : <Volume2 className="h-4 w-4" />}
-        </button>
-
-        {/* Language */}
-        <button
-          type="button"
-          onClick={() => setLocale(locale === 'ua' ? 'en' : 'ua')}
-          title={t('controls.languageTooltip')}
-          className="h-7 cursor-pointer rounded-xl px-2 text-xs font-bold uppercase text-[#2C241E] transition-colors hover:bg-[#EFE5D2]/80"
-        >
-          {locale}
-        </button>
-
-        {/* Fullscreen */}
-        <button
-          type="button"
-          onClick={onToggleFullscreen}
-          aria-label={
-            isFullscreen ? t('controls.fullscreenExit') : t('controls.fullscreenEnter')
-          }
-          title={
-            isFullscreen ? t('controls.fullscreenExit') : t('controls.fullscreenEnter')
-          }
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl text-[#2C241E] transition-colors hover:bg-[#EFE5D2]/80"
-        >
-          {isFullscreen ? (
-            <Minimize2 className="h-3.5 w-3.5" />
-          ) : (
-            <Maximize2 className="h-3.5 w-3.5" />
-          )}
-        </button>
-
-        {/* Pause / Menu */}
-        <button
-          type="button"
-          onClick={onOpenPauseMenu}
-          aria-label={t('controls.menuTooltip')}
-          title={t('controls.menuTooltip')}
-          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl text-[#2C241E] transition-colors hover:bg-[#EFE5D2]/80"
-        >
-          <Menu className="h-4 w-4" />
-        </button>
-      </div>
+      {/* Top-Right: Menu & Settings Trigger */}
+      <button
+        type="button"
+        onClick={onOpenPauseMenu}
+        aria-label={t('controls.menuTooltip')}
+        title={t('controls.menuTooltip')}
+        className="paper-glass pointer-events-auto flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center justify-self-end rounded-2xl text-[#2C241E] transition-colors hover:bg-[#EFE5D2]/90"
+      >
+        <Menu className="h-5 w-5" />
+      </button>
     </header>
   );
 }

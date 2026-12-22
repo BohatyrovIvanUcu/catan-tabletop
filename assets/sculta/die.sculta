@@ -1,33 +1,40 @@
-# Beveled 0.36x0.36x0.36 tabletop die centered at (0,0,0) with carved recessed pips 1..6
+# Rounded 0.36x0.36x0.36 tabletop die centered at (0,0,0) with large smooth recessed pips 1..6
 # Sculta Z-up -> glTF Y-up: (x, y, z)_sculta -> (x, z, -y)_gltf
 # Face mapping (opposite faces sum to 7):
 #   +Y_gltf = 1 (+Z_sculta)   -Y_gltf = 6 (-Z_sculta)
 #   +Z_gltf = 2 (-Y_sculta)   -Z_gltf = 5 (+Y_sculta)
 #   +X_gltf = 3 (+X_sculta)   -X_gltf = 4 (-X_sculta)
 
-d_off = 0.086
-c_cut = 0.192
-r_cut = 0.030
-c_pip = 0.152
-r_pip = 0.020
+d_off = 0.082
+# Body cavity cutter: opening radius 0.0345 at z=0.180, depth 0.0172 (bottom at z=0.1628)
+r_cut = 0.0432
+c_cut = 0.2060
+
+# Concave painted pip liner cup tucked 0.0005 below the face (top at z=0.1795, bottom at z=0.1605)
+# Dish has shallower curvature (r=0.052) matching the ~0.0340 opening at z=0.1795
+# and sitting +0.0015..+0.0040 in front of die_body's cavity wall everywhere inside the bowl
+r_pip_outer = 0.0354
+h_pip_outer = 0.0190
+z_pip_mid = 0.1700
+r_pip_dish = 0.0520
+c_pip_dish = 0.21884
+
+# Face-aligned spherical cutters so latitude rings are concentric to every face (smooth circular rims)
+_sph_z = sphere(r_cut, segs=40, rings=24)
+_sph_y = _sph_z | rot(90, 0, 0)
+_sph_x = _sph_z | rot(0, 90, 0)
 
 # +Z_sculta (+Y_gltf): 1
 _cut_pz = [(0, 0, c_cut)]
-_pip_pz = [(0, 0, c_pip)]
 
 # -Z_sculta (-Y_gltf): 6
 _cut_nz = [
   (-d_off, -d_off, -c_cut), (-d_off, 0, -c_cut), (-d_off, d_off, -c_cut),
   ( d_off, -d_off, -c_cut), ( d_off, 0, -c_cut), ( d_off, d_off, -c_cut),
 ]
-_pip_nz = [
-  (-d_off, -d_off, -c_pip), (-d_off, 0, -c_pip), (-d_off, d_off, -c_pip),
-  ( d_off, -d_off, -c_pip), ( d_off, 0, -c_pip), ( d_off, d_off, -c_pip),
-]
 
 # -Y_sculta (+Z_gltf): 2
 _cut_ny = [(-d_off, -c_cut, d_off), (d_off, -c_cut, -d_off)]
-_pip_ny = [(-d_off, -c_pip, d_off), (d_off, -c_pip, -d_off)]
 
 # +Y_sculta (-Z_gltf): 5
 _cut_py = [
@@ -35,33 +42,51 @@ _cut_py = [
   (-d_off, c_cut, -d_off), (-d_off, c_cut, d_off),
   ( d_off, c_cut, -d_off), ( d_off, c_cut, d_off),
 ]
-_pip_py = [
-  (0, c_pip, 0),
-  (-d_off, c_pip, -d_off), (-d_off, c_pip, d_off),
-  ( d_off, c_pip, -d_off), ( d_off, c_pip, d_off),
-]
 
 # +X_sculta (+X_gltf): 3
 _cut_px = [(c_cut, -d_off, -d_off), (c_cut, 0, 0), (c_cut, d_off, d_off)]
-_pip_px = [(c_pip, -d_off, -d_off), (c_pip, 0, 0), (c_pip, d_off, d_off)]
 
 # -X_sculta (-X_gltf): 4
 _cut_nx = [
   (-c_cut, -d_off, -d_off), (-c_cut, -d_off, d_off),
   (-c_cut,  d_off, -d_off), (-c_cut,  d_off, d_off),
 ]
-_pip_nx = [
-  (-c_pip, -d_off, -d_off), (-c_pip, -d_off, d_off),
-  (-c_pip,  d_off, -d_off), (-c_pip,  d_off, d_off),
-]
-
-_all_cuts = _cut_pz + _cut_nz + _cut_ny + _cut_py + _cut_px + _cut_nx
-_all_pips = _pip_pz + _pip_nz + _pip_ny + _pip_py + _pip_px + _pip_nx
 
 die_body = box(0.36, 0.36, 0.36)
-  | bevel(all, 0.024, segs=3)
-  | cut(sphere(r_cut, segs=16), at=_all_cuts)
-  | mat("die_body", color=(0.94, 0.92, 0.88), metallic=0.02, roughness=0.36)
+  | bevel(all, 0.064, segs=8)
+  | cut(_sph_z, at=_cut_pz + _cut_nz)
+  | cut(_sph_y, at=_cut_ny + _cut_py)
+  | cut(_sph_x, at=_cut_px + _cut_nx)
+  | smooth(angle=55)
+  | mat("die_body", color=(0.78, 0.12, 0.12), metallic=0.04, roughness=0.22)
 
-die_pips = union([sphere(r_pip, segs=14, at=p) for p in _all_pips])
-  | mat("die_pips", color=(0.14, 0.12, 0.11), metallic=0.05, roughness=0.55)
+# Reusable smooth concave pip cup facing +Z
+_cup_pz = cyl(r_pip_outer, h_pip_outer, segs=40, at=(0, 0, z_pip_mid))
+  | cut(sphere(r_pip_dish, segs=40, rings=24, at=(0, 0, c_pip_dish)))
+  | smooth(angle=55)
+
+_cup_nz = _cup_pz | rot(180, 0, 0)
+_cup_ny = _cup_pz | rot(90, 0, 0)
+_cup_py = _cup_pz | rot(-90, 0, 0)
+_cup_px = _cup_pz | rot(0, 90, 0)
+_cup_nx = _cup_pz | rot(0, -90, 0)
+
+_pips_pz = [_cup_pz]
+_pips_nz = [
+  _cup_nz | move(-d_off, -d_off, 0), _cup_nz | move(-d_off, 0, 0), _cup_nz | move(-d_off, d_off, 0),
+  _cup_nz | move( d_off, -d_off, 0), _cup_nz | move( d_off, 0, 0), _cup_nz | move( d_off, d_off, 0),
+]
+_pips_ny = [_cup_ny | move(-d_off, 0, d_off), _cup_ny | move(d_off, 0, -d_off)]
+_pips_py = [
+  _cup_py,
+  _cup_py | move(-d_off, 0, -d_off), _cup_py | move(-d_off, 0, d_off),
+  _cup_py | move( d_off, 0, -d_off), _cup_py | move( d_off, 0, d_off),
+]
+_pips_px = [_cup_px | move(0, -d_off, -d_off), _cup_px, _cup_px | move(0, d_off, d_off)]
+_pips_nx = [
+  _cup_nx | move(0, -d_off, -d_off), _cup_nx | move(0, -d_off, d_off),
+  _cup_nx | move(0,  d_off, -d_off), _cup_nx | move(0,  d_off, d_off),
+]
+
+die_pips = union(_pips_pz + _pips_nz + _pips_ny + _pips_py + _pips_px + _pips_nx)
+  | mat("die_pips", color=(0.96, 0.82, 0.10), metallic=0.02, roughness=0.30)

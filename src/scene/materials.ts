@@ -93,9 +93,9 @@ export function getDieBodyMaterial(variant: 'red' | 'yellow'): THREE.MeshStandar
   }
   const mat = new THREE.MeshStandardMaterial({
     name: `die_body_${variant}`,
-    color: new THREE.Color(variant === 'red' ? '#C8433A' : '#E5B83B'),
-    roughness: 0.36,
-    metalness: 0.02,
+    color: new THREE.Color(variant === 'red' ? '#C81E1E' : '#F5CF1B'),
+    roughness: 0.22,
+    metalness: 0.04,
   });
   dieBodyCache.set(variant, mat);
   return mat;
@@ -108,8 +108,8 @@ export function getDiePipsMaterial(variant: 'red' | 'yellow'): THREE.MeshStandar
   }
   const mat = new THREE.MeshStandardMaterial({
     name: `die_pips_${variant}`,
-    color: new THREE.Color(variant === 'red' ? '#F8F2E4' : '#2C221A'),
-    roughness: 0.52,
+    color: new THREE.Color(variant === 'red' ? '#F5D01A' : '#C81E1E'),
+    roughness: 0.30,
     metalness: 0.02,
   });
   diePipsCache.set(variant, mat);

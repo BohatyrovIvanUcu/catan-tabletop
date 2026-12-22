@@ -1,9 +1,10 @@
-# Hexagonal coastal sea frame surrounding the 19 pointy-top Catan hexes
-# Flat-top outer frame (R=5.95) matching Kosmos board silhouette with ample water margin for harbors
-# Water surface at z = 0.09 (y_gltf = 0.09), beveled wood rim
-# Exact 19 pointy-top hex cutouts at x = sqrt(3)*(q + r/2), y_sculta = -1.5*r
+# Organic multi-layered coastal sea frame surrounding the 19 pointy-top Catan hexes
+# Deep ocean -> sweeping turquoise shallows -> white surf foam & wave crests -> wet & dry scalloped sandy beaches -> granite coastal boulders
+# Flat-top outer frame (R=5.95), exact 19 pointy-top hex cutouts at x = sqrt(3)*(q + r/2), y_sculta = -1.5*r
 
 _hex_cut = cyl(0.995, 0.80, segs=6, z0=-0.20) | rot(0, 0, 30)
+_rim_clip = cyl(5.46, 0.80, segs=6, z0=-0.20)
+
 _centers = [
   (sqrt(3) * (q - 1.0), 3.0, 0.0) for q in range(0, 3)
 ] + [
@@ -16,24 +17,214 @@ _centers = [
   (sqrt(3) * (q + 1.0), -3.0, 0.0) for q in range(-2, 1)
 ]
 
-# Recessed water plane at z = 0.09 (flat-top outer hex)
-_water_outer = cyl(5.65, 0.09, segs=6, z0=0)
+# Non-harbor coastal edges (21): (seed_idx, mx, my, nx, ny, tang_deg)
+_c_edges = [
+  ( 0, -1.299,  3.750,  0.500,  0.866, 150),
+  ( 1, -0.433,  3.750, -0.500,  0.866,  30),
+  ( 2,  1.299,  3.750, -0.500,  0.866,  30),
+  ( 3,  2.165,  3.750,  0.500,  0.866, 150),
+  ( 4, -2.598,  3.000, -1.000,  0.000,  90),
+  ( 5,  2.598,  3.000,  1.000,  0.000,  90),
+  ( 6, -3.031,  2.250, -0.500,  0.866,  30),
+  ( 7,  3.464,  1.500,  1.000,  0.000,  90),
+  ( 8, -3.897,  0.750, -0.500,  0.866,  30),
+  ( 9,  3.897,  0.750,  0.500,  0.866, 150),
+  (10, -4.330,  0.000, -1.000,  0.000,  90),
+  (11, -3.897, -0.750, -0.500, -0.866, 150),
+  (12,  3.897, -0.750,  0.500, -0.866,  30),
+  (13,  3.464, -1.500,  1.000,  0.000,  90),
+  (14, -3.031, -2.250, -0.500, -0.866, 150),
+  (15, -2.598, -3.000, -1.000,  0.000,  90),
+  (16,  2.598, -3.000,  1.000,  0.000,  90),
+  (17, -1.299, -3.750,  0.500, -0.866,  30),
+  (18, -0.433, -3.750, -0.500, -0.866, 150),
+  (19,  0.433, -3.750,  0.500, -0.866,  30),
+  (20,  2.165, -3.750,  0.500, -0.866,  30),
+]
+
+# Harbor coastal edges (9): sleeker low beach strips so twin wooden piers & sailboats have crisp open water
+_h_edges = [
+  (-2.165,  3.750, -0.500,  0.866,  30),
+  ( 0.433,  3.750,  0.500,  0.866, 150),
+  ( 3.031,  2.250,  0.500,  0.866, 150),
+  (-3.464,  1.500, -1.000,  0.000,  90),
+  ( 4.330,  0.000,  1.000,  0.000,  90),
+  (-3.464, -1.500, -1.000,  0.000,  90),
+  ( 3.031, -2.250,  0.500, -0.866,  30),
+  (-2.165, -3.750, -0.500, -0.866, 150),
+  ( 1.299, -3.750, -0.500, -0.866, 150),
+]
+
+# 6 concave coastal bays free of harbors (wide sweeping curved beaches & rocky outcrops)
+_free_bays = [
+  (-0.866,  3.500,  0.000,  1.000,   0),
+  (-2.598,  2.500, -0.866,  0.500,  60),
+  ( 3.464,  1.000,  0.866,  0.500, 120),
+  ( 3.464, -1.000,  0.866, -0.500,  60),
+  (-2.598, -2.500, -0.866, -0.500, 120),
+  (-0.866, -3.500,  0.000, -1.000,   0),
+]
+
+# 6 concave bays adjacent to a harbor (graceful low sandy arc, clear of harbor piers)
+_harbor_bays = [
+  ( 0.866,  3.500,  0.000,  1.000,   0),
+  ( 2.598,  2.500,  0.866,  0.500, 120),
+  (-3.464,  1.000, -0.866,  0.500,  60),
+  (-3.464, -1.000, -0.866, -0.500, 120),
+  ( 2.598, -2.500,  0.866, -0.500,  60),
+  ( 0.866, -3.500,  0.000, -1.000,   0),
+]
+
+# Compact offshore rocky sea-stacks & islets placed cleanly in open water well inside wood rim
+_islets = [
+  (-0.88,  4.18, 0.14),
+  (-3.30,  2.88, 0.13),
+  ( 4.02,  1.32, 0.13),
+  ( 4.00, -1.36, 0.14),
+  (-3.28, -2.86, 0.13),
+  (-0.62, -4.16, 0.14),
+  ( 1.92,  4.18, 0.11),
+]
+
+def lobe(rx, ry, h, ang, px, py) = cyl(1.0, h, segs=18, z0=0) | scale(rx, ry, 1.0) | rot(0, 0, ang) | move(px, py, 0)
+def lobe_bev(rx, ry, h, ang, px, py) = cyl(1.0, h, segs=16, z0=0) | bevel(top_rim, 0.016, segs=2) | scale(rx, ry, 1.0) | rot(0, 0, ang) | move(px, py, 0)
+
+# --- 1. Deep Ocean Water Plane (z = 0.00 .. 0.086) ---
+_water_outer = cyl(5.65, 0.086, segs=6, z0=0)
 sea_water = _water_outer
   | cut(_hex_cut, at=_centers)
-  | mat("sea_water", color=(0.16, 0.54, 0.72), metallic=0.04, roughness=0.20)
+  | mat("sea_water", color=(0.11, 0.44, 0.66), metallic=0.04, roughness=0.22)
 
-# Scalloped shallow sandy shoreline rim around the 19-hex island (z = 0.0 .. 0.10)
-_sand_pad = cyl(1.12, 0.10, segs=6, z0=0) | rot(0, 0, 30)
-_sand_island = union([_sand_pad | move(sqrt(3) * (q - 1.0), 3.0, 0) for q in range(0, 3)]
-  + [_sand_pad | move(sqrt(3) * (q - 0.5), 1.5, 0) for q in range(-1, 3)]
-  + [_sand_pad | move(sqrt(3) * q, 0.0, 0) for q in range(-2, 3)]
-  + [_sand_pad | move(sqrt(3) * (q + 0.5), -1.5, 0) for q in range(-2, 2)]
-  + [_sand_pad | move(sqrt(3) * (q + 1.0), -3.0, 0) for q in range(-2, 1)])
-coastal_sand = _sand_island
+# --- 2. Sweeping Turquoise Coastal Shallows (z = 0.00 .. 0.091) ---
+_shoal_base = [cyl(1.19, 0.091, segs=12, z0=0, at=c) for c in _centers]
+_shoal_c = [
+  lobe(0.58 + 0.10 * rand(i, 11), 0.30 + 0.09 * rand(i, 12), 0.091, ang, mx + nx * (0.14 + 0.08 * rand(i, 13)), my + ny * (0.14 + 0.08 * rand(i, 13)))
+  for (i, mx, my, nx, ny, ang) in _c_edges
+]
+_shoal_h = [
+  lobe(0.52, 0.24, 0.091, ang, mx + nx * 0.06, my + ny * 0.06)
+  for (mx, my, nx, ny, ang) in _h_edges
+]
+_shoal_bays = [
+  lobe(0.68, 0.44, 0.091, ang, bx + nx * 0.16, by + ny * 0.16)
+  for (bx, by, nx, ny, ang) in _free_bays
+] + [
+  lobe(0.58, 0.34, 0.091, ang, bx + nx * 0.10, by + ny * 0.10)
+  for (bx, by, nx, ny, ang) in _harbor_bays
+]
+_shoal_islets = [cyl(r + 0.22, 0.091, segs=14, z0=0, at=(ix, iy, 0)) for (ix, iy, r) in _islets]
+
+sea_shallow = union(_shoal_base + _shoal_c + _shoal_h + _shoal_bays + _shoal_islets)
+  | intersect(_rim_clip)
   | cut(_hex_cut, at=_centers)
-  | mat("coastal_sand", color=(0.86, 0.79, 0.60), metallic=0.0, roughness=0.84)
+  | mat("sea_shallow", color=(0.23, 0.66, 0.78), metallic=0.03, roughness=0.26)
 
-# Beveled walnut flat-top hexagonal outer frame rim (outer R=5.95, inner R=5.58, height=0.24)
+# --- 3. Sculpted White Sea-Foam & Breaking Wave Crests (z = 0.00 .. 0.096) ---
+_foam_base = [cyl(1.105, 0.096, segs=12, z0=0, at=c) for c in _centers]
+_foam_c = [
+  lobe(0.48 + 0.08 * rand(i, 21), 0.20 + 0.07 * rand(i, 22), 0.096, ang, mx + nx * (0.09 + 0.06 * rand(i, 23)), my + ny * (0.09 + 0.06 * rand(i, 23)))
+  for (i, mx, my, nx, ny, ang) in _c_edges
+]
+_foam_h = [
+  lobe(0.42, 0.14, 0.096, ang, mx + nx * 0.03, my + ny * 0.03)
+  for (mx, my, nx, ny, ang) in _h_edges
+]
+_foam_bays = [
+  lobe(0.54, 0.32, 0.096, ang, bx + nx * 0.12, by + ny * 0.12)
+  for (bx, by, nx, ny, ang) in _free_bays
+] + [
+  lobe(0.46, 0.24, 0.096, ang, bx + nx * 0.06, by + ny * 0.06)
+  for (bx, by, nx, ny, ang) in _harbor_bays
+]
+_wave_arcs = [
+  lobe(0.24, 0.035, 0.095, ang, bx + nx * 0.44, by + ny * 0.44)
+  for (bx, by, nx, ny, ang) in _free_bays
+] + [
+  lobe(0.20, 0.030, 0.095, ang, mx + nx * 0.34, my + ny * 0.34)
+  for (i, mx, my, nx, ny, ang) in _c_edges
+]
+_foam_islets = [cyl(r + 0.085, 0.096, segs=14, z0=0, at=(ix, iy, 0)) for (ix, iy, r) in _islets]
+
+sea_foam = union(_foam_base + _foam_c + _foam_h + _foam_bays + _wave_arcs + _foam_islets)
+  | intersect(_rim_clip)
+  | cut(_hex_cut, at=_centers)
+  | mat("sea_foam", color=(0.93, 0.96, 0.98), metallic=0.0, roughness=0.62)
+
+# --- 4. Warm Wet Tidal Sand Shore (z = 0.00 .. 0.103) ---
+_wet_base = [cyl(1.075, 0.103, segs=12, z0=0, at=c) for c in _centers]
+_wet_c = [
+  lobe(0.45 + 0.08 * rand(i, 21), 0.16 + 0.06 * rand(i, 22), 0.103, ang, mx + nx * (0.07 + 0.05 * rand(i, 23)), my + ny * (0.07 + 0.05 * rand(i, 23)))
+  for (i, mx, my, nx, ny, ang) in _c_edges
+]
+_wet_h = [
+  lobe(0.38, 0.105, 0.103, ang, mx + nx * 0.02, my + ny * 0.02)
+  for (mx, my, nx, ny, ang) in _h_edges
+]
+_wet_bays = [
+  lobe(0.49, 0.26, 0.103, ang, bx + nx * 0.10, by + ny * 0.10)
+  for (bx, by, nx, ny, ang) in _free_bays
+] + [
+  lobe(0.41, 0.19, 0.103, ang, bx + nx * 0.04, by + ny * 0.04)
+  for (bx, by, nx, ny, ang) in _harbor_bays
+]
+_wet_islets = [cyl(r + 0.025, 0.103, segs=12, z0=0, at=(ix, iy, 0)) for (ix, iy, r) in _islets]
+
+coastal_sand_wet = union(_wet_base + _wet_c + _wet_h + _wet_bays + _wet_islets)
+  | intersect(_rim_clip)
+  | cut(_hex_cut, at=_centers)
+  | mat("coastal_sand_wet", color=(0.79, 0.70, 0.49), metallic=0.0, roughness=0.74)
+
+# --- 5. Sunlit Dry Golden Beach Berms & Soft Undulating Dunes (z = 0.00 .. 0.118) ---
+_dry_base = [cyl(1.042, 0.112, segs=12, z0=0, at=c) | bevel(top_rim, 0.012, segs=2) for c in _centers]
+_dry_c = [
+  lobe_bev(0.38 + 0.07 * rand(i, 21), 0.12 + 0.05 * rand(i, 22), 0.114 + 0.007 * rand(i, 31), ang, mx + nx * (0.04 + 0.04 * rand(i, 23)), my + ny * (0.04 + 0.04 * rand(i, 23)))
+  for (i, mx, my, nx, ny, ang) in _c_edges
+]
+_dry_bays = [
+  lobe_bev(0.42, 0.21, 0.118, ang, bx + nx * 0.08, by + ny * 0.08)
+  for (bx, by, nx, ny, ang) in _free_bays
+] + [
+  lobe_bev(0.33, 0.14, 0.112, ang, bx + nx * 0.03, by + ny * 0.03)
+  for (bx, by, nx, ny, ang) in _harbor_bays
+]
+
+coastal_sand = union(_dry_base + _dry_c + _dry_bays)
+  | intersect(_rim_clip)
+  | cut(_hex_cut, at=_centers)
+  | mat("coastal_sand", color=(0.91, 0.83, 0.61), metallic=0.0, roughness=0.88)
+
+# --- 6. Angular Coastal Granite Boulders, Rocky Headlands & Offshore Sea-Stacks ---
+def rock_cluster(rx, ry, s, a) = union([icosphere(0.085 * s, subdiv=1) | scale(1.30, 0.90, 0.68) | rot(0, 0, a) | move(rx, ry, 0.112), icosphere(0.062 * s, subdiv=1) | scale(1.05, 1.25, 0.62) | rot(0, 0, a + 45) | move(rx + 0.075 * s, ry - 0.045 * s, 0.104), icosphere(0.050 * s, subdiv=1) | scale(1.15, 0.85, 0.58) | rot(0, 0, a - 30) | move(rx - 0.065 * s, ry + 0.055 * s, 0.098), icosphere(0.038 * s, subdiv=1) | scale(1.20, 1.00, 0.52) | move(rx + 0.035 * s, ry + 0.065 * s, 0.096)])
+
+_bay_rocks = [
+  rock_cluster(bx + nx * 0.20, by + ny * 0.20, 1.10, ang)
+  for (bx, by, nx, ny, ang) in _free_bays
+]
+_shore_rocks = [
+  rock_cluster(mx + nx * 0.16, my + ny * 0.16, 0.80, ang)
+  for (mx, my, nx, ny, ang) in [
+    (-1.299,  3.750,  0.500,  0.866, 150),
+    ( 2.165,  3.750,  0.500,  0.866, 150),
+    (-2.598,  3.000, -1.000,  0.000,  90),
+    ( 3.464,  1.500,  1.000,  0.000,  90),
+    (-4.330,  0.000, -1.000,  0.000,  90),
+    ( 3.897, -0.750,  0.500, -0.866,  30),
+    (-3.031, -2.250, -0.500, -0.866, 150),
+    ( 2.598, -3.000,  1.000,  0.000,  90),
+    (-0.433, -3.750, -0.500, -0.866, 150),
+  ]
+]
+_islet_rocks = [
+  rock_cluster(ix, iy, r / 0.12, ix * 37)
+  for (ix, iy, r) in _islets
+]
+
+coastal_rocks = union(_bay_rocks + _shore_rocks + _islet_rocks)
+  | intersect(_rim_clip)
+  | cut(_hex_cut, at=_centers)
+  | mat("coastal_rocks", color=(0.50, 0.52, 0.55), metallic=0.04, roughness=0.84)
+
+# --- 7. Beveled Walnut Flat-Top Hexagonal Outer Frame Rim (R=5.95, unchanged contract) ---
 _rim_outer = cyl(5.95, 0.24, segs=6, z0=0) | bevel(top_rim, 0.035, segs=2)
 _rim_inner = cyl(5.58, 0.50, segs=6, z0=-0.10)
 _ledge_outer = cyl(5.64, 0.145, segs=6, z0=0)

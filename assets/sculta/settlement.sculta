@@ -1,39 +1,110 @@
-# Charming Dorfromantik-style wooden/stone tabletop settlement cottage
+# Stylized miniature village settlement: broad rolling meadow on a wider round base + low medieval cottages
 # Z-up in Sculta -> Y-up in glTF: (x, y, z)_sculta -> (x, z, -y)_gltf
-# Base ~0.24 x 0.22, height ~0.30, resting at z0 = 0
+# Footprint: round base r=0.142 (diameter 0.284), realistic low height ~0.195, resting at z0 = 0
 
-_base = box(0.232, 0.212, 0.032, z0=0) | bevel(vertical, 0.012, segs=2)
+def cottage_body(w, d, hw, hr, eave=0.009) = union([box(w, d, hw, z0=0) | bevel(vertical, 0.003, segs=1), loft([(hw - 0.007, [(-w/2 - eave, -d/2 - eave), (w/2 + eave, -d/2 - eave), (w/2 + eave, d/2 + eave), (-w/2 - eave, d/2 + eave)]), (hw + 0.005, [(-w/2 - eave, -d/2 - eave), (w/2 + eave, -d/2 - eave), (w/2 + eave, d/2 + eave), (-w/2 - eave, d/2 + eave)]), (hw + hr, [(-w/2 - eave, -0.005), (w/2 + eave, -0.005), (w/2 + eave, 0.005), (-w/2 - eave, 0.005)])], segs=8)])
 
-# Front porch stoop facing -Y_sculta (+Z_gltf)
-_stoop = box(0.085, 0.032, 0.024, at=(0, -0.105, 0.012)) | bevel(vertical, 0.006, segs=2)
+def cottage_ridge(w, hw, hr, eave=0.009) = box(w + 2 * eave + 0.003, 0.010, 0.008, at=(0, 0, hw + hr + 0.001)) | bevel(vertical, 0.002, segs=1)
 
-# Door frame + window sills + ridge trim + chimney
-_door = box(0.052, 0.020, 0.086, at=(0, -0.094, 0.068)) | bevel(vertical, 0.004, segs=1)
-_win_l = box(0.016, 0.044, 0.044, at=(-0.102, -0.025, 0.095))
-_win_r = box(0.016, 0.044, 0.044, at=(0.102, -0.025, 0.095))
-_chimney_base = box(0.046, 0.046, 0.135, at=(-0.062, 0.046, 0.228)) | bevel(vertical, 0.005, segs=1)
-_chimney_cap = box(0.058, 0.058, 0.018, at=(-0.062, 0.046, 0.296)) | bevel(vertical, 0.006, segs=1)
-_ridge_beam = box(0.256, 0.022, 0.018, at=(0, 0, 0.290)) | bevel(vertical, 0.004, segs=1)
+# --- Wider circular medallion base (r=0.142, diameter 0.284) & gentle open rolling meadow ---
+_base_disc = cyl(0.142, 0.018, segs=40, z0=0) | bevel(top_rim, 0.005, segs=2)
+_base_lip = cyl(0.132, 0.013, segs=36, z0=0.014) | bevel(top_rim, 0.005, segs=2)
 
-player_trim = union([_base, _stoop, _door, _win_l, _win_r, _chimney_base, _chimney_cap, _ridge_beam])
-  | mat("player_trim", color=(0.76, 0.72, 0.66), metallic=0.04, roughness=0.65)
+# Gentle wide grassy/earthen hillside rising softly toward the back (+Y), leaving a broad open meadow in front (-Y)
+_meadow_main = cyl(0.118, 0.032, segs=28, z0=0.018) | scale(1.06, 0.96, 1.0) | move(0.0, 0.014, 0) | bevel(top_rim, 0.014, segs=3)
+_meadow_rise = cyl(0.094, 0.044, segs=24, z0=0.022) | scale(1.16, 0.78, 1.0) | move(0.004, 0.038, 0) | bevel(top_rim, 0.016, segs=3)
+_meadow_knoll_l = cyl(0.056, 0.024, segs=16, z0=0.018) | move(-0.068, -0.028, 0) | bevel(top_rim, 0.012, segs=2)
+_meadow_knoll_r = cyl(0.052, 0.024, segs=16, z0=0.018) | move( 0.064, -0.024, 0) | bevel(top_rim, 0.011, segs=2)
 
-# Main cottage walls
-_walls = box(0.202, 0.182, 0.136, z0=0.026) | bevel(vertical, 0.010, segs=2)
+# Open front meadow details: stepping-stone path, rustic pasture fence, meadow rocks & bushes
+_path_stones = [
+  cyl(0.013, 0.008, segs=10, at=( 0.012, -0.098, 0.030)) | scale(1.2, 0.85, 1.0),
+  cyl(0.012, 0.008, segs=10, at=( 0.002, -0.076, 0.042)) | scale(1.1, 0.9, 1.0),
+  cyl(0.012, 0.008, segs=10, at=(-0.008, -0.054, 0.050)) | scale(1.2, 0.85, 1.0),
+  cyl(0.011, 0.008, segs=10, at=(-0.004, -0.032, 0.055)) | scale(1.1, 0.9, 1.0),
+]
 
-# Pitched gable roof with overhanging eaves (ridge along X axis)
-_roof = loft([
-  (0.150, [(-0.128, -0.114), (0.128, -0.114), (0.128, 0.114), (-0.128, 0.114)]),
-  (0.168, [(-0.128, -0.114), (0.128, -0.114), (0.128, 0.114), (-0.128, 0.114)]),
-  (0.290, [(-0.128, -0.012), (0.128, -0.012), (0.128, 0.012), (-0.128, 0.012)]),
-], segs=16)
+# Rustic double-rail pasture fence clearly raised above the front-left meadow slope
+_fence_posts = [
+  cyl(0.0045, 0.032, segs=8, at=(-0.092, -0.054, 0.050)),
+  cyl(0.0045, 0.032, segs=8, at=(-0.068, -0.078, 0.050)),
+  cyl(0.0045, 0.032, segs=8, at=(-0.038, -0.094, 0.046)),
+]
+_fence_rails = [
+  box(0.036, 0.004, 0.0045, at=(-0.080, -0.066, 0.059)) | rot(0, 0, -45),
+  box(0.036, 0.004, 0.0045, at=(-0.080, -0.066, 0.051)) | rot(0, 0, -45),
+  box(0.035, 0.004, 0.0045, at=(-0.053, -0.086, 0.057)) | rot(0, 0, -28),
+  box(0.035, 0.004, 0.0045, at=(-0.053, -0.086, 0.049)) | rot(0, 0, -28),
+]
 
-# Cozy front dormer gable
-_dormer = loft([
-  (0.185, [(-0.032, -0.088), (0.032, -0.088), (0.032, -0.020), (-0.032, -0.020)]),
-  (0.232, [(-0.032, -0.088), (0.032, -0.088), (0.032, -0.020), (-0.032, -0.020)]),
-  (0.262, [(0.0, -0.094), (0.004, -0.094), (0.004, -0.015), (0.0, -0.015)]),
-], segs=12)
+# Low meadow bushes & stone outcrop on front slope
+_bush_1 = icosphere(0.016, subdiv=1, at=( 0.072, -0.064, 0.040)) | scale(1.25, 1.1, 0.82)
+_bush_2 = icosphere(0.013, subdiv=1, at=( 0.088, -0.048, 0.038)) | scale(1.1, 1.1, 0.80)
+_bush_3 = icosphere(0.012, subdiv=1, at=(-0.096, -0.020, 0.044)) | scale(1.2, 1.0, 0.82)
+_rock_1 = cyl(0.014, 0.014, segs=7, at=( 0.042, -0.084, 0.034)) | bevel(top_rim, 0.005, segs=1)
 
-player_primary = union([_walls, _roof, _dormer])
-  | mat("player_primary", color=(0.95, 0.95, 0.95), metallic=0.02, roughness=0.48)
+# --- Low, realistically scaled medieval cottages clustered along the upper meadow ridge ---
+# House 1 (Back-center-right): main cozy gabled farmhouse
+_h1_x = 0.044
+_h1_y = 0.036
+_h1_z = 0.056
+_h1_rot = 16
+_h1_p = cottage_body(0.086, 0.064, 0.052, 0.056, 0.009) | rot(0, 0, _h1_rot) | move(_h1_x, _h1_y, _h1_z)
+_h1_trim = union([
+  cottage_ridge(0.086, 0.052, 0.056, 0.009),
+  box(0.018, 0.018, 0.054, at=( 0.020, 0.014, 0.104)) | bevel(vertical, 0.002, segs=1),
+  box(0.024, 0.024, 0.008, at=( 0.020, 0.014, 0.133)) | bevel(vertical, 0.002, segs=1),
+  box(0.020, 0.010, 0.030, at=(-0.012, -0.031, 0.018)),
+  box(0.014, 0.010, 0.015, at=( 0.018, -0.031, 0.031)),
+  box(0.010, 0.016, 0.016, at=( 0.042, -0.008, 0.030)),
+  box(0.010, 0.016, 0.016, at=( 0.042,  0.014, 0.030)),
+]) | rot(0, 0, _h1_rot) | move(_h1_x, _h1_y, _h1_z)
+
+# House 2 (Back-left): matching low peasant cottage angled naturally
+_h2_x = -0.056
+_h2_y = 0.034
+_h2_z = 0.054
+_h2_rot = -20
+_h2_p = cottage_body(0.080, 0.060, 0.048, 0.052, 0.009) | rot(0, 0, _h2_rot) | move(_h2_x, _h2_y, _h2_z)
+_h2_trim = union([
+  cottage_ridge(0.080, 0.048, 0.052, 0.009),
+  box(0.016, 0.016, 0.048, at=(-0.020, 0.014, 0.096)) | bevel(vertical, 0.002, segs=1),
+  box(0.022, 0.022, 0.007, at=(-0.020, 0.014, 0.122)) | bevel(vertical, 0.002, segs=1),
+  box(0.018, 0.010, 0.028, at=( 0.010, -0.029, 0.017)),
+  box(0.013, 0.010, 0.014, at=(-0.018, -0.029, 0.028)),
+  box(0.010, 0.015, 0.015, at=(-0.039,  0.000, 0.028)),
+]) | rot(0, 0, _h2_rot) | move(_h2_x, _h2_y, _h2_z)
+
+# House 3 (Right flank): smaller low barn / workshop tucked near House 1
+_h3_x = 0.068
+_h3_y = -0.020
+_h3_z = 0.042
+_h3_rot = 76
+_h3_p = cottage_body(0.062, 0.050, 0.038, 0.044, 0.008) | rot(0, 0, _h3_rot) | move(_h3_x, _h3_y, _h3_z)
+_h3_trim = union([
+  cottage_ridge(0.062, 0.038, 0.044, 0.008),
+  box(0.016, 0.010, 0.024, at=(0.0, -0.024, 0.015)),
+  box(0.010, 0.014, 0.014, at=(0.030, 0.0, 0.022)),
+]) | rot(0, 0, _h3_rot) | move(_h3_x, _h3_y, _h3_z)
+
+# Tiny low connecting shed/porch hut nestled cleanly between House 1 and House 2
+_h4_x = -0.008
+_h4_y = 0.010
+_h4_z = 0.050
+_h4_rot = 2
+_h4_p = cottage_body(0.044, 0.038, 0.028, 0.032, 0.006) | rot(0, 0, _h4_rot) | move(_h4_x, _h4_y, _h4_z)
+_h4_trim = union([
+  cottage_ridge(0.044, 0.028, 0.032, 0.006),
+  box(0.013, 0.009, 0.019, at=(0.0, -0.018, 0.012)),
+]) | rot(0, 0, _h4_rot) | move(_h4_x, _h4_y, _h4_z)
+
+player_trim = union([
+  _base_disc, _base_lip,
+  _meadow_main, _meadow_rise, _meadow_knoll_l, _meadow_knoll_r,
+  _bush_1, _bush_2, _bush_3, _rock_1,
+  _h1_trim, _h2_trim, _h3_trim, _h4_trim,
+] + _path_stones + _fence_posts + _fence_rails)
+  | mat("player_trim", color=(0.76, 0.72, 0.66), metallic=0.04, roughness=0.68)
+
+player_primary = union([_h1_p, _h2_p, _h3_p, _h4_p])
+  | mat("player_primary", color=(0.95, 0.95, 0.95), metallic=0.02, roughness=0.46)
