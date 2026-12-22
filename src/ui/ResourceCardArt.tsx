@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ResourceType } from '../engine/types.ts';
+import type { DevCardType, ResourceType } from '../engine/types.ts';
 
 interface ResourceVisualTheme {
   bgFrom: string;
@@ -629,6 +629,204 @@ export function DevCardStackFace({
         points="50,37.5 52.8,46.2 61.5,47.2 54.8,52.6 56.8,60.8 50,56 43.2,60.8 45.2,52.6 38.5,47.2 47.2,46.2"
         fill="#FFF3C2"
       />
+    </svg>
+  );
+}
+
+const DEV_CARD_THEMES: Record<
+  DevCardType,
+  { bgFrom: string; bgTo: string; frame: string }
+> = {
+  knight: { bgFrom: '#94302B', bgTo: '#4E1517', frame: '#F7C99B' },
+  victory_point: { bgFrom: '#3B588C', bgTo: '#1A2742', frame: '#FCE094' },
+  road_building: { bgFrom: '#3E8251', bgTo: '#1D4428', frame: '#D5F0CA' },
+  year_of_plenty: { bgFrom: '#D69727', bgTo: '#7A4B08', frame: '#FFF1B8' },
+  monopoly: { bgFrom: '#764186', bgTo: '#391A45', frame: '#F0D4FA' },
+};
+
+/**
+ * Artisanal inline SVG artwork for all 5 Development Card types — instant, crisp, never breaks.
+ */
+export function DevCardFace({
+  type,
+  className = 'h-full w-full',
+}: {
+  type: DevCardType;
+  className?: string;
+}): React.JSX.Element {
+  const theme = DEV_CARD_THEMES[type];
+  const gradId = `dev-face-grad-${type}`;
+
+  return (
+    <svg
+      viewBox="0 0 100 128"
+      preserveAspectRatio="xMidYMid slice"
+      className={className}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={theme.bgFrom} />
+          <stop offset="100%" stopColor={theme.bgTo} />
+        </linearGradient>
+      </defs>
+
+      <rect width="100" height="128" fill={`url(#${gradId})`} />
+      <circle cx="50" cy="58" r="38" fill="#FFFDF5" opacity="0.12" />
+      <rect
+        x="5.5"
+        y="5.5"
+        width="89"
+        height="117"
+        rx="7"
+        fill="none"
+        stroke={theme.frame}
+        strokeWidth="1.4"
+        opacity="0.48"
+      />
+
+      {type === 'knight' && (
+        <g>
+          {/* Crossed sword blade behind helm */}
+          <line x1="22" y1="96" x2="78" y2="30" stroke="#DCE5F0" strokeWidth="5.5" strokeLinecap="round" />
+          <line x1="22" y1="96" x2="78" y2="30" stroke="#4D5A6B" strokeWidth="1.5" strokeLinecap="round" />
+          <line x1="25" y1="78" x2="40" y2="91" stroke="#E5B749" strokeWidth="4.5" strokeLinecap="round" />
+          {/* Crimson plume */}
+          <path d="M50 22 C64 14 78 24 76 42 C68 35 61 36 52 38 Z" fill="#E34B40" stroke="#5E1511" strokeWidth="2.2" />
+          {/* Steel knight helmet */}
+          <path
+            d="M31 54 C31 35 40 28 50 28 C60 28 69 35 69 54 L67 84 L50 94 L33 84 Z"
+            fill="#C7D2DE"
+            stroke="#27313D"
+            strokeWidth="2.6"
+            strokeLinejoin="round"
+          />
+          <path d="M50 28 C60 28 69 35 69 54 L67 84 L50 94 Z" fill="#95A4B5" opacity="0.55" />
+          {/* Visor slit & breathing slots */}
+          <path d="M36 56 L64 56 L61 63 L39 63 Z" fill="#232B35" />
+          <line x1="50" y1="42" x2="50" y2="90" stroke="#E5B749" strokeWidth="2.6" strokeLinecap="round" />
+          <line x1="40" y1="72" x2="46" y2="75" stroke="#27313D" strokeWidth="2" strokeLinecap="round" />
+          <line x1="60" y1="72" x2="54" y2="75" stroke="#27313D" strokeWidth="2" strokeLinecap="round" />
+        </g>
+      )}
+
+      {type === 'victory_point' && (
+        <g>
+          {/* Golden laurel wreath */}
+          <g fill="#E8BA4A" stroke="#6E470A" strokeWidth="1.2">
+            <ellipse cx="22" cy="72" rx="6" ry="3" transform="rotate(-35 22 72)" />
+            <ellipse cx="20" cy="58" rx="6" ry="3" transform="rotate(-15 20 58)" />
+            <ellipse cx="25" cy="45" rx="6" ry="3" transform="rotate(15 25 45)" />
+            <ellipse cx="78" cy="72" rx="6" ry="3" transform="rotate(35 78 72)" />
+            <ellipse cx="80" cy="58" rx="6" ry="3" transform="rotate(15 80 58)" />
+            <ellipse cx="75" cy="45" rx="6" ry="3" transform="rotate(-15 75 45)" />
+          </g>
+          {/* Radiant star above citadel */}
+          <polygon
+            points="50,15 53,24 62,25 55,31 57,40 50,35 43,40 45,31 38,25 47,24"
+            fill="#FFE68A"
+            stroke="#8C590C"
+            strokeWidth="1.6"
+          />
+          {/* Sunlit stone cathedral / tower */}
+          <rect x="33" y="58" width="34" height="36" rx="2" fill="#F2E6CE" stroke="#4D3D2C" strokeWidth="2.4" />
+          <polygon points="30,58 50,40 70,58" fill="#D45746" stroke="#5A1C15" strokeWidth="2.4" strokeLinejoin="round" />
+          <rect x="44" y="72" width="12" height="22" rx="6" fill="#5A3C22" />
+          <circle cx="50" cy="63" r="4" fill="#F5C953" stroke="#5A3C22" strokeWidth="1.4" />
+        </g>
+      )}
+
+      {type === 'road_building' && (
+        <g>
+          {/* Rolling sunlit green hills */}
+          <ellipse cx="24" cy="98" rx="46" ry="32" fill="#2D6639" />
+          <ellipse cx="78" cy="100" rx="46" ry="32" fill="#255730" />
+          {/* Twin branching cobblestone roads */}
+          <path
+            d="M44 108 C45 84 36 68 20 46"
+            fill="none"
+            stroke="#593C22"
+            strokeWidth="15"
+            strokeLinecap="round"
+          />
+          <path
+            d="M44 108 C45 84 36 68 20 46"
+            fill="none"
+            stroke="#E7CFA3"
+            strokeWidth="10.5"
+            strokeLinecap="round"
+          />
+          <path
+            d="M54 108 C54 80 65 62 82 38"
+            fill="none"
+            stroke="#593C22"
+            strokeWidth="15"
+            strokeLinecap="round"
+          />
+          <path
+            d="M54 108 C54 80 65 62 82 38"
+            fill="none"
+            stroke="#F3DFB8"
+            strokeWidth="10.5"
+            strokeLinecap="round"
+          />
+          {/* Dashed paving stones along both roads */}
+          <path d="M44 105 C45 84 36 68 22 48" fill="none" stroke="#9B7549" strokeWidth="2" strokeDasharray="4 5" />
+          <path d="M54 105 C54 80 65 62 80 41" fill="none" stroke="#9B7549" strokeWidth="2" strokeDasharray="4 5" />
+          {/* Wooden road signpost at fork */}
+          <rect x="47.5" y="25" width="5" height="36" rx="1.5" fill="#7D4C25" stroke="#3D220D" strokeWidth="1.6" />
+          <polygon points="31,30 64,30 70,36 64,42 31,42" fill="#E8B949" stroke="#5A370B" strokeWidth="1.8" strokeLinejoin="round" />
+        </g>
+      )}
+
+      {type === 'year_of_plenty' && (
+        <g>
+          {/* Radiant golden harvest rays */}
+          <circle cx="50" cy="60" r="28" fill="#FFE89C" opacity="0.22" />
+          {/* Overflowing harvest resources: wheat, logs, ore, wool */}
+          <g stroke="#5E390B" strokeWidth="2">
+            <circle cx="38" cy="48" r="10" fill="#8AC954" />
+            <circle cx="55" cy="42" r="11" fill="#F2C244" />
+            <circle cx="67" cy="52" r="9.5" fill="#D4663E" />
+            <polygon points="44,58 54,46 65,58 54,66" fill="#95A5B8" />
+          </g>
+          {/* Woven golden harvest bowl / horn */}
+          <path
+            d="M22 60 Q50 54 78 60 L71 90 Q50 98 29 90 Z"
+            fill="#C98229"
+            stroke="#593208"
+            strokeWidth="2.6"
+            strokeLinejoin="round"
+          />
+          <path d="M26 69 Q50 74 74 69" fill="none" stroke="#F4CF7B" strokeWidth="2.2" />
+          <path d="M29 79 Q50 84 71 79" fill="none" stroke="#8C5312" strokeWidth="2" />
+          {/* Sparkle */}
+          <path d="M50 18 L52 24 L58 26 L52 28 L50 34 L48 28 L42 26 L48 24 Z" fill="#FFF7D4" />
+        </g>
+      )}
+
+      {type === 'monopoly' && (
+        <g>
+          {/* Golden balance scales */}
+          <rect x="47" y="28" width="6" height="62" rx="2" fill="#F2C75C" stroke="#5E3B08" strokeWidth="2" />
+          <ellipse cx="50" cy="92" rx="22" ry="6" fill="#DDA432" stroke="#5E3B08" strokeWidth="2.2" />
+          <rect x="20" y="37" width="60" height="5" rx="2.5" fill="#F7D87C" stroke="#5E3B08" strokeWidth="1.8" />
+          <circle cx="50" cy="39.5" r="5" fill="#FFEAA0" stroke="#5E3B08" strokeWidth="1.8" />
+          {/* Hanging chains & pans */}
+          <g stroke="#F2CA6E" strokeWidth="1.6">
+            <line x1="25" y1="42" x2="18" y2="66" />
+            <line x1="25" y1="42" x2="32" y2="66" />
+            <line x1="75" y1="42" x2="68" y2="66" />
+            <line x1="75" y1="42" x2="82" y2="66" />
+          </g>
+          <path d="M14 66 Q25 78 36 66 Z" fill="#E3AB37" stroke="#5E3B08" strokeWidth="2" />
+          <path d="M64 66 Q75 78 86 66 Z" fill="#E3AB37" stroke="#5E3B08" strokeWidth="2" />
+          {/* Coins heaped on pans */}
+          <circle cx="25" cy="63" r="4.5" fill="#FFF0A6" stroke="#7A4C0B" strokeWidth="1.4" />
+          <circle cx="72" cy="63" r="4.5" fill="#FFF0A6" stroke="#7A4C0B" strokeWidth="1.4" />
+          <circle cx="78" cy="62" r="4" fill="#F7D26B" stroke="#7A4C0B" strokeWidth="1.4" />
+        </g>
+      )}
     </svg>
   );
 }

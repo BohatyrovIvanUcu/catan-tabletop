@@ -28,6 +28,7 @@ import { useGameStore } from '../store/gameStore.ts';
 import { BuildRadialMenu } from './BuildRadialMenu.tsx';
 import { getPlayerDisplayName, PLAYER_COLOR_STYLES } from './MainMenu.tsx';
 import {
+  DevCardFace,
   DevCardStackFace,
   ResourceBadgeIcon,
   ResourceCardFace,
@@ -482,14 +483,9 @@ export function HandAndActions({
                 {devPopoverOpen && (
                   <div className="paper-modal animate-soft-in absolute bottom-full right-0 z-30 mb-3 w-72 rounded-2xl p-3.5 sm:w-80">
                     <div className="mb-2.5 flex items-center justify-between border-b border-[#D8CBB8]/60 pb-2">
-                      <div>
-                        <h3 className="text-xs font-bold text-[#2C241E]">
-                          {t('hud.devCardsTitle')}
-                        </h3>
-                        <p className="text-[11px] text-[#6E6155]">
-                          {t('hud.devDeckCount', { count: gameState.devDeck.length })}
-                        </p>
-                      </div>
+                      <h3 className="text-xs font-bold text-[#2C241E]">
+                        {t('hud.devCardsTitle')}
+                      </h3>
                       <button
                         type="button"
                         onClick={() => setDevPopoverOpen(false)}
@@ -522,11 +518,9 @@ export function HandAndActions({
                             key={`${card.type}-${card.boughtTurn}-${idx}`}
                             className="flex items-start gap-2.5 rounded-xl border border-[#D8CBB8]/65 bg-[#F8F1E4]/85 p-2"
                           >
-                            <img
-                              src={meta.image}
-                              alt={t(meta.nameKey)}
-                              className="h-14 w-11 shrink-0 rounded-lg border border-[#D8CBB8] object-cover"
-                            />
+                            <div className="h-14 w-11 shrink-0 overflow-hidden rounded-lg border border-[#D8CBB8] shadow-xs">
+                              <DevCardFace type={card.type} className="h-full w-full" />
+                            </div>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="truncate text-xs font-bold text-[#2C241E]">
@@ -694,7 +688,10 @@ export function HandAndActions({
                   costText: t('costs.devCard'),
                   available: canBuyDevCard,
                   active: false,
-                  onSelect: () => dispatchHumanAction({ type: 'BUY_DEV_CARD' }),
+                  onSelect: () => {
+                    dispatchHumanAction({ type: 'BUY_DEV_CARD' });
+                    setDevPopoverOpen(true);
+                  },
                 },
               }}
             />

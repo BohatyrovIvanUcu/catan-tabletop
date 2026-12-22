@@ -159,7 +159,7 @@ export const en: I18nDictionary = {
   'trade.acceptOffer': 'Accept',
   'trade.acceptCounter': 'Accept Counter',
   'trade.rejectOffer': 'Reject',
-  'trade.incomingTitle': 'Trade Offer',
+  'trade.incomingTitle': 'Trade',
   'trade.incomingPrompt': '{player} offers a table trade',
   'trade.noValidOffer': 'Select different resources to trade',
 

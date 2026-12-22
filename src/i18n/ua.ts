@@ -159,7 +159,7 @@ export const ua: I18nDictionary = {
   'trade.acceptOffer': 'Прийняти',
   'trade.acceptCounter': 'Прийняти зустрічну',
   'trade.rejectOffer': 'Відхилити',
-  'trade.incomingTitle': 'Пропозиція обміну',
+  'trade.incomingTitle': 'Обмін',
   'trade.incomingPrompt': '{player} пропонує обмін за столом',
   'trade.noValidOffer': 'Оберіть різні ресурси для обміну',
 

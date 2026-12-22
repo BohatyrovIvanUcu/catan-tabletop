@@ -307,11 +307,11 @@ export function GameOverlays({
 
   return (
     <>
-      {/* Non-blocking Incoming Bot Trade Card (bottom-right above actions) */}
+      {/* Compact Incoming Bot Trade Card (bottom-right above actions) */}
       {incomingBotTrade !== null && !pauseMenuOpen && (
         <aside
           aria-label={t('trade.incomingTitle')}
-          className="paper-modal animate-soft-in pointer-events-auto fixed bottom-24 right-3 z-30 w-80 rounded-2xl p-3.5 sm:bottom-28 sm:right-4"
+          className="paper-modal animate-soft-in pointer-events-auto fixed bottom-22 right-3 z-30 w-64 rounded-2xl p-3 sm:bottom-24 sm:right-4"
         >
           {(() => {
             const bot = gameState.players[incomingBotTrade.botId];
@@ -321,13 +321,13 @@ export function GameOverlays({
             return (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <ArrowLeftRight className="h-4 w-4 text-[#C8922E]" />
-                    <span className="text-xs font-bold text-[#2C241E]">
+                  <div className="flex items-center gap-1.5">
+                    <ArrowLeftRight className="h-3.5 w-3.5 text-[#C8922E]" />
+                    <span className="text-xs font-extrabold text-[#2C241E]">
                       {t('trade.incomingTitle')}
                     </span>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#5A4E44]">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8CBB8]/70 bg-[#F4ECDC]/85 px-2 py-0.5 text-[11px] font-bold text-[#2C241E]">
                     <span
                       className="h-2.5 w-2.5 rounded-full border"
                       style={{
@@ -339,28 +339,26 @@ export function GameOverlays({
                   </span>
                 </div>
 
-                <p className="text-[11px] text-[#6E6155]">
-                  {t('trade.incomingPrompt', {
-                    player: getPlayerDisplayName(bot, locale),
-                  })}
-                </p>
-
-                <div className="space-y-1.5 rounded-xl border border-[#D8CBB8]/65 bg-[#F8F1E4]/85 p-2.5 text-xs">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-bold text-[#C8433A]">{t('trade.youGive')}:</span>
+                <div className="space-y-1.5 rounded-xl border border-[#D8CBB8]/65 bg-[#F8F1E4]/85 p-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-[11px] font-bold text-[#C8433A]">
+                      {t('trade.youGive')}:
+                    </span>
                     <ResourceBundlePills bundle={incomingBotTrade.want} locale={locale} />
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-bold text-[#2F6343]">{t('trade.youWant')}:</span>
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-[11px] font-bold text-[#2F6343]">
+                      {t('trade.youWant')}:
+                    </span>
                     <ResourceBundlePills bundle={incomingBotTrade.give} locale={locale} />
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => respondToIncomingBotTrade(false)}
-                    className="paper-btn-secondary cursor-pointer rounded-xl px-3 py-1.5 text-xs font-bold"
+                    className="paper-btn-secondary cursor-pointer rounded-xl px-2.5 py-1.5 text-xs font-bold"
                   >
                     {t('trade.rejectOffer')}
                   </button>
@@ -368,7 +366,7 @@ export function GameOverlays({
                     type="button"
                     disabled={!humanCanAccept}
                     onClick={() => respondToIncomingBotTrade(true)}
-                    className="paper-btn-forest cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                    className="paper-btn-forest cursor-pointer rounded-xl px-2.5 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
                   >
                     {t('trade.acceptOffer')}
                   </button>
