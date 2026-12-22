@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Crown,
   Layers,
   Menu,
   Route,
@@ -12,7 +11,14 @@ import { getTotalResourceCount, getVisibleVP } from '../engine/rules.ts';
 import type { GameState } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
-import { getPlayerDisplayName, PLAYER_COLOR_STYLES } from './MainMenu.tsx';
+import {
+  ArtisanDie,
+  ArtisanPanel,
+  HeraldicShield,
+  PLAYER_COLOR_STYLES,
+  VpBadge,
+} from './ArtisanPrimitives.tsx';
+import { getPlayerDisplayName } from './MainMenu.tsx';
 
 interface TopBarProps {
   onOpenPauseMenu: () => void;
@@ -119,10 +125,10 @@ export function TopBar({
       gameState.phase === 'ROAD_BUILDING');
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-20 grid grid-cols-[1fr_minmax(0,auto)_1fr] items-start gap-2 p-3 sm:gap-3 sm:p-4">
-      {/* Top-Left: Unified Opponents Scoreboard Panel */}
-      <div className="paper-glass pointer-events-auto inline-flex items-stretch justify-self-start divide-x divide-[#D8CBB8]/70 overflow-hidden rounded-2xl">
-        {opponents.map((bot, botIdx) => {
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-20 grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-start gap-2 p-3 sm:gap-3 sm:p-4">
+      {/* Top-Left: Separate Double-Framed Opponent Cards */}
+      <div className="pointer-events-auto flex flex-wrap items-start gap-1.5 justify-self-start sm:gap-2">
+        {opponents.map((bot) => {
           const colorStyle = PLAYER_COLOR_STYLES[bot.color];
           const isActive =
             gameState.phase !== 'GAME_OVER' && gameState.currentPlayerIndex === bot.id;
@@ -136,79 +142,73 @@ export function TopBar({
           const hasLargestArmy = gameState.largestArmyHolder === bot.id;
 
           return (
-            <div
+            <ArtisanPanel
               key={bot.id}
-              className={`relative flex flex-col justify-between gap-1.5 px-2.5 py-2 transition-colors ${
-                isActive ? 'bg-[#F4E6C9]/90' : 'bg-transparent'
+              activeRing={isActive}
+              outerClassName="shrink-0"
+              innerClassName={`relative flex flex-col gap-1 px-2 py-1.5 transition-colors ${
+                isActive ? 'ring-1 ring-gold-bright/70' : ''
               }`}
             >
               {isActive && (
                 <span
-                  className="absolute inset-x-0 top-0 h-[3.5px]"
-                  style={{ backgroundColor: colorStyle.hex }}
+                  aria-hidden="true"
+                  className="absolute inset-x-0 top-0 h-[3px]"
+                  style={{ backgroundColor: colorStyle.accentBar }}
                 />
               )}
 
-              {/* Row 1: Color Crest + Name + Hero VP */}
+              {/* Row 1: Heraldic Shield + Name + Forest/Gold VP Badge */}
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <span
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border text-[0.611rem] font-black shadow-xs ${
-                      bot.color === 'white' ? 'text-[#2C241E]' : 'text-[#FFFDF9]'
-                    }`}
-                    style={{
-                      backgroundColor: colorStyle.hex,
-                      borderColor: colorStyle.border,
-                    }}
-                  >
-                    {botIdx + 1}
-                  </span>
-                  <span className="truncate text-xs font-extrabold text-[#2C241E]">
+                  <HeraldicShield
+                    color={bot.color}
+                    className="h-[1.05rem] w-[0.9rem]"
+                  />
+                  <span className="truncate font-headline text-[0.833rem] font-bold leading-tight text-ink">
                     {getPlayerDisplayName(bot, locale)}
                   </span>
                 </div>
 
-                <div
-                  className="tabular-nums inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#2C241E] px-1.5 py-0.5 text-xs font-extrabold text-[#FCF8F0] shadow-xs"
+                <VpBadge
+                  value={visibleVp}
                   title={t('hud.vpShort', { count: visibleVp })}
-                >
-                  <Crown className="h-3 w-3 text-[#F2C95D]" />
-                  <span>{visibleVp}</span>
-                  <span className="text-[0.556rem] font-semibold text-[#D8CBB8]/80">/10</span>
-                </div>
+                />
               </div>
 
-              {/* Row 2: High-Contrast Tactical Chips (Hand / Unrevealed Dev Cards / Knights / Road) */}
-              <div className="flex items-center gap-1 text-[0.611rem] font-bold">
+              <div className="h-px w-full bg-gold/35" aria-hidden="true" />
+
+              {/* Row 2: 4 Tactical Counters (Hand / Unrevealed Dev Cards / Knights / Road) */}
+              <div className="flex items-center gap-1 font-mono text-[0.611rem] font-bold tabular-nums">
                 <span
-                  className={`tabular-nums inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${
+                  className={`inline-flex items-center gap-0.5 rounded-sm border px-1 py-0.5 ${
                     isDiscardRisk
-                      ? 'border-[#C8433A]/45 bg-[#C8433A]/15 text-[#9A2F27]'
-                      : 'border-[#D8CBB8]/75 bg-[#F4ECDC]/85 text-[#4A3F36]'
+                      ? 'border-crimson/65 bg-crimson/15 text-crimson'
+                      : 'border-gold/45 bg-vellum-deep/70 text-ink'
                   }`}
                   title={t('hud.cardsCount', { count: handCount })}
                 >
-                  <Layers className="h-3 w-3 shrink-0" />
+                  <Layers className="h-2.5 w-2.5 shrink-0" />
                   {handCount}
                 </span>
 
                 <span
-                  className={`tabular-nums inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${
+                  className={`inline-flex items-center gap-0.5 rounded-sm border px-1 py-0.5 ${
                     devCardCount > 0
-                      ? 'border-[#3E5888]/45 bg-[#2A3F6E]/12 text-[#263C6B]'
-                      : 'border-[#D8CBB8]/60 bg-[#F7F1E4]/70 text-[#6E6155]'
+                      ? 'border-forest-mid/55 bg-forest-mid/12 text-forest'
+                      : 'border-gold/35 bg-vellum-deep/50 text-ink-soft'
                   }`}
                   title={t('hud.unrevealedDevCards', { count: devCardCount })}
                 >
-                  <Sparkles className="h-3 w-3 shrink-0" />
+                  <Sparkles className="h-2.5 w-2.5 shrink-0" />
                   {devCardCount}
                 </span>
 
                 <span
-                  className={`tabular-nums inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${
+                  className={`inline-flex items-center gap-0.5 rounded-sm border px-1 py-0.5 ${
                     hasLargestArmy
-                      ? 'border-[#C8922E]/70 bg-[#DFB448]/28 text-[#7C520C]'
-                      : 'border-[#D8CBB8]/60 bg-[#F7F1E4]/70 text-[#6E6155]'
+                      ? 'border-gold bg-gold/30 text-gold-ink'
+                      : 'border-gold/35 bg-vellum-deep/50 text-ink-soft'
                   }`}
                   title={
                     hasLargestArmy
@@ -216,16 +216,16 @@ export function TopBar({
                       : t('hud.knightsCount', { count: bot.playedKnights })
                   }
                 >
-                  <Shield className="h-3 w-3 shrink-0" />
+                  <Shield className="h-2.5 w-2.5 shrink-0" />
                   {bot.playedKnights}
-                  {hasLargestArmy && <span className="text-[0.5rem] font-black">+2</span>}
+                  {hasLargestArmy && <span className="text-[0.5rem] font-extrabold">+2</span>}
                 </span>
 
                 <span
-                  className={`tabular-nums inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${
+                  className={`inline-flex items-center gap-0.5 rounded-sm border px-1 py-0.5 ${
                     hasLongestRoad
-                      ? 'border-[#C8922E]/70 bg-[#DFB448]/28 text-[#7C520C]'
-                      : 'border-[#D8CBB8]/60 bg-[#F7F1E4]/70 text-[#6E6155]'
+                      ? 'border-gold bg-gold/30 text-gold-ink'
+                      : 'border-gold/35 bg-vellum-deep/50 text-ink-soft'
                   }`}
                   title={
                     hasLongestRoad
@@ -233,68 +233,71 @@ export function TopBar({
                       : t('hud.roadLength', { count: roadLen })
                   }
                 >
-                  <Route className="h-3 w-3 shrink-0" />
+                  <Route className="h-2.5 w-2.5 shrink-0" />
                   {roadLen}
-                  {hasLongestRoad && <span className="text-[0.5rem] font-black">+2</span>}
+                  {hasLongestRoad && <span className="text-[0.5rem] font-extrabold">+2</span>}
                 </span>
               </div>
 
-              {/* VP Progress Strip */}
-              <div className="h-1 w-full overflow-hidden rounded-full bg-[#2C241E]/10">
+              {/* Subtle VP Progress Strip */}
+              <div className="h-[3px] w-full overflow-hidden rounded-xs bg-ink/12">
                 <div
-                  className="h-full rounded-full transition-all duration-300"
+                  className="h-full transition-all duration-300"
                   style={{
                     width: `${vpPercent}%`,
-                    backgroundColor:
-                      bot.color === 'white' ? '#8C7D6B' : colorStyle.hex,
+                    backgroundColor: colorStyle.accentBar,
                   }}
                 />
               </div>
-            </div>
+            </ArtisanPanel>
           );
         })}
       </div>
 
-      {/* Top-Center: Phase Prompt Banner */}
+      {/* Top-Center: Dark Forest Tapestry Phase Banner */}
       <div className="pointer-events-auto flex min-w-0 justify-center">
-        <div className="paper-pill flex max-w-full items-center gap-2.5 rounded-2xl px-3.5 py-2">
-          {activePlayer && (
-            <span
-              className="h-3 w-3 shrink-0 rounded-full border shadow-xs"
-              style={{
-                backgroundColor: PLAYER_COLOR_STYLES[activePlayer.color].hex,
-                borderColor: PLAYER_COLOR_STYLES[activePlayer.color].border,
-              }}
-            />
+        <div className="bg-forest-tapestry bevel-gold flex max-w-[26rem] items-center gap-2.5 rounded-md border-2 border-gold px-3 py-1.5 text-vellum">
+          {showDicePill && gameState.diceRoll ? (
+            <div className="flex shrink-0 items-center gap-1.5">
+              <ArtisanDie
+                value={gameState.diceRoll[0]}
+                variant="crimson"
+                className="h-[1.65rem] w-[1.65rem]"
+              />
+              <ArtisanDie
+                value={gameState.diceRoll[1]}
+                variant="cream"
+                className="h-[1.65rem] w-[1.65rem]"
+              />
+              <span className="rounded-sm border border-gold/50 bg-forest px-1.5 py-0.5 font-mono text-label-sm font-bold text-gold-bright tabular-nums">
+                ={gameState.diceRoll[0] + gameState.diceRoll[1]}
+              </span>
+            </div>
+          ) : (
+            activePlayer && (
+              <div className="flex shrink-0 items-center justify-center rounded-sm border border-gold/50 bg-forest/90 p-1">
+                <HeraldicShield
+                  color={activePlayer.color}
+                  className="h-[1.2rem] w-[1rem]"
+                />
+              </div>
+            )
           )}
+
           <div className="min-w-0">
-            <div className="truncate text-xs font-extrabold text-[#2C241E]">
+            <div className="truncate font-headline text-title-md font-bold leading-tight text-vellum">
               {phaseTitle}
             </div>
-            <div className="line-clamp-2 text-[0.611rem] leading-snug text-[#5A4E44]">
+            <div className="line-clamp-2 font-body text-[0.611rem] leading-snug text-vellum-deep/85">
               {phaseHint}
             </div>
           </div>
-
-          {showDicePill && gameState.diceRoll && (
-            <div className="ml-0.5 flex shrink-0 items-center gap-1 rounded-xl border border-[#D8CBB8] bg-[#F7EFE0]/95 px-2 py-1 text-xs font-extrabold tabular-nums shadow-xs">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#C8433A] text-[0.611rem] font-black text-white shadow-xs">
-                {gameState.diceRoll[0]}
-              </span>
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#E5B83B] text-[0.611rem] font-black text-[#2C241E] shadow-xs">
-                {gameState.diceRoll[1]}
-              </span>
-              <span className="pl-0.5 text-xs font-black text-[#2C241E]">
-                = {gameState.diceRoll[0] + gameState.diceRoll[1]}
-              </span>
-            </div>
-          )}
 
           {isManualBuildMode && (
             <button
               type="button"
               onClick={() => setInteractionMode('idle')}
-              className="paper-btn-secondary ml-0.5 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-2 py-1 text-xs font-semibold"
+              className="artisan-btn-vellum ml-1 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm px-2 py-1 font-body text-label-sm font-bold"
             >
               <X className="h-3.5 w-3.5" />
               <span>{t('action.cancel')}</span>
@@ -303,13 +306,13 @@ export function TopBar({
         </div>
       </div>
 
-      {/* Top-Right: Menu & Settings Trigger */}
+      {/* Top-Right: Clean Single Menu & Settings Trigger */}
       <button
         type="button"
         onClick={onOpenPauseMenu}
         aria-label={t('controls.menuTooltip')}
         title={t('controls.menuTooltip')}
-        className="paper-glass pointer-events-auto flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center justify-self-end rounded-2xl text-[#2C241E] transition-colors hover:bg-[#EFE5D2]/90"
+        className="bg-forest-tapestry bevel-gold pointer-events-auto flex h-[2.35rem] w-[2.35rem] shrink-0 cursor-pointer items-center justify-center justify-self-end rounded-md border-2 border-gold text-vellum transition-colors hover:border-gold-bright hover:text-gold-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
       >
         <Menu className="h-5 w-5" />
       </button>

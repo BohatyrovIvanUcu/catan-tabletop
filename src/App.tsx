@@ -132,11 +132,17 @@ export function App(): React.JSX.Element {
   ]);
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#261C14] text-[#2C241E]">
+    <main className="relative h-screen w-screen overflow-hidden bg-walnut font-body text-ink">
       <h1 className="sr-only">{translate(locale, 'app.title')}</h1>
 
       {/* Permanent 3D Tabletop Canvas underneath menu and HUD */}
       <TabletopCanvas />
+
+      {/* Cozy Artisan Walnut Tabletop Frame Vignette */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-[5] border-4 border-walnut/80 shadow-[inset_0_0_80px_rgba(20,12,6,0.35)]"
+      />
 
       {screen === 'menu' ? (
         <MainMenu

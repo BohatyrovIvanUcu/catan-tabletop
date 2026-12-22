@@ -191,7 +191,7 @@ export const ua: I18nDictionary = {
   'monopoly.prompt': 'Оберіть ресурс, щоб забрати його в усіх суперників:',
 
   // Event log templates
-  'log.title': 'Події партії',
+  'log.title': 'Хроніка острова',
   'log.empty': 'Партія щойно почалася.',
   'log.gameStarted': 'Партію розпочато. Порядок ходів визначено.',
   'log.rolledDice': '{player}: кидок {d1} + {d2} = {total}.',

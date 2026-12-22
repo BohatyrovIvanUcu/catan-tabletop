@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, ScrollText } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
   RESOURCE_TYPES,
   type GameEvent,
@@ -8,6 +8,7 @@ import {
 } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
+import { ArtisanPanel } from './ArtisanPrimitives.tsx';
 import { getPlayerDisplayName } from './MainMenu.tsx';
 
 function formatBundleInline(bundle: ResourceBundle, locale: Locale): string {
@@ -164,6 +165,33 @@ function formatEventLines(
   }
 }
 
+function CrimsonBookmarkIcon({ className }: { className?: string }): React.JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 16 20"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M2.5 1.5 H13.5 V18.5 L8 14.3 L2.5 18.5 Z"
+        fill="#8C231D"
+        stroke="#241912"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <line
+        x1="4.5"
+        y1="4"
+        x2="11.5"
+        y2="4"
+        stroke="#E8BE6B"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export function EventFeedAndCostCard(): React.JSX.Element | null {
   const gameState = useGameStore((s) => s.gameState);
   const eventFeed = useGameStore((s) => s.eventFeed);
@@ -185,42 +213,51 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
   if (!gameState) return null;
 
   return (
-    <aside className="pointer-events-none fixed right-3 top-20 z-10 flex w-[16.5rem] flex-col items-end gap-2 sm:right-4 sm:w-[17.6rem]">
-      {/* Collapsible 4-line Event Feed */}
-      <div
-        className={`paper-glass pointer-events-auto rounded-2xl transition-all ${
-          collapsed ? 'w-auto px-[0.825rem] py-[0.42rem]' : 'w-full px-[0.825rem] py-[0.69rem]'
+    <aside className="pointer-events-none fixed right-3 top-[3.75rem] z-10 flex w-[16.5rem] flex-col items-end gap-2 sm:right-4 sm:top-[4.15rem] sm:w-[17.6rem]">
+      {/* Collapsible 4-line Island Chronicle */}
+      <ArtisanPanel
+        outerClassName={`pointer-events-auto transition-all ${
+          collapsed ? 'w-auto' : 'w-full'
         }`}
+        innerClassName={
+          collapsed ? 'px-[0.75rem] py-[0.38rem]' : 'px-[0.8rem] py-[0.65rem]'
+        }
       >
         <button
           type="button"
           onClick={() => setCollapsed((v) => !v)}
           aria-expanded={!collapsed}
-          className={`flex w-full cursor-pointer items-center justify-between gap-[0.55rem] text-[0.611rem] font-bold tracking-wider text-[#6E6155] uppercase transition-colors hover:text-[#2C241E] ${
-            collapsed ? '' : 'mb-[0.42rem]'
+          className={`flex w-full cursor-pointer items-center justify-between gap-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${
+            collapsed ? '' : 'mb-2 border-b border-gold/40 pb-1.5'
           }`}
         >
-          <span className="inline-flex items-center gap-[0.42rem]">
-            <ScrollText className="h-[0.825rem] w-[0.825rem] shrink-0" />
-            <span>{t('log.title')}</span>
+          <span className="font-headline text-[0.75rem] font-bold tracking-[0.06em] text-crimson uppercase">
+            {t('log.title')}
           </span>
-          {collapsed ? (
-            <ChevronDown className="h-[0.9625rem] w-[0.9625rem] shrink-0" />
-          ) : (
-            <ChevronUp className="h-[0.9625rem] w-[0.9625rem] shrink-0" />
-          )}
+          <span className="inline-flex shrink-0 items-center gap-1 text-ink-soft">
+            <CrimsonBookmarkIcon className="h-[0.95rem] w-[0.78rem]" />
+            {collapsed ? (
+              <ChevronDown className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronUp className="h-3.5 w-3.5" />
+            )}
+          </span>
         </button>
 
         {!collapsed &&
           (recentLines.length === 0 ? (
-            <p className="text-[0.667rem] leading-snug text-[#6E6155]">{t('log.empty')}</p>
+            <p className="font-body text-[0.667rem] leading-snug text-ink-soft">
+              {t('log.empty')}
+            </p>
           ) : (
-            <ul className="space-y-[0.275rem]">
+            <ul className="space-y-1">
               {recentLines.map((line, idx) => (
                 <li
                   key={`${idx}-${line}`}
-                  className={`text-[0.667rem] leading-snug ${
-                    idx === 0 ? 'font-semibold text-[#2C241E]' : 'text-[#5A4E44]'
+                  className={`font-body leading-snug ${
+                    idx === 0
+                      ? 'text-[0.69rem] font-bold text-ink'
+                      : 'text-[0.667rem] text-ink-soft'
                   }`}
                 >
                   {line}
@@ -228,7 +265,7 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
               ))}
             </ul>
           ))}
-      </div>
+      </ArtisanPanel>
     </aside>
   );
 }

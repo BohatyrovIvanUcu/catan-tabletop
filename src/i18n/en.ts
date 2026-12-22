@@ -191,7 +191,7 @@ export const en: I18nDictionary = {
   'monopoly.prompt': 'Choose a resource to claim from all opponents:',
 
   // Event log templates
-  'log.title': 'Match Log',
+  'log.title': 'Island Chronicle',
   'log.empty': 'The match has just begun.',
   'log.gameStarted': 'Match started. Turn order is set.',
   'log.rolledDice': '{player} rolled {d1} + {d2} = {total}.',
