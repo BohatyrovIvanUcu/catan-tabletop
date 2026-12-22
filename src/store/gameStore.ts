@@ -18,14 +18,36 @@ import {
   type GameConfig,
   type GameEvent,
   type GameState,
+  type PlayerColor,
+  type PlayerState,
   type ResourceBundle,
   type ResourceType,
   type TradeResponse,
 } from '../engine/types.ts';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/index.ts';
+import {
+  MultiplayerClient,
+  clearMpSession,
+  loadMpSession,
+  loadSavedNickname,
+  saveMpSession,
+  saveNickname,
+  type MpConnectionStatus,
+  type StoredMpSession,
+} from '../multiplayer/client.ts';
+import {
+  isValidRoomCode,
+  normalizeRoomCode,
+  sanitizeNickname,
+  type ActiveOnlineTrade,
+  type LobbySettings,
+  type PublicRoomSnapshot,
+  type ServerMessage,
+} from '../multiplayer/protocol.ts';
 import { saveStore, type SaveStore } from '../persistence/saveStore.ts';
 
-export type ScreenMode = 'menu' | 'playing';
+export type ScreenMode = 'menu' | 'lobby' | 'playing';
+export type GameMode = 'offline' | 'online';
 export type CameraPreset = 'table45' | 'top';
 export type BotSpeed = 1 | 2;
 export type UiScale = 'standard' | 'large';
@@ -79,6 +101,8 @@ export interface StealNotice {
 
 export interface GameStoreState {
   screen: ScreenMode;
+  gameMode: GameMode;
+  localPlayerId: number;
   locale: Locale;
   cameraPreset: CameraPreset;
   botSpeed: BotSpeed;
@@ -100,6 +124,12 @@ export interface GameStoreState {
   lastPlacedEntity: LastPlacedEntity | null;
   stealNotice: StealNotice | null;
   turnOrderIntroOpen: boolean;
+  nickname: string;
+  mpStatus: MpConnectionStatus;
+  mpError: string | null;
+  mpRoom: PublicRoomSnapshot | null;
+  activeOnlineTrade: ActiveOnlineTrade | null;
+  savedMpSession: StoredMpSession | null;
 }
 
 export interface GameStoreActions {
@@ -112,6 +142,7 @@ export interface GameStoreActions {
   setTradeModalOpen: (open: boolean) => void;
   proposeHumanTrade: (give: ResourceBundle, want: ResourceBundle) => void;
   acceptBotResponse: (botId: number) => void;
+  respondToIncomingTrade: (accept: boolean) => void;
   respondToIncomingBotTrade: (accept: boolean) => void;
   setLocale: (locale: Locale) => void;
   setCameraPreset: (preset: CameraPreset) => void;
@@ -122,6 +153,23 @@ export interface GameStoreActions {
   setMusicVolume: (volume: number) => void;
   stepBotOnce: () => void;
   dismissTurnOrderIntro: () => void;
+  setNickname: (name: string) => void;
+  clearMpError: () => void;
+  createOnlineRoom: (nickname?: string) => Promise<void>;
+  joinOnlineRoom: (roomCode: string, nickname?: string) => void;
+  rejoinSavedOnlineRoom: () => void;
+  clearSavedOnlineSession: () => void;
+  updateLobbySettings: (patch: Partial<LobbySettings>) => void;
+  selectLobbyColor: (color: PlayerColor) => void;
+  toggleLobbySeatBot: (seatIndex: number, mode: 'bot' | 'empty') => void;
+  kickLobbyPlayer: (seatIndex: number) => void;
+  startOnlineMatch: () => void;
+  executeOnlineTradeOffer: (partnerId: number) => void;
+  cancelOnlineTrade: () => void;
+  setSeatBotTakeover: (seatIndex: number, enabled: boolean) => void;
+  returnOnlineToLobby: () => void;
+  leaveOnlineRoom: () => void;
+  applyServerMessage: (msg: ServerMessage) => void;
 }
 
 export type GameStore = GameStoreState & GameStoreActions;
@@ -129,6 +177,18 @@ export type GameStore = GameStoreState & GameStoreActions;
 export interface GameStoreDeps {
   saveStore?: SaveStore;
   soundEngine?: SoundEngine;
+  mpClient?: MultiplayerClient;
+}
+
+export function selectLocalPlayer(state: GameStoreState): PlayerState | null {
+  if (!state.gameState) return null;
+  return state.gameState.players[state.localPlayerId] ?? null;
+}
+
+export function selectIsLocalTurn(state: GameStoreState): boolean {
+  const gs = state.gameState;
+  if (!gs || gs.phase === 'GAME_OVER') return false;
+  return gs.currentPlayerIndex === state.localPlayerId;
 }
 
 const LOCALE_STORAGE_KEY = 'catan.locale.v1';
@@ -143,6 +203,25 @@ const STEAL_NOTICE_TTL_MS = 3000;
 
 let activeSaveStore: SaveStore = saveStore;
 let activeSoundEngine: SoundEngine = soundEngine;
+let activeMpClient: MultiplayerClient | null = null;
+let clientActionSeq = 0;
+
+function getOrCreateMpClient(): MultiplayerClient {
+  if (!activeMpClient) {
+    activeMpClient = new MultiplayerClient({
+      onStatus: (status) => {
+        useGameStore.setState({ mpStatus: status });
+      },
+      onMessage: (msg) => {
+        useGameStore.getState().applyServerMessage(msg);
+      },
+      onFatalError: (code) => {
+        useGameStore.setState({ mpError: `mp.err.${code}` });
+      },
+    });
+  }
+  return activeMpClient;
+}
 
 let botTimerId: ReturnType<typeof setTimeout> | null = null;
 let diceTimerId: ReturnType<typeof setTimeout> | null = null;
@@ -262,12 +341,14 @@ function syncTurnContext(state: GameState): void {
   }
 }
 
-function computeInteractionMode(state: GameState | null): InteractionMode {
+function computeInteractionMode(
+  state: GameState | null,
+  localPlayerId: number,
+): InteractionMode {
   if (!state || state.phase === 'GAME_OVER') {
     return 'idle';
   }
-  const activePlayer = state.players[state.currentPlayerIndex];
-  if (!activePlayer || !activePlayer.isHuman) {
+  if (state.currentPlayerIndex !== localPlayerId) {
     return 'idle';
   }
   switch (state.phase) {
@@ -284,13 +365,12 @@ function computeInteractionMode(state: GameState | null): InteractionMode {
   }
 }
 
-function getViewerId(state: GameState): number {
+function getOfflineHumanId(state: GameState): number {
   const human = state.players.find((p) => p.isHuman);
   return human ? human.id : 0;
 }
 
-function computeEventFeed(state: GameState): GameEvent[] {
-  const viewerId = getViewerId(state);
+function computeEventFeed(state: GameState, viewerId: number): GameEvent[] {
   return buildPublicView(state, viewerId).recentPublicEvents.slice(-EVENT_FEED_LIMIT);
 }
 
@@ -364,6 +444,7 @@ function playEventSounds(events: GameEvent[]): void {
 }
 
 function shouldScheduleBotTimer(store: GameStoreState): boolean {
+  if (store.gameMode !== 'offline') return false;
   if (store.screen !== 'playing') return false;
   const gs = store.gameState;
   if (!gs || gs.phase === 'GAME_OVER') return false;
@@ -423,12 +504,20 @@ function findFirstAcceptingBotClockwise(
   return null;
 }
 
-function commitGameTransition(
+function applyTransitionEffects(
+  prevStore: GameStoreState,
   nextState: GameState,
   events: GameEvent[],
-  extra: Partial<GameStoreState> = {},
-): void {
-  const prevStore = useGameStore.getState();
+  viewerId: number,
+): Pick<
+  GameStoreState,
+  | 'interactionMode'
+  | 'diceAnimation'
+  | 'floatingGains'
+  | 'eventFeed'
+  | 'lastPlacedEntity'
+  | 'stealNotice'
+> {
   playEventSounds(events);
 
   let nextDiceAnimation = prevStore.diceAnimation;
@@ -437,7 +526,6 @@ function commitGameTransition(
   let nextStealNotice = prevStore.stealNotice;
 
   const addedGainIds: number[] = [];
-  const viewerId = getViewerId(nextState);
 
   for (const ev of events) {
     if (ev.type === 'DICE_ROLLED') {
@@ -517,6 +605,25 @@ function commitGameTransition(
     floatingGainTimers.set(gainId, tId);
   }
 
+  return {
+    interactionMode: computeInteractionMode(nextState, viewerId),
+    diceAnimation: nextDiceAnimation,
+    floatingGains: nextFloatingGains,
+    eventFeed: computeEventFeed(nextState, viewerId),
+    lastPlacedEntity: nextLastPlaced,
+    stealNotice: nextStealNotice,
+  };
+}
+
+function commitGameTransition(
+  nextState: GameState,
+  events: GameEvent[],
+  extra: Partial<GameStoreState> = {},
+): void {
+  const prevStore = useGameStore.getState();
+  const viewerId = getOfflineHumanId(nextState);
+  const effects = applyTransitionEffects(prevStore, nextState, events, viewerId);
+
   const isGameOver = nextState.phase === 'GAME_OVER';
   if (isGameOver) {
     void activeSaveStore.clearSave().catch(() => {});
@@ -526,12 +633,8 @@ function commitGameTransition(
 
   useGameStore.setState({
     gameState: nextState,
-    interactionMode: computeInteractionMode(nextState),
-    diceAnimation: nextDiceAnimation,
-    floatingGains: nextFloatingGains,
-    eventFeed: computeEventFeed(nextState),
-    lastPlacedEntity: nextLastPlaced,
-    stealNotice: nextStealNotice,
+    localPlayerId: viewerId,
+    ...effects,
     hasSavedMatch: !isGameOver,
     ...extra,
   });
@@ -543,6 +646,8 @@ function commitGameTransition(
 function createInitialStoreState(): GameStoreState {
   return {
     screen: 'menu',
+    gameMode: 'offline',
+    localPlayerId: 0,
     locale: readPersistedLocale(),
     cameraPreset: 'table45',
     botSpeed: 1,
@@ -564,6 +669,12 @@ function createInitialStoreState(): GameStoreState {
     lastPlacedEntity: null,
     stealNotice: null,
     turnOrderIntroOpen: false,
+    nickname: loadSavedNickname(),
+    mpStatus: 'disconnected',
+    mpError: null,
+    mpRoom: null,
+    activeOnlineTrade: null,
+    savedMpSession: loadMpSession(),
   };
 }
 
@@ -589,25 +700,34 @@ export const useGameStore = create<GameStore>((set, get) => ({
       sfxVolume,
       musicVolume,
       hasSavedMatch: hasSave,
+      nickname: loadSavedNickname(),
+      savedMpSession: loadMpSession(),
     });
   },
 
   startNewGame(config: GameConfig): void {
     clearTransientTimers();
     resetTurnContext();
+    activeMpClient?.disconnect(false);
 
     const initialState = createInitialState(config);
+    const humanId = getOfflineHumanId(initialState);
     syncTurnContext(initialState);
 
     void activeSaveStore.saveGame(initialState).catch(() => {});
 
     set({
       screen: 'playing',
+      gameMode: 'offline',
+      localPlayerId: humanId,
+      mpRoom: null,
+      activeOnlineTrade: null,
+      mpError: null,
       gameState: initialState,
-      interactionMode: computeInteractionMode(initialState),
+      interactionMode: computeInteractionMode(initialState, humanId),
       diceAnimation: null,
       floatingGains: [],
-      eventFeed: computeEventFeed(initialState),
+      eventFeed: computeEventFeed(initialState, humanId),
       tradeModalOpen: false,
       pendingHumanOffer: null,
       botResponses: {},
@@ -642,15 +762,22 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
     clearTransientTimers();
     resetTurnContext();
+    activeMpClient?.disconnect(false);
+    const humanId = getOfflineHumanId(loaded);
     syncTurnContext(loaded);
 
     set({
       screen: 'playing',
+      gameMode: 'offline',
+      localPlayerId: humanId,
+      mpRoom: null,
+      activeOnlineTrade: null,
+      mpError: null,
       gameState: loaded,
-      interactionMode: computeInteractionMode(loaded),
+      interactionMode: computeInteractionMode(loaded, humanId),
       diceAnimation: null,
       floatingGains: [],
-      eventFeed: computeEventFeed(loaded),
+      eventFeed: computeEventFeed(loaded, humanId),
       tradeModalOpen: false,
       pendingHumanOffer: null,
       botResponses: {},
@@ -665,10 +792,16 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   returnToMenu(): void {
+    if (get().gameMode === 'online') {
+      get().leaveOnlineRoom();
+      return;
+    }
     clearTransientTimers();
     resetTurnContext();
     set({
       screen: 'menu',
+      gameMode: 'offline',
+      localPlayerId: 0,
       gameState: null,
       interactionMode: 'idle',
       diceAnimation: null,
@@ -683,8 +816,34 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   dispatchHumanAction(action: GameAction): void {
-    const { gameState } = get();
+    const { gameState, gameMode, localPlayerId } = get();
     if (!gameState || gameState.phase === 'GAME_OVER') {
+      return;
+    }
+
+    if (gameMode === 'online') {
+      if (action.type === 'DISCARD_RESOURCES') {
+        if (
+          action.playerId !== localPlayerId ||
+          !gameState.pendingDiscardPlayerIds.includes(localPlayerId)
+        ) {
+          return;
+        }
+      } else if (gameState.currentPlayerIndex !== localPlayerId) {
+        return;
+      }
+
+      const seq = ++clientActionSeq;
+      getOrCreateMpClient().send({
+        type: 'GAME_ACTION',
+        action,
+        clientSeq: seq,
+      });
+      if (action.type === 'END_TURN') {
+        set({ tradeModalOpen: false, interactionMode: 'idle' });
+      } else {
+        set({ interactionMode: 'idle' });
+      }
       return;
     }
 
@@ -720,6 +879,17 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   setTradeModalOpen(open: boolean): void {
     if (!open) {
+      const { gameMode, activeOnlineTrade, localPlayerId } = get();
+      if (
+        gameMode === 'online' &&
+        activeOnlineTrade &&
+        activeOnlineTrade.proposerId === localPlayerId
+      ) {
+        getOrCreateMpClient().send({
+          type: 'CANCEL_TRADE',
+          offerId: activeOnlineTrade.offerId,
+        });
+      }
       set({
         tradeModalOpen: false,
         pendingHumanOffer: null,
@@ -731,8 +901,19 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   proposeHumanTrade(give: ResourceBundle, want: ResourceBundle): void {
-    const { gameState } = get();
+    const { gameState, gameMode, localPlayerId } = get();
     if (!gameState || gameState.phase !== 'MAIN') return;
+
+    if (gameMode === 'online') {
+      if (gameState.currentPlayerIndex !== localPlayerId) return;
+      getOrCreateMpClient().send({
+        type: 'PROPOSE_TRADE',
+        give: { ...give },
+        want: { ...want },
+      });
+      return;
+    }
+
     const activePlayer = gameState.players[gameState.currentPlayerIndex];
     if (!activePlayer || !activePlayer.isHuman) return;
 
@@ -767,6 +948,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   acceptBotResponse(botId: number): void {
+    if (get().gameMode === 'online') {
+      get().executeOnlineTradeOffer(botId);
+      return;
+    }
     const { gameState, pendingHumanOffer, botResponses } = get();
     if (!gameState || gameState.phase !== 'MAIN') return;
     const activePlayer = gameState.players[gameState.currentPlayerIndex];
@@ -800,7 +985,20 @@ export const useGameStore = create<GameStore>((set, get) => ({
     });
   },
 
-  respondToIncomingBotTrade(accept: boolean): void {
+  respondToIncomingTrade(accept: boolean): void {
+    const { gameMode, activeOnlineTrade, localPlayerId } = get();
+    if (gameMode === 'online') {
+      if (!activeOnlineTrade || activeOnlineTrade.proposerId === localPlayerId) {
+        return;
+      }
+      getOrCreateMpClient().send({
+        type: 'RESPOND_TRADE',
+        offerId: activeOnlineTrade.offerId,
+        accept,
+      });
+      return;
+    }
+
     const { gameState, incomingBotTrade } = get();
     if (!incomingBotTrade) return;
 
@@ -853,6 +1051,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
     }
 
     syncBotTimer();
+  },
+
+  respondToIncomingBotTrade(accept: boolean): void {
+    get().respondToIncomingTrade(accept);
   },
 
   setLocale(locale: Locale): void {
@@ -981,11 +1183,287 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const { state: nextState, events } = applyAction(gameState, action);
     commitGameTransition(nextState, events);
   },
+
+  setNickname(name: string): void {
+    const clamped = name.slice(0, 20);
+    saveNickname(clamped);
+    set({ nickname: clamped });
+  },
+
+  clearMpError(): void {
+    set({ mpError: null });
+  },
+
+  async createOnlineRoom(nicknameOverride?: string): Promise<void> {
+    const nick = sanitizeNickname(
+      nicknameOverride ?? get().nickname,
+      get().locale === 'ua' ? 'Гравець' : 'Player',
+    );
+    saveNickname(nick);
+    clearTransientTimers();
+    resetTurnContext();
+    set({ nickname: nick, mpError: null, mpStatus: 'connecting' });
+
+    const client = getOrCreateMpClient();
+    try {
+      const roomCode = await client.createRoom();
+      set({ gameMode: 'online' });
+      client.connect({ roomCode, nickname: nick });
+    } catch {
+      set({
+        mpStatus: 'disconnected',
+        mpError: 'mp.err.CONNECTION_FAILED',
+      });
+    }
+  },
+
+  joinOnlineRoom(roomCodeRaw: string, nicknameOverride?: string): void {
+    const code = normalizeRoomCode(roomCodeRaw);
+    if (!isValidRoomCode(code)) {
+      set({ mpError: 'mp.err.ROOM_NOT_FOUND' });
+      return;
+    }
+    const nick = sanitizeNickname(
+      nicknameOverride ?? get().nickname,
+      get().locale === 'ua' ? 'Гравець' : 'Player',
+    );
+    saveNickname(nick);
+    clearTransientTimers();
+    resetTurnContext();
+
+    const saved = get().savedMpSession ?? loadMpSession();
+    const token = saved && saved.roomCode === code ? saved.playerToken : undefined;
+    set({ nickname: nick, mpError: null, gameMode: 'online', mpStatus: 'connecting' });
+    getOrCreateMpClient().connect({ roomCode: code, nickname: nick, playerToken: token });
+  },
+
+  rejoinSavedOnlineRoom(): void {
+    const saved = get().savedMpSession ?? loadMpSession();
+    if (!saved) return;
+    clearTransientTimers();
+    resetTurnContext();
+    set({
+      nickname: saved.nickname,
+      mpError: null,
+      gameMode: 'online',
+      mpStatus: 'connecting',
+    });
+    getOrCreateMpClient().connect({
+      roomCode: saved.roomCode,
+      nickname: saved.nickname,
+      playerToken: saved.playerToken,
+    });
+  },
+
+  clearSavedOnlineSession(): void {
+    clearMpSession();
+    set({ savedMpSession: null });
+  },
+
+  updateLobbySettings(patch: Partial<LobbySettings>): void {
+    getOrCreateMpClient().send({ type: 'UPDATE_LOBBY', ...patch });
+  },
+
+  selectLobbyColor(color: PlayerColor): void {
+    getOrCreateMpClient().send({ type: 'SELECT_COLOR', color });
+  },
+
+  toggleLobbySeatBot(seatIndex: number, mode: 'bot' | 'empty'): void {
+    getOrCreateMpClient().send({ type: 'TOGGLE_SEAT_BOT', seatIndex, mode });
+  },
+
+  kickLobbyPlayer(seatIndex: number): void {
+    getOrCreateMpClient().send({ type: 'KICK_PLAYER', seatIndex });
+  },
+
+  startOnlineMatch(): void {
+    getOrCreateMpClient().send({ type: 'START_GAME' });
+  },
+
+  executeOnlineTradeOffer(partnerId: number): void {
+    const trade = get().activeOnlineTrade;
+    if (!trade) return;
+    getOrCreateMpClient().send({
+      type: 'EXECUTE_TRADE_OFFER',
+      offerId: trade.offerId,
+      partnerId,
+    });
+  },
+
+  cancelOnlineTrade(): void {
+    const trade = get().activeOnlineTrade;
+    if (!trade) return;
+    getOrCreateMpClient().send({
+      type: 'CANCEL_TRADE',
+      offerId: trade.offerId,
+    });
+  },
+
+  setSeatBotTakeover(seatIndex: number, enabled: boolean): void {
+    getOrCreateMpClient().send({
+      type: 'SET_BOT_TAKEOVER',
+      seatIndex,
+      enabled,
+    });
+  },
+
+  returnOnlineToLobby(): void {
+    getOrCreateMpClient().send({ type: 'RETURN_TO_LOBBY' });
+  },
+
+  leaveOnlineRoom(): void {
+    clearTransientTimers();
+    resetTurnContext();
+    activeMpClient?.disconnect(true);
+    clearMpSession();
+    set({
+      screen: 'menu',
+      gameMode: 'offline',
+      localPlayerId: 0,
+      mpRoom: null,
+      mpStatus: 'disconnected',
+      mpError: null,
+      activeOnlineTrade: null,
+      savedMpSession: null,
+      gameState: null,
+      interactionMode: 'idle',
+      diceAnimation: null,
+      floatingGains: [],
+      eventFeed: [],
+      tradeModalOpen: false,
+      pendingHumanOffer: null,
+      botResponses: {},
+      incomingBotTrade: null,
+      lastPlacedEntity: null,
+      stealNotice: null,
+      turnOrderIntroOpen: false,
+    });
+  },
+
+  applyServerMessage(msg: ServerMessage): void {
+    switch (msg.type) {
+      case 'WELCOME': {
+        const nick =
+          get().nickname ||
+          (get().locale === 'ua' ? `Гравець ${msg.seatIndex + 1}` : `Player ${msg.seatIndex + 1}`);
+        const session: StoredMpSession = {
+          roomCode: msg.roomCode,
+          playerToken: msg.playerToken,
+          seatIndex: msg.seatIndex,
+          nickname: nick,
+          savedAt: Date.now(),
+        };
+        saveMpSession(session);
+        set((prev) => ({
+          gameMode: 'online',
+          localPlayerId: msg.seatIndex,
+          screen: prev.screen === 'playing' ? 'playing' : 'lobby',
+          mpError: null,
+          savedMpSession: session,
+        }));
+        break;
+      }
+
+      case 'ROOM_STATE': {
+        const prev = get();
+        const viewerId = prev.localPlayerId;
+        const nextScreen: ScreenMode =
+          msg.room.status === 'lobby' ? 'lobby' : 'playing';
+
+        if (!msg.gameState) {
+          clearTransientTimers();
+          set({
+            gameMode: 'online',
+            screen: nextScreen,
+            mpRoom: msg.room,
+            botSpeed: msg.room.settings.botSpeed,
+            gameState: null,
+            activeOnlineTrade: null,
+            interactionMode: 'idle',
+            diceAnimation: null,
+            floatingGains: [],
+            eventFeed: [],
+            tradeModalOpen: false,
+            stealNotice: null,
+            turnOrderIntroOpen: false,
+          });
+          break;
+        }
+
+        const effects = applyTransitionEffects(prev, msg.gameState, msg.events, viewerId);
+        const enteringPlaying = prev.screen !== 'playing' && nextScreen === 'playing';
+        const showIntro =
+          enteringPlaying &&
+          (msg.gameState.turnOrderRolls?.length ?? 0) > 0 &&
+          msg.gameState.phase === 'SETUP_SETTLEMENT' &&
+          msg.gameState.setupStepIndex === 0;
+
+        const tradeExecuted = msg.events.some((ev) => ev.type === 'TRADE_EXECUTED');
+        const closeTradeModal =
+          tradeExecuted ||
+          msg.gameState.phase !== 'MAIN' ||
+          msg.gameState.currentPlayerIndex !== viewerId;
+
+        set({
+          gameMode: 'online',
+          screen: nextScreen,
+          mpRoom: msg.room,
+          botSpeed: msg.room.settings.botSpeed,
+          gameState: msg.gameState,
+          activeOnlineTrade: msg.activeTrade,
+          ...effects,
+          tradeModalOpen: closeTradeModal ? false : prev.tradeModalOpen,
+          turnOrderIntroOpen: showIntro ? true : prev.turnOrderIntroOpen,
+        });
+        break;
+      }
+
+      case 'ACTION_REJECTED': {
+        set({ mpError: msg.reason });
+        break;
+      }
+
+      case 'ERROR': {
+        const key = `mp.err.${msg.code}`;
+        const fatalReset =
+          msg.code === 'ROOM_NOT_FOUND' ||
+          msg.code === 'ROOM_FULL' ||
+          msg.code === 'MATCH_ALREADY_STARTED' ||
+          msg.code === 'KICKED';
+        if (fatalReset) {
+          clearTransientTimers();
+          clearMpSession();
+          set({
+            screen: 'menu',
+            gameMode: 'offline',
+            localPlayerId: 0,
+            mpRoom: null,
+            mpStatus: 'disconnected',
+            activeOnlineTrade: null,
+            savedMpSession: null,
+            gameState: null,
+            mpError: key,
+            tradeModalOpen: false,
+            turnOrderIntroOpen: false,
+          });
+        } else {
+          set({ mpError: msg.message });
+        }
+        break;
+      }
+
+      case 'PONG':
+        break;
+    }
+  },
 }));
 
 export function resetGameStore(deps: GameStoreDeps = {}): void {
   clearTransientTimers();
   resetTurnContext();
+  activeMpClient?.disconnect(false);
+  activeMpClient = deps.mpClient ?? null;
+  clientActionSeq = 0;
   rollCounter = 0;
   gainCounter = 0;
   placedEntityCounter = 0;

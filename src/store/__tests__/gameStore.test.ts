@@ -6,9 +6,13 @@ import {
   getLegalActions,
 } from '../../engine/rules.ts';
 import type { GameConfig, GameState, ResourceBundle } from '../../engine/types.ts';
+import { sanitizeGameStateForViewer } from '../../engine/sanitize.ts';
+import type { ClientMessage, PublicRoomSnapshot } from '../../multiplayer/protocol.ts';
+import type { MultiplayerClient } from '../../multiplayer/client.ts';
 import { createSaveStore, type StorageAdapter } from '../../persistence/saveStore.ts';
 import {
   resetGameStore,
+  selectLocalPlayer,
   useGameStore,
 } from '../gameStore.ts';
 
@@ -772,5 +776,217 @@ describe('useGameStore', () => {
     expect(useGameStore.getState().turnOrderIntroOpen).toBe(false);
     vi.advanceTimersByTime(2600);
     expect(useGameStore.getState().gameState?.phase).toBe('SETUP_ROAD');
+  });
+});
+
+describe('online multiplayer store mode', () => {
+  let spySound: ReturnType<typeof createSpySoundEngine>;
+  let sentMessages: ClientMessage[];
+  let saveWriteCount: number;
+
+  function makeMockMpClient(): MultiplayerClient {
+    return {
+      getServerHttpUrl: () => 'https://catan.test',
+      createRoom: async () => 'K7M4XP',
+      connect: () => {},
+      send: (msg: ClientMessage) => {
+        sentMessages.push(msg);
+        return true;
+      },
+      disconnect: () => {},
+    } as unknown as MultiplayerClient;
+  }
+
+  function makeRoomSnapshot(status: PublicRoomSnapshot['status']): PublicRoomSnapshot {
+    return {
+      roomCode: 'K7M4XP',
+      status,
+      hostSeatIndex: 0,
+      settings: {
+        playerCount: 3,
+        mapPreset: 'classic',
+        botDifficulty: 'medium',
+        botSpeed: 1,
+      },
+      seats: [
+        { seatIndex: 0, kind: 'human', nickname: 'Іван', color: 'red', connected: true, botTakeover: false },
+        { seatIndex: 1, kind: 'human', nickname: 'Саша', color: 'blue', connected: true, botTakeover: false },
+        { seatIndex: 2, kind: 'bot', nickname: 'Bot 1', color: 'orange', connected: false, botTakeover: false },
+      ],
+    };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    spySound = createSpySoundEngine();
+    sentMessages = [];
+    saveWriteCount = 0;
+    const baseAdapter = createMemoryStorageAdapter();
+    const saveStore = createSaveStore({
+      readText: () => baseAdapter.readText(),
+      writeText: async (d) => {
+        saveWriteCount += 1;
+        await baseAdapter.writeText(d);
+      },
+      remove: () => baseAdapter.remove(),
+    });
+    resetGameStore({
+      saveStore,
+      soundEngine: spySound,
+      mpClient: makeMockMpClient(),
+    });
+  });
+
+  afterEach(() => {
+    resetGameStore();
+    vi.useRealTimers();
+  });
+
+  it('handles WELCOME, lobby->playing transition without touching offline autosave, and plays event effects for localPlayerId=1', () => {
+    useGameStore.getState().applyServerMessage({
+      type: 'WELCOME',
+      roomCode: 'K7M4XP',
+      seatIndex: 1,
+      playerToken: 'tok-seat-1',
+    });
+
+    expect(useGameStore.getState().gameMode).toBe('online');
+    expect(useGameStore.getState().localPlayerId).toBe(1);
+    expect(useGameStore.getState().screen).toBe('lobby');
+
+    const authoritative = createInitialState({
+      mapPreset: 'classic',
+      seed: 99,
+      rollForTurnOrder: true,
+      players: [
+        { name: 'Іван', color: 'red', isHuman: true, difficulty: 'medium' },
+        { name: 'Саша', color: 'blue', isHuman: true, difficulty: 'medium' },
+        { name: 'Bot 1', color: 'orange', isHuman: false, difficulty: 'medium' },
+      ],
+    });
+    const sanitizedForSeat1 = sanitizeGameStateForViewer(authoritative, 1);
+
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: makeRoomSnapshot('playing'),
+      gameState: sanitizedForSeat1,
+      activeTrade: null,
+      events: sanitizedForSeat1.eventHistory,
+      seq: 2,
+    });
+
+    expect(useGameStore.getState().screen).toBe('playing');
+    expect(useGameStore.getState().turnOrderIntroOpen).toBe(true);
+    expect(saveWriteCount).toBe(0);
+
+    // Incremental dice + steal event targeting localPlayerId = 1
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: makeRoomSnapshot('playing'),
+      gameState: sanitizedForSeat1,
+      activeTrade: null,
+      events: [
+        { type: 'DICE_ROLLED', playerId: 0, d1: 3, d2: 4, sum: 7, turnNumber: 2 },
+        { type: 'CARD_STOLEN', thiefId: 0, victimId: 1, resource: 'brick' },
+      ],
+      seq: 3,
+    });
+
+    expect(useGameStore.getState().diceAnimation).toMatchObject({ d1: 3, d2: 4, rolling: true });
+    expect(useGameStore.getState().stealNotice).toMatchObject({
+      thiefId: 0,
+      victimId: 1,
+      resource: 'brick',
+      isHumanThief: false,
+    });
+    expect(spySound.played).toContain('diceRoll');
+    expect(spySound.played).toContain('cardSteal');
+  });
+
+  it('forwards actions and trade responses over MultiplayerClient and preserves real hand on DISCARD rejoin', () => {
+    useGameStore.getState().applyServerMessage({
+      type: 'WELCOME',
+      roomCode: 'K7M4XP',
+      seatIndex: 1,
+      playerToken: 'tok-seat-1',
+    });
+
+    const authoritative = createInitialState({
+      mapPreset: 'classic',
+      seed: 101,
+      players: [
+        { name: 'Іван', color: 'red', isHuman: true, difficulty: 'medium' },
+        { name: 'Саша', color: 'blue', isHuman: true, difficulty: 'medium' },
+        { name: 'Bot 1', color: 'orange', isHuman: false, difficulty: 'medium' },
+      ],
+    });
+    authoritative.phase = 'MAIN';
+    authoritative.currentPlayerIndex = 1;
+    authoritative.players[1].resources = { lumber: 3, brick: 2, wool: 2, grain: 2, ore: 0 };
+
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: makeRoomSnapshot('playing'),
+      gameState: sanitizeGameStateForViewer(authoritative, 1),
+      activeTrade: null,
+      events: [],
+      seq: 2,
+    });
+
+    // dispatchHumanAction sends GAME_ACTION without mutating local gameState
+    useGameStore.getState().dispatchHumanAction({ type: 'END_TURN' });
+    expect(sentMessages.at(-1)).toMatchObject({
+      type: 'GAME_ACTION',
+      action: { type: 'END_TURN' },
+    });
+    expect(useGameStore.getState().gameState?.currentPlayerIndex).toBe(1);
+
+    // proposeHumanTrade sends PROPOSE_TRADE
+    useGameStore.getState().proposeHumanTrade(
+      { lumber: 1, brick: 0, wool: 0, grain: 0, ore: 0 },
+      { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 1 },
+    );
+    expect(sentMessages.at(-1)).toMatchObject({
+      type: 'PROPOSE_TRADE',
+      give: { lumber: 1, brick: 0, wool: 0, grain: 0, ore: 0 },
+    });
+
+    // Incoming online trade from seat 0 -> respondToIncomingTrade sends RESPOND_TRADE
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: makeRoomSnapshot('playing'),
+      gameState: sanitizeGameStateForViewer(authoritative, 1),
+      activeTrade: {
+        offerId: 'offer-55',
+        proposerId: 0,
+        give: { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 1 },
+        want: { lumber: 1, brick: 0, wool: 0, grain: 0, ore: 0 },
+        responses: { 1: { kind: 'PENDING' }, 2: { kind: 'REJECT' } },
+        expiresAt: null,
+      },
+      events: [],
+      seq: 3,
+    });
+    useGameStore.getState().respondToIncomingBotTrade(true);
+    expect(sentMessages.at(-1)).toEqual({
+      type: 'RESPOND_TRADE',
+      offerId: 'offer-55',
+      accept: true,
+    });
+
+    // Rejoining mid-DISCARD exposes real hand for seat 1 via selectLocalPlayer
+    authoritative.phase = 'DISCARD';
+    authoritative.pendingDiscardPlayerIds = [1];
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: makeRoomSnapshot('playing'),
+      gameState: sanitizeGameStateForViewer(authoritative, 1),
+      activeTrade: null,
+      events: [],
+      seq: 4,
+    });
+    const localPlayer = selectLocalPlayer(useGameStore.getState());
+    expect(localPlayer?.id).toBe(1);
+    expect(localPlayer?.resources.lumber).toBe(3);
   });
 });
