@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  ArrowLeftRight,
   BookOpen,
+  Bot,
   Check,
   ChevronDown,
   ChevronRight,
@@ -13,10 +13,11 @@ import {
   RotateCcw,
   Settings,
   Trophy,
+  Users,
   X,
 } from 'lucide-react';
 import {
-  canAfford,
+  getPlayerResourceCount,
   getRobberStealVictims,
   getTotalResourceCount,
   getTotalVP,
@@ -66,13 +67,17 @@ export function GameOverlays({
   onToggleFullscreen,
 }: GameOverlaysProps): React.JSX.Element | null {
   const gameState = useGameStore((s) => s.gameState);
+  const gameMode = useGameStore((s) => s.gameMode);
+  const localPlayerId = useGameStore((s) => s.localPlayerId);
+  const mpRoom = useGameStore((s) => s.mpRoom);
   const locale = useGameStore((s) => s.locale);
-  const incomingBotTrade = useGameStore((s) => s.incomingBotTrade);
   const stealNotice = useGameStore((s) => s.stealNotice);
   const dispatchHumanAction = useGameStore((s) => s.dispatchHumanAction);
-  const respondToIncomingBotTrade = useGameStore((s) => s.respondToIncomingBotTrade);
   const startNewGame = useGameStore((s) => s.startNewGame);
   const returnToMenu = useGameStore((s) => s.returnToMenu);
+  const setSeatBotTakeover = useGameStore((s) => s.setSeatBotTakeover);
+  const returnOnlineToLobby = useGameStore((s) => s.returnOnlineToLobby);
+  const leaveOnlineRoom = useGameStore((s) => s.leaveOnlineRoom);
 
   const [discardBundle, setDiscardBundle] = useState<ResourceBundle>(createZeroBundle);
   const [yopSelected, setYopSelected] = useState<ResourceType[]>([]);
@@ -80,7 +85,9 @@ export function GameOverlays({
   const [pauseCostsOpen, setPauseCostsOpen] = useState(false);
   const [pauseView, setPauseView] = useState<'main' | 'settings'>('main');
 
-  const human = gameState?.players.find((p) => p.isHuman) ?? null;
+  const human = gameState?.players[localPlayerId] ?? null;
+  const isOnlineHost =
+    gameMode === 'online' && mpRoom !== null && mpRoom.hostSeatIndex === localPlayerId;
 
   useEffect(() => {
     setDiscardBundle(createZeroBundle());
@@ -187,7 +194,7 @@ export function GameOverlays({
             </h2>
             <p className="mt-1 font-body text-body-md font-bold text-ink-soft">
               {t('victory.winnerBanner', {
-                player: getPlayerDisplayName(winner, locale),
+                player: getPlayerDisplayName(winner, locale, localPlayerId, gameMode),
                 count: winnerTotalVp,
               })}
             </p>
@@ -245,7 +252,7 @@ export function GameOverlays({
                           <div className="flex items-center gap-2">
                             <HeraldicShield color={row.player.color} className="h-4.5 w-4" />
                             <span className="font-headline text-title-md font-bold text-ink">
-                              {getPlayerDisplayName(row.player, locale)}
+                              {getPlayerDisplayName(row.player, locale, localPlayerId, gameMode)}
                             </span>
                           </div>
                         </td>
@@ -284,20 +291,33 @@ export function GameOverlays({
           <div className="mt-5 flex flex-wrap justify-end gap-3">
             <button
               type="button"
-              onClick={returnToMenu}
+              onClick={gameMode === 'online' ? leaveOnlineRoom : returnToMenu}
               className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-2 rounded-sm px-4 py-2 font-headline text-title-md font-bold"
             >
               <Home className="h-4 w-4" />
               <span>{t('victory.mainMenu')}</span>
             </button>
-            <button
-              type="button"
-              onClick={handleRestartSameConfig}
-              className="artisan-btn-crimson inline-flex cursor-pointer items-center gap-2 rounded-sm px-5 py-2 font-headline text-title-md font-bold"
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>{t('victory.playAgain')}</span>
-            </button>
+            {gameMode === 'online' ? (
+              isOnlineHost && (
+                <button
+                  type="button"
+                  onClick={returnOnlineToLobby}
+                  className="artisan-btn-crimson inline-flex cursor-pointer items-center gap-2 rounded-sm px-5 py-2 font-headline text-title-md font-bold"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  <span>{t('mp.returnToLobby')}</span>
+                </button>
+              )
+            ) : (
+              <button
+                type="button"
+                onClick={handleRestartSameConfig}
+                className="artisan-btn-crimson inline-flex cursor-pointer items-center gap-2 rounded-sm px-5 py-2 font-headline text-title-md font-bold"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>{t('victory.playAgain')}</span>
+              </button>
+            )}
           </div>
         </ArtisanPanel>
       </div>
@@ -322,7 +342,9 @@ export function GameOverlays({
           ? stealNotice.victimId
           : stealNotice.thiefId;
         const otherPlayer = gameState.players[otherPlayerId];
-        const otherName = otherPlayer ? getPlayerDisplayName(otherPlayer, locale) : '';
+        const otherName = otherPlayer
+          ? getPlayerDisplayName(otherPlayer, locale, localPlayerId, gameMode)
+          : '';
         const resLabel = t(`resource.${stealNotice.resource}`);
 
         return (
@@ -370,71 +392,6 @@ export function GameOverlays({
           </div>
         );
       })()}
-
-      {/* Compact Incoming Bot Trade Card (bottom-right above actions) */}
-      {incomingBotTrade !== null && !pauseMenuOpen && (
-        <ArtisanPanel
-          as="aside"
-          aria-label={t('trade.incomingTitle')}
-          outerClassName="animate-soft-in pointer-events-auto fixed bottom-22 right-3 z-30 w-68 sm:bottom-24 sm:right-4"
-          innerClassName="p-3"
-        >
-          {(() => {
-            const bot = gameState.players[incomingBotTrade.botId];
-            if (!bot) return null;
-            const humanCanAccept = canAfford(human.resources, incomingBotTrade.want);
-            return (
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <ArrowLeftRight className="h-3.5 w-3.5 text-crimson" />
-                    <span className="font-headline text-title-md font-bold text-ink">
-                      {t('trade.incomingTitle')}
-                    </span>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-sm border border-gold/55 bg-vellum-deep/85 px-2 py-0.5 font-headline text-[0.722rem] font-bold text-ink">
-                    <HeraldicShield color={bot.color} className="h-3.5 w-3" />
-                    {getPlayerDisplayName(bot, locale)}
-                  </span>
-                </div>
-
-                <div className="space-y-1.5 rounded-sm border border-gold/55 bg-vellum-deep/75 p-2 text-xs">
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="font-body text-[0.611rem] font-bold text-crimson">
-                      {t('trade.youGive')}:
-                    </span>
-                    <ResourceBundlePills bundle={incomingBotTrade.want} locale={locale} />
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span className="font-body text-[0.611rem] font-bold text-forest">
-                      {t('trade.youWant')}:
-                    </span>
-                    <ResourceBundlePills bundle={incomingBotTrade.give} locale={locale} />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => respondToIncomingBotTrade(false)}
-                    className="artisan-btn-vellum cursor-pointer rounded-sm px-2.5 py-1.5 font-headline text-title-md font-bold"
-                  >
-                    {t('trade.rejectOffer')}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!humanCanAccept}
-                    onClick={() => respondToIncomingBotTrade(true)}
-                    className="artisan-btn-forest cursor-pointer rounded-sm px-2.5 py-1.5 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    {t('trade.acceptOffer')}
-                  </button>
-                </div>
-              </div>
-            );
-          })()}
-        </ArtisanPanel>
-      )}
 
       {/* DISCARD Modal */}
       {humanPendingDiscard && (
@@ -567,7 +524,7 @@ export function GameOverlays({
             <div className="space-y-2">
               {stealVictims.map((vid) => {
                 const victim = gameState.players[vid];
-                const cardsCount = getTotalResourceCount(victim.resources);
+                const cardsCount = getPlayerResourceCount(victim);
                 return (
                   <button
                     key={vid}
@@ -580,7 +537,7 @@ export function GameOverlays({
                     <div className="flex items-center gap-2.5">
                       <HeraldicShield color={victim.color} className="h-5 w-4.5" />
                       <span className="font-headline text-title-md font-bold text-ink">
-                        {getPlayerDisplayName(victim, locale)}
+                        {getPlayerDisplayName(victim, locale, localPlayerId, gameMode)}
                       </span>
                     </div>
                     <span className="font-mono text-label-sm font-bold text-ink-soft tabular-nums">
@@ -949,26 +906,93 @@ export function GameOverlays({
                   <ChevronRight className="h-4 w-4 text-ink-soft" />
                 </button>
 
-                <button
-                  type="button"
-                  onClick={handleRestartSameConfig}
-                  className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm px-4 py-2.5 font-headline text-title-md font-bold"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  <span>{t('menu.restartGame')}</span>
-                </button>
+                {/* Host Online Room Players & Bot Takeover Controls */}
+                {gameMode === 'online' && mpRoom && isOnlineHost && (
+                  <div className="rounded-sm border border-gold/60 bg-vellum-deep/75 p-3">
+                    <div className="mb-2 flex items-center gap-1.5 font-headline text-label-sm font-bold tracking-wider text-crimson uppercase">
+                      <Users className="h-3.5 w-3.5" />
+                      <span>{t('mp.roomPlayersTitle')}</span>
+                    </div>
+                    <div className="space-y-1.5">
+                      {mpRoom.seats
+                        .filter((s) => s.kind === 'human')
+                        .map((seat) => (
+                          <div
+                            key={seat.seatIndex}
+                            className="flex items-center justify-between gap-2 rounded-sm border border-gold/45 bg-vellum px-2.5 py-1.5"
+                          >
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <HeraldicShield color={seat.color} className="h-4 w-3.5" />
+                              <span className="truncate font-headline text-label-sm font-bold text-ink">
+                                {seat.nickname}
+                              </span>
+                              <span
+                                className={`inline-block h-2 w-2 shrink-0 rounded-[2px] border border-ink/40 ${
+                                  seat.connected ? 'bg-res-sheep' : 'bg-gold'
+                                }`}
+                              />
+                            </div>
+                            {!seat.connected && seat.seatIndex !== localPlayerId && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSeatBotTakeover(seat.seatIndex, !seat.botTakeover)
+                                }
+                                className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-sm px-2 py-1 font-body text-[0.611rem] font-bold ${
+                                  seat.botTakeover
+                                    ? 'artisan-btn-vellum text-ink'
+                                    : 'artisan-btn-forest'
+                                }`}
+                              >
+                                <Bot className="h-3 w-3" />
+                                <span>
+                                  {seat.botTakeover
+                                    ? t('mp.disableBotTakeover')
+                                    : t('mp.enableBotTakeover')}
+                                </span>
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClosePauseMenu();
-                    returnToMenu();
-                  }}
-                  className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm px-4 py-2.5 font-headline text-title-md font-bold"
-                >
-                  <Home className="h-4 w-4" />
-                  <span>{t('menu.backToMenu')}</span>
-                </button>
+                {gameMode === 'offline' && (
+                  <button
+                    type="button"
+                    onClick={handleRestartSameConfig}
+                    className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm px-4 py-2.5 font-headline text-title-md font-bold"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    <span>{t('menu.restartGame')}</span>
+                  </button>
+                )}
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClosePauseMenu();
+                      if (gameMode === 'online') {
+                        leaveOnlineRoom();
+                      } else {
+                        returnToMenu();
+                      }
+                    }}
+                    className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm px-4 py-2.5 font-headline text-title-md font-bold"
+                  >
+                    <Home className="h-4 w-4" />
+                    <span>
+                      {gameMode === 'online' ? t('lobby.leaveRoom') : t('menu.backToMenu')}
+                    </span>
+                  </button>
+                  {gameMode === 'online' && (
+                    <p className="mt-1.5 text-center font-body text-[0.611rem] text-ink-soft">
+                      {t('mp.leaveMatchNote')}
+                    </p>
+                  )}
+                </div>
               </div>
             )}
           </ArtisanPanel>

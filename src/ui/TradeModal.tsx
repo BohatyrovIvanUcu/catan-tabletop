@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, Check, Minus, Plus, Store, Users, X } from 'lucide-react';
+import { ArrowLeftRight, Check, Clock, Minus, Plus, Store, Users, X } from 'lucide-react';
 import {
   canAfford,
   getPlayerHarborRate,
@@ -11,6 +11,7 @@ import {
   type ResourceType,
 } from '../engine/types.ts';
 import { translate, type I18nKey } from '../i18n/index.ts';
+import type { TradeSeatResponse } from '../multiplayer/protocol.ts';
 import { useGameStore } from '../store/gameStore.ts';
 import {
   ArtisanPanel,
@@ -28,14 +29,18 @@ function createZeroBundle(): ResourceBundle {
 
 export function TradeModal(): React.JSX.Element | null {
   const gameState = useGameStore((s) => s.gameState);
+  const gameMode = useGameStore((s) => s.gameMode);
+  const localPlayerId = useGameStore((s) => s.localPlayerId);
   const locale = useGameStore((s) => s.locale);
   const tradeModalOpen = useGameStore((s) => s.tradeModalOpen);
   const pendingHumanOffer = useGameStore((s) => s.pendingHumanOffer);
   const botResponses = useGameStore((s) => s.botResponses);
+  const activeOnlineTrade = useGameStore((s) => s.activeOnlineTrade);
   const setTradeModalOpen = useGameStore((s) => s.setTradeModalOpen);
   const dispatchHumanAction = useGameStore((s) => s.dispatchHumanAction);
   const proposeHumanTrade = useGameStore((s) => s.proposeHumanTrade);
   const acceptBotResponse = useGameStore((s) => s.acceptBotResponse);
+  const cancelOnlineTrade = useGameStore((s) => s.cancelOnlineTrade);
 
   const [activeTab, setActiveTab] = useState<'bank' | 'bots'>('bank');
   const [bankGive, setBankGive] = useState<ResourceType>('lumber');
@@ -51,7 +56,7 @@ export function TradeModal(): React.JSX.Element | null {
     }
   }, [tradeModalOpen, gameState?.turnNumber]);
 
-  const human = gameState?.players.find((p) => p.isHuman) ?? null;
+  const human = gameState?.players[localPlayerId] ?? null;
   const isHumanMain = Boolean(
     gameState &&
       human &&
@@ -59,9 +64,9 @@ export function TradeModal(): React.JSX.Element | null {
       gameState.players[gameState.currentPlayerIndex]?.id === human.id,
   );
 
-  const bots = useMemo(
-    () => (gameState ? gameState.players.filter((p) => !p.isHuman) : []),
-    [gameState],
+  const partners = useMemo(
+    () => (gameState ? gameState.players.filter((p) => p.id !== localPlayerId) : []),
+    [gameState, localPlayerId],
   );
 
   if (!tradeModalOpen || !gameState || !human || !isHumanMain) {
@@ -151,7 +156,9 @@ export function TradeModal(): React.JSX.Element | null {
                   label: (
                     <span className="inline-flex items-center gap-1.5">
                       <Users className="h-3.5 w-3.5" />
-                      <span>{t('trade.tabBots')}</span>
+                      <span>
+                        {gameMode === 'online' ? t('trade.tabPlayers') : t('trade.tabBots')}
+                      </span>
                     </span>
                   ),
                 },
@@ -416,102 +423,133 @@ export function TradeModal(): React.JSX.Element | null {
               <span className="font-body text-label-sm text-ink-soft">
                 {!canProposeBots ? t('trade.noValidOffer') : ''}
               </span>
-              <button
-                type="button"
-                disabled={!canProposeBots}
-                onClick={() => proposeHumanTrade(giveBundle, wantBundle)}
-                className="artisan-btn-crimson cursor-pointer rounded-sm px-4 py-2 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                {t('trade.proposeBots')}
-              </button>
+              <div className="flex items-center gap-2">
+                {gameMode === 'online' &&
+                  activeOnlineTrade &&
+                  activeOnlineTrade.proposerId === localPlayerId && (
+                    <button
+                      type="button"
+                      onClick={() => cancelOnlineTrade()}
+                      className="artisan-btn-vellum cursor-pointer rounded-sm px-3 py-2 font-headline text-title-md font-bold"
+                    >
+                      {t('trade.cancelOffer')}
+                    </button>
+                  )}
+                <button
+                  type="button"
+                  disabled={!canProposeBots}
+                  onClick={() => proposeHumanTrade(giveBundle, wantBundle)}
+                  className="artisan-btn-crimson cursor-pointer rounded-sm px-4 py-2 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {gameMode === 'online' ? t('trade.proposeTable') : t('trade.proposeBots')}
+                </button>
+              </div>
             </div>
 
-            {/* Bot Responses */}
-            {pendingHumanOffer && (
-              <div className="space-y-2 border-t border-gold/45 pt-3">
-                {bots.map((bot) => {
-                  const response = botResponses[bot.id];
-                  if (!response) return null;
+            {/* Partner Responses (Offline bots or Online live humans + bots) */}
+            {(() => {
+              const onlineOffer =
+                gameMode === 'online' && activeOnlineTrade?.proposerId === localPlayerId
+                  ? activeOnlineTrade
+                  : null;
+              const activeOffer = onlineOffer ?? pendingHumanOffer;
+              if (!activeOffer) return null;
 
-                  const canAcceptDirect =
-                    response.kind === 'ACCEPT' &&
-                    canAfford(human.resources, pendingHumanOffer.give) &&
-                    canAfford(bot.resources, pendingHumanOffer.want);
+              return (
+                <div className="space-y-2 border-t border-gold/45 pt-3">
+                  {partners.map((partner) => {
+                    const response: TradeSeatResponse | undefined = onlineOffer
+                      ? onlineOffer.responses[partner.id]
+                      : botResponses[partner.id];
+                    if (!response) return null;
 
-                  const canAcceptCounter =
-                    response.kind === 'COUNTER' &&
-                    canAfford(human.resources, response.give) &&
-                    canAfford(bot.resources, response.want);
+                    const canAcceptDirect =
+                      response.kind === 'ACCEPT' &&
+                      canAfford(human.resources, activeOffer.give) &&
+                      (gameMode === 'online' ||
+                        canAfford(partner.resources, activeOffer.want));
 
-                  return (
-                    <div
-                      key={bot.id}
-                      className={`flex flex-wrap items-center justify-between gap-2 rounded-sm border px-3 py-2.5 transition-colors ${
-                        response.kind === 'REJECT'
-                          ? 'border-gold/40 bg-vellum-deep/65 opacity-75'
-                          : response.kind === 'ACCEPT'
-                            ? 'border-forest bg-vellum'
-                            : 'border-gold bg-vellum'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <HeraldicShield color={bot.color} className="h-4.5 w-4" />
-                        <span className="font-headline text-title-md font-bold text-ink">
-                          {getPlayerDisplayName(bot, locale)}
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 font-body text-[0.611rem] font-bold ${
-                            response.kind === 'ACCEPT'
-                              ? 'border-forest/50 bg-forest/15 text-forest'
-                              : response.kind === 'COUNTER'
-                                ? 'border-gold bg-gold/25 text-gold-ink'
-                                : 'border-gold/40 bg-vellum-deep text-ink-soft'
-                          }`}
-                        >
-                          {response.kind === 'ACCEPT' && <Check className="h-3 w-3 stroke-[3]" />}
-                          {response.kind === 'COUNTER' && <ArrowLeftRight className="h-3 w-3" />}
-                          {response.kind === 'REJECT' && <X className="h-3 w-3 stroke-[2.5]" />}
-                          {t(`trade.status.${response.kind}`)}
-                        </span>
-                      </div>
+                    const canAcceptCounter =
+                      response.kind === 'COUNTER' &&
+                      canAfford(human.resources, response.give) &&
+                      (gameMode === 'online' ||
+                        canAfford(partner.resources, response.want));
 
-                      {response.kind === 'ACCEPT' && (
-                        <button
-                          type="button"
-                          disabled={!canAcceptDirect}
-                          onClick={() => acceptBotResponse(bot.id)}
-                          className="artisan-btn-forest cursor-pointer rounded-sm px-3 py-1.5 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
-                        >
-                          {t('trade.acceptOffer')}
-                        </button>
-                      )}
+                    return (
+                      <div
+                        key={partner.id}
+                        className={`flex flex-wrap items-center justify-between gap-2 rounded-sm border px-3 py-2.5 transition-colors ${
+                          response.kind === 'REJECT'
+                            ? 'border-gold/40 bg-vellum-deep/65 opacity-75'
+                            : response.kind === 'ACCEPT'
+                              ? 'border-forest bg-vellum'
+                              : response.kind === 'PENDING'
+                                ? 'border-gold/60 bg-vellum/85'
+                                : 'border-gold bg-vellum'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <HeraldicShield color={partner.color} className="h-4.5 w-4" />
+                          <span className="font-headline text-title-md font-bold text-ink">
+                            {getPlayerDisplayName(partner, locale, localPlayerId, gameMode)}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 font-body text-[0.611rem] font-bold ${
+                              response.kind === 'ACCEPT'
+                                ? 'border-forest/50 bg-forest/15 text-forest'
+                                : response.kind === 'COUNTER'
+                                  ? 'border-gold bg-gold/25 text-gold-ink'
+                                  : response.kind === 'PENDING'
+                                    ? 'border-gold/55 bg-gold/12 text-ink-soft'
+                                    : 'border-gold/40 bg-vellum-deep text-ink-soft'
+                            }`}
+                          >
+                            {response.kind === 'ACCEPT' && <Check className="h-3 w-3 stroke-[3]" />}
+                            {response.kind === 'COUNTER' && <ArrowLeftRight className="h-3 w-3" />}
+                            {response.kind === 'PENDING' && <Clock className="h-3 w-3" />}
+                            {response.kind === 'REJECT' && <X className="h-3 w-3 stroke-[2.5]" />}
+                            {t(`trade.status.${response.kind}`)}
+                          </span>
+                        </div>
 
-                      {response.kind === 'COUNTER' && (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5 font-body text-[0.611rem] text-ink-soft">
-                            <span className="font-bold">{t('trade.youGive')}:</span>
-                            <ResourceBundlePills bundle={response.give} locale={locale} />
-                            <span className="font-bold">{t('trade.youWant')}:</span>
-                            <ResourceBundlePills bundle={response.want} locale={locale} />
-                          </div>
+                        {response.kind === 'ACCEPT' && (
                           <button
                             type="button"
-                            disabled={!canAcceptCounter}
-                            title={
-                              !canAcceptCounter ? t('trade.noValidOffer') : undefined
-                            }
-                            onClick={() => acceptBotResponse(bot.id)}
+                            disabled={!canAcceptDirect}
+                            onClick={() => acceptBotResponse(partner.id)}
                             className="artisan-btn-forest cursor-pointer rounded-sm px-3 py-1.5 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
                           >
-                            {t('trade.acceptCounter')}
+                            {t('trade.acceptOffer')}
                           </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                        )}
+
+                        {response.kind === 'COUNTER' && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5 font-body text-[0.611rem] text-ink-soft">
+                              <span className="font-bold">{t('trade.youGive')}:</span>
+                              <ResourceBundlePills bundle={response.give} locale={locale} />
+                              <span className="font-bold">{t('trade.youWant')}:</span>
+                              <ResourceBundlePills bundle={response.want} locale={locale} />
+                            </div>
+                            <button
+                              type="button"
+                              disabled={!canAcceptCounter}
+                              title={
+                                !canAcceptCounter ? t('trade.noValidOffer') : undefined
+                              }
+                              onClick={() => acceptBotResponse(partner.id)}
+                              className="artisan-btn-forest cursor-pointer rounded-sm px-3 py-1.5 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                            >
+                              {t('trade.acceptCounter')}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         )}
       </ArtisanPanel>

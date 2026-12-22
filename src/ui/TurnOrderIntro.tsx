@@ -18,6 +18,8 @@ const REVEAL_INTERVAL_MS = 750;
 export function TurnOrderIntro(): React.JSX.Element | null {
   const open = useGameStore((s) => s.turnOrderIntroOpen);
   const gameState = useGameStore((s) => s.gameState);
+  const gameMode = useGameStore((s) => s.gameMode);
+  const localPlayerId = useGameStore((s) => s.localPlayerId);
   const locale = useGameStore((s) => s.locale);
   const dismiss = useGameStore((s) => s.dismissTurnOrderIntro);
 
@@ -99,7 +101,7 @@ export function TurnOrderIntro(): React.JSX.Element | null {
                         <span className="flex min-w-0 items-center gap-2.5">
                           <HeraldicShield color={player.color} className="h-5.5 w-4.5" />
                           <span className="truncate font-headline text-headline-md font-bold text-ink">
-                            {getPlayerDisplayName(player, locale)}
+                            {getPlayerDisplayName(player, locale, localPlayerId, gameMode)}
                           </span>
                         </span>
                         <span className="flex items-center gap-2">
@@ -143,7 +145,7 @@ export function TurnOrderIntro(): React.JSX.Element | null {
                       {i + 1}
                     </span>
                     <HeraldicShield color={player.color} className="h-4.5 w-4" />
-                    <span>{getPlayerDisplayName(player, locale)}</span>
+                    <span>{getPlayerDisplayName(player, locale, localPlayerId, gameMode)}</span>
                   </li>
                 );
               })}

@@ -188,6 +188,8 @@ export function HandAndActions({
   onOpenMonopoly,
 }: HandAndActionsProps): React.JSX.Element | null {
   const gameState = useGameStore((s) => s.gameState);
+  const gameMode = useGameStore((s) => s.gameMode);
+  const localPlayerId = useGameStore((s) => s.localPlayerId);
   const locale = useGameStore((s) => s.locale);
   const interactionMode = useGameStore((s) => s.interactionMode);
   const tradeModalOpen = useGameStore((s) => s.tradeModalOpen);
@@ -199,7 +201,7 @@ export function HandAndActions({
   const [selectedDevCard, setSelectedDevCard] = useState<DevCardType | null>(null);
   const [buildMenuOpen, setBuildMenuOpen] = useState(false);
 
-  const human = gameState?.players.find((p) => p.isHuman) ?? null;
+  const human = gameState?.players[localPlayerId] ?? null;
   const activePlayer = gameState
     ? gameState.players[gameState.currentPlayerIndex]
     : null;
@@ -322,7 +324,7 @@ export function HandAndActions({
               className="h-[1.35rem] w-[1.15rem]"
             />
             <span className="truncate font-headline text-[0.944rem] font-bold leading-tight text-ink">
-              {getPlayerDisplayName(human, locale)}
+              {getPlayerDisplayName(human, locale, localPlayerId, gameMode)}
             </span>
           </div>
 
@@ -771,12 +773,13 @@ export function HandAndActions({
                   active: false,
                   onSelect: () => {
                     dispatchHumanAction({ type: 'BUY_DEV_CARD' });
-                    const updatedHuman = useGameStore
-                      .getState()
-                      .gameState?.players.find((p) => p.isHuman);
-                    const lastDrawn = updatedHuman?.devCards[updatedHuman.devCards.length - 1];
-                    if (lastDrawn) {
-                      setSelectedDevCard(lastDrawn.type);
+                    if (gameMode === 'offline') {
+                      const curr = useGameStore.getState();
+                      const updatedHuman = curr.gameState?.players[curr.localPlayerId];
+                      const lastDrawn = updatedHuman?.devCards[updatedHuman.devCards.length - 1];
+                      if (lastDrawn) {
+                        setSelectedDevCard(lastDrawn.type);
+                      }
                     }
                   },
                 },

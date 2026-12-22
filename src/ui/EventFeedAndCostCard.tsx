@@ -7,7 +7,7 @@ import {
   type ResourceBundle,
 } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
-import { useGameStore } from '../store/gameStore.ts';
+import { useGameStore, type GameMode } from '../store/gameStore.ts';
 import { ArtisanPanel } from './ArtisanPrimitives.tsx';
 import { getPlayerDisplayName } from './MainMenu.tsx';
 
@@ -21,21 +21,31 @@ function formatBundleInline(bundle: ResourceBundle, locale: Locale): string {
   return parts.join(', ');
 }
 
-function getActorName(gameState: GameState, playerId: number, locale: Locale): string {
+function getActorName(
+  gameState: GameState,
+  playerId: number,
+  locale: Locale,
+  localPlayerId: number,
+  gameMode: GameMode,
+): string {
   const player = gameState.players[playerId];
   if (!player) {
     return translate(locale, 'hud.botName', { index: playerId });
   }
-  return getPlayerDisplayName(player, locale);
+  return getPlayerDisplayName(player, locale, localPlayerId, gameMode);
 }
 
 function formatEventLines(
   ev: GameEvent,
   gameState: GameState,
   locale: Locale,
+  localPlayerId: number,
+  gameMode: GameMode,
 ): string[] {
   const t = (key: I18nKey, params?: Record<string, string | number>) =>
     translate(locale, key, params);
+  const actor = (pid: number) =>
+    getActorName(gameState, pid, locale, localPlayerId, gameMode);
 
   switch (ev.type) {
     case 'GAME_STARTED':
@@ -43,7 +53,7 @@ function formatEventLines(
     case 'DICE_ROLLED':
       return [
         t('log.rolledDice', {
-          player: getActorName(gameState, ev.playerId, locale),
+          player: actor(ev.playerId),
           d1: ev.d1,
           d2: ev.d2,
           total: ev.sum,
@@ -62,22 +72,22 @@ function formatEventLines(
       }
       return Array.from(grouped.values()).map((entry) =>
         t('log.gainedResource', {
-          player: getActorName(gameState, entry.playerId, locale),
+          player: actor(entry.playerId),
           count: entry.count,
           resource: t(`resource.${entry.resource}`),
         }),
       );
     }
     case 'BUILDING_PLACED': {
-      const player = getActorName(gameState, ev.playerId, locale);
+      const player = actor(ev.playerId);
       if (ev.kind === 'settlement') return [t('log.builtSettlement', { player })];
       if (ev.kind === 'city') return [t('log.builtCity', { player })];
       return [t('log.builtRoad', { player })];
     }
     case 'DEV_CARD_BOUGHT':
-      return [t('log.boughtDevCard', { player: getActorName(gameState, ev.playerId, locale) })];
+      return [t('log.boughtDevCard', { player: actor(ev.playerId) })];
     case 'DEV_CARD_PLAYED': {
-      const player = getActorName(gameState, ev.playerId, locale);
+      const player = actor(ev.playerId);
       if (ev.card === 'knight') return [t('log.playedKnight', { player })];
       if (ev.card === 'road_building') return [t('log.playedRoadBuilding', { player })];
       if (ev.card === 'year_of_plenty') return [t('log.playedYearOfPlenty', { player })];
@@ -90,34 +100,34 @@ function formatEventLines(
       ];
     }
     case 'ROBBER_MOVED':
-      return [t('log.movedRobber', { player: getActorName(gameState, ev.playerId, locale) })];
+      return [t('log.movedRobber', { player: actor(ev.playerId) })];
     case 'CARD_STOLEN':
       if (ev.resource) {
         return [
           t('log.stoleResourceExact', {
-            player: getActorName(gameState, ev.thiefId, locale),
+            player: actor(ev.thiefId),
             resource: t(`resource.${ev.resource}`),
-            target: getActorName(gameState, ev.victimId, locale),
+            target: actor(ev.victimId),
           }),
         ];
       }
       return [
         t('log.stoleResource', {
-          player: getActorName(gameState, ev.thiefId, locale),
-          target: getActorName(gameState, ev.victimId, locale),
+          player: actor(ev.thiefId),
+          target: actor(ev.victimId),
         }),
       ];
     case 'CARDS_DISCARDED':
       return [
         t('log.discardedCards', {
-          player: getActorName(gameState, ev.playerId, locale),
+          player: actor(ev.playerId),
           count: ev.count,
         }),
       ];
     case 'MARITIME_TRADE_EXECUTED':
       return [
         t('log.tradedBank', {
-          player: getActorName(gameState, ev.playerId, locale),
+          player: actor(ev.playerId),
           give: `${ev.giveCount} ${t(`resource.${ev.give}`)}`,
           want: `1 ${t(`resource.${ev.receive}`)}`,
         }),
@@ -125,8 +135,8 @@ function formatEventLines(
     case 'TRADE_EXECUTED':
       return [
         t('log.tradedPlayers', {
-          player: getActorName(gameState, ev.proposerId, locale),
-          target: getActorName(gameState, ev.partnerId, locale),
+          player: actor(ev.proposerId),
+          target: actor(ev.partnerId),
           give: formatBundleInline(ev.give, locale),
           want: formatBundleInline(ev.want, locale),
         }),
@@ -138,7 +148,7 @@ function formatEventLines(
       if (ev.newHolder !== null) {
         return [
           t('log.claimedAward', {
-            player: getActorName(gameState, ev.newHolder, locale),
+            player: actor(ev.newHolder),
             award,
           }),
         ];
@@ -146,7 +156,7 @@ function formatEventLines(
       if (ev.previousHolder !== null) {
         return [
           t('log.lostAward', {
-            player: getActorName(gameState, ev.previousHolder, locale),
+            player: actor(ev.previousHolder),
             award,
           }),
         ];
@@ -154,11 +164,11 @@ function formatEventLines(
       return [];
     }
     case 'TURN_ENDED':
-      return [t('log.turnEnded', { player: getActorName(gameState, ev.playerId, locale) })];
+      return [t('log.turnEnded', { player: actor(ev.playerId) })];
     case 'GAME_WON':
       return [
         t('log.playerWon', {
-          player: getActorName(gameState, ev.winnerId, locale),
+          player: actor(ev.winnerId),
           count: ev.totalVP,
         }),
       ];
@@ -194,6 +204,8 @@ function CrimsonBookmarkIcon({ className }: { className?: string }): React.JSX.E
 
 export function EventFeedAndCostCard(): React.JSX.Element | null {
   const gameState = useGameStore((s) => s.gameState);
+  const gameMode = useGameStore((s) => s.gameMode);
+  const localPlayerId = useGameStore((s) => s.localPlayerId);
   const eventFeed = useGameStore((s) => s.eventFeed);
   const locale = useGameStore((s) => s.locale);
   const [collapsed, setCollapsed] = useState(false);
@@ -205,10 +217,10 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
     if (!gameState) return [];
     const lines: string[] = [];
     for (const ev of eventFeed) {
-      lines.push(...formatEventLines(ev, gameState, locale));
+      lines.push(...formatEventLines(ev, gameState, locale, localPlayerId, gameMode));
     }
     return lines.slice(-4).reverse();
-  }, [eventFeed, gameState, locale]);
+  }, [eventFeed, gameState, locale, localPlayerId, gameMode]);
 
   if (!gameState) return null;
 

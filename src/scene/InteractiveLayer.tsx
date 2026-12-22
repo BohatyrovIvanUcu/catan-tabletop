@@ -67,6 +67,7 @@ function FloatingGainBadge({
 export function InteractiveLayer(): React.JSX.Element | null {
   const screen = useGameStore((s) => s.screen);
   const gameState = useGameStore((s) => s.gameState);
+  const localPlayerId = useGameStore((s) => s.localPlayerId);
   const interactionMode = useGameStore((s) => s.interactionMode);
   const floatingGains = useGameStore((s) => s.floatingGains);
   const dispatchHumanAction = useGameStore((s) => s.dispatchHumanAction);
@@ -84,7 +85,7 @@ export function InteractiveLayer(): React.JSX.Element | null {
     screen === 'playing' &&
     Boolean(gameState) &&
     gameState?.phase !== 'GAME_OVER' &&
-    Boolean(activePlayer?.isHuman);
+    activePlayer?.id === localPlayerId;
 
   const humanColor: PlayerColor = activePlayer?.color ?? 'red';
 

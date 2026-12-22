@@ -1,14 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Check,
   Gauge,
+  Globe,
+  KeyRound,
   LogOut,
   Map as MapIcon,
   Play,
+  Plus,
   Settings,
   Sparkles,
+  User,
   Users,
+  X,
 } from 'lucide-react';
 import type {
   Difficulty,
@@ -19,8 +24,9 @@ import type {
   PlayerState,
 } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
-import { useGameStore } from '../store/gameStore.ts';
-import { exitApp } from './fullscreen.ts';
+import { isValidRoomCode, normalizeRoomCode } from '../multiplayer/protocol.ts';
+import { useGameStore, type GameMode } from '../store/gameStore.ts';
+import { exitApp, isTauriRuntime } from './fullscreen.ts';
 import {
   ArtisanPanel,
   BrassSegmentedControl,
@@ -43,7 +49,21 @@ export const PLAYER_COLOR_ORDER: readonly PlayerColor[] = [
 export function getPlayerDisplayName(
   player: Pick<PlayerState, 'id' | 'name' | 'isHuman'>,
   locale: Locale,
+  localPlayerId?: number,
+  gameMode: GameMode = 'offline',
 ): string {
+  if (gameMode === 'online') {
+    if (!player.isHuman && /^(Bot|Бот)\s+\d+$/i.test(player.name)) {
+      const match = player.name.match(/\d+/);
+      const index = match ? Number(match[0]) : player.id + 1;
+      return translate(locale, 'hud.botName', { index });
+    }
+    if (localPlayerId !== undefined && player.id === localPlayerId) {
+      return player.name || translate(locale, 'hud.you');
+    }
+    return player.name;
+  }
+
   if (player.isHuman) {
     return translate(locale, 'hud.you');
   }
@@ -96,25 +116,62 @@ export function buildGameConfig(options: {
 interface MainMenuProps {
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  initialRoomCode?: string | null;
+  onConsumeInitialRoomCode?: () => void;
 }
 
 export function MainMenu({
   isFullscreen = false,
   onToggleFullscreen,
+  initialRoomCode = null,
+  onConsumeInitialRoomCode,
 }: MainMenuProps = {}): React.JSX.Element {
   const locale = useGameStore((s) => s.locale);
   const hasSavedMatch = useGameStore((s) => s.hasSavedMatch);
   const startNewGame = useGameStore((s) => s.startNewGame);
   const continueSavedGame = useGameStore((s) => s.continueSavedGame);
+  const nickname = useGameStore((s) => s.nickname);
+  const setNickname = useGameStore((s) => s.setNickname);
+  const mpStatus = useGameStore((s) => s.mpStatus);
+  const mpError = useGameStore((s) => s.mpError);
+  const clearMpError = useGameStore((s) => s.clearMpError);
+  const savedMpSession = useGameStore((s) => s.savedMpSession);
+  const createOnlineRoom = useGameStore((s) => s.createOnlineRoom);
+  const joinOnlineRoom = useGameStore((s) => s.joinOnlineRoom);
+  const rejoinSavedOnlineRoom = useGameStore((s) => s.rejoinSavedOnlineRoom);
+  const clearSavedOnlineSession = useGameStore((s) => s.clearSavedOnlineSession);
 
+  const [menuTab, setMenuTab] = useState<'offline' | 'online'>(
+    initialRoomCode ? 'online' : 'offline',
+  );
+  const [joinCode, setJoinCode] = useState<string>(initialRoomCode ?? '');
   const [playerCount, setPlayerCount] = useState<3 | 4>(4);
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [mapPreset, setMapPreset] = useState<MapPreset>('classic');
   const [playerColor, setPlayerColor] = useState<PlayerColor>('red');
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  useEffect(() => {
+    if (initialRoomCode) {
+      setMenuTab('online');
+      setJoinCode(initialRoomCode);
+      onConsumeInitialRoomCode?.();
+    }
+  }, [initialRoomCode, onConsumeInitialRoomCode]);
+
   const t = (key: I18nKey, params?: Record<string, string | number>) =>
     translate(locale, key, params);
+
+  const isTauri = isTauriRuntime();
+  const isConnecting = mpStatus === 'connecting';
+  const normalizedJoin = normalizeRoomCode(joinCode);
+  const canJoinCode = isValidRoomCode(normalizedJoin) && !isConnecting;
+
+  const translatedMpError = mpError
+    ? mpError.startsWith('mp.err.')
+      ? t(mpError as I18nKey)
+      : mpError
+    : null;
 
   const handleStart = () => {
     startNewGame(
@@ -163,156 +220,302 @@ export function MainMenu({
           <>
             {/* Editorial Cozy Artisan Book Header */}
             <div className="text-center">
-              <h1 className="font-headline text-[1.95rem] font-bold leading-none tracking-[0.12em] text-ink uppercase">
+              <h1 className="font-headline text-[1.85rem] font-bold leading-none tracking-[0.12em] text-ink uppercase">
                 {t('app.title')}
               </h1>
               <GoldDivider className="mt-2" />
             </div>
 
-            {/* Continue Saved Match */}
-            {hasSavedMatch && (
-              <div className="mt-2.5">
-                <button
-                  type="button"
-                  onClick={() => void continueSavedGame()}
-                  className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-between gap-3 rounded-sm border-2 border-gold px-3 py-2 text-left"
-                >
-                  <div className="min-w-0">
-                    <div className="font-headline text-title-md font-bold text-ink">
-                      {t('menu.continueGame')}
+            {/* Offline / Online Mode Switcher */}
+            <div className="mt-2.5">
+              <BrassSegmentedControl
+                fullWidth
+                ariaLabel={t('app.title')}
+                value={menuTab}
+                onChange={(next) => {
+                  clearMpError();
+                  setMenuTab(next);
+                }}
+                options={[
+                  { value: 'offline' as const, label: t('menu.modeOffline') },
+                  {
+                    value: 'online' as const,
+                    label: (
+                      <span className="inline-flex items-center justify-center gap-1.5">
+                        <Globe className="h-3.5 w-3.5" />
+                        <span>{t('menu.modeOnline')}</span>
+                      </span>
+                    ),
+                  },
+                ]}
+                buttonClassName="py-1"
+              />
+            </div>
+
+            {menuTab === 'offline' ? (
+              <>
+                {/* Continue Saved Match */}
+                {hasSavedMatch && (
+                  <div className="mt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => void continueSavedGame()}
+                      className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-between gap-3 rounded-sm border-2 border-gold px-3 py-1.5 text-left"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-headline text-title-md font-bold text-ink">
+                          {t('menu.continueGame')}
+                        </div>
+                        <div className="font-body text-[0.667rem] text-ink-soft">
+                          {t('menu.savedGameFound')}
+                        </div>
+                      </div>
+                      <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-sm border border-gold bg-forest text-gold-bright">
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                {/* New Game Settings */}
+                <div className="mt-2.5 space-y-2">
+                  <div className="flex items-center gap-1.5 font-headline text-[0.75rem] font-bold tracking-[0.08em] text-crimson uppercase">
+                    <Sparkles className="h-3.5 w-3.5 text-gold" />
+                    <span>{t('menu.newGame')}</span>
+                  </div>
+
+                  {/* Player Count */}
+                  <div>
+                    <div className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
+                      <Users className="h-3.5 w-3.5 text-ink-soft" />
+                      <span>{t('menu.playerCount')}</span>
                     </div>
-                    <div className="font-body text-[0.667rem] text-ink-soft">
-                      {t('menu.savedGameFound')}
+                    <BrassSegmentedControl
+                      fullWidth
+                      ariaLabel={t('menu.playerCount')}
+                      value={playerCount}
+                      onChange={setPlayerCount}
+                      options={([3, 4] as const).map((count) => ({
+                        value: count,
+                        label: t('menu.playerCountOption', { count }),
+                      }))}
+                      buttonClassName="py-1"
+                    />
+                  </div>
+
+                  {/* Bot Difficulty */}
+                  <div>
+                    <div className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
+                      <Gauge className="h-3.5 w-3.5 text-ink-soft" />
+                      <span>{t('menu.botDifficulty')}</span>
+                    </div>
+                    <BrassSegmentedControl
+                      fullWidth
+                      ariaLabel={t('menu.botDifficulty')}
+                      value={difficulty}
+                      onChange={setDifficulty}
+                      options={(['easy', 'medium', 'hard'] as const).map((lvl) => ({
+                        value: lvl,
+                        label: t(`difficulty.${lvl}`),
+                      }))}
+                      buttonClassName="py-1"
+                    />
+                  </div>
+
+                  {/* Map Preset */}
+                  <div>
+                    <div className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
+                      <MapIcon className="h-3.5 w-3.5 text-ink-soft" />
+                      <span>{t('menu.mapPreset')}</span>
+                    </div>
+                    <BrassSegmentedControl
+                      fullWidth
+                      ariaLabel={t('menu.mapPreset')}
+                      value={mapPreset}
+                      onChange={setMapPreset}
+                      options={(['classic', 'random_balanced'] as const).map((preset) => ({
+                        value: preset,
+                        label: t(preset === 'classic' ? 'map.classic' : 'map.randomBalanced'),
+                      }))}
+                      buttonClassName="py-1"
+                    />
+                  </div>
+
+                  {/* Player House Color — 4 Heraldic Shields */}
+                  <div>
+                    <div className="mb-1 font-body text-label-sm font-bold text-ink-soft">
+                      {t('menu.playerColor')}
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {PLAYER_COLOR_ORDER.map((c) => {
+                        const style = PLAYER_COLOR_STYLES[c];
+                        const selected = playerColor === c;
+                        const label = t(style.labelKey);
+                        return (
+                          <button
+                            key={c}
+                            type="button"
+                            aria-label={label}
+                            aria-pressed={selected}
+                            title={label}
+                            onClick={() => setPlayerColor(c)}
+                            className={`relative flex cursor-pointer flex-col items-center justify-center rounded-sm border-2 py-1.5 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson ${
+                              selected
+                                ? 'bg-forest-tapestry bevel-gold border-gold-bright'
+                                : 'border-gold/50 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'
+                            }`}
+                          >
+                            <HeraldicShield color={c} className="h-6 w-5" />
+                            {selected && (
+                              <span className="absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-[2px] bg-gold text-gold-ink">
+                                <Check className="h-2.5 w-2.5 stroke-[3]" />
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-gold bg-forest text-gold-bright">
+
+                  {/* Start Match Primary Crimson CTA */}
+                  <button
+                    type="button"
+                    onClick={handleStart}
+                    className="artisan-btn-crimson mt-1 flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm px-5 py-2.5 font-headline text-[1.05rem] font-bold tracking-wide"
+                  >
                     <Play className="h-4 w-4 fill-current" />
-                  </span>
+                    <span>{t('menu.startGame')}</span>
+                  </button>
+                </div>
+              </>
+            ) : (
+              /* Online Multiplayer Tab */
+              <div className="mt-3 space-y-3">
+                {savedMpSession && (
+                  <div className="flex items-stretch gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isConnecting}
+                      onClick={() => rejoinSavedOnlineRoom()}
+                      className="artisan-btn-vellum flex flex-1 cursor-pointer items-center justify-between gap-2 rounded-sm border-2 border-gold px-3 py-2 text-left disabled:opacity-50"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-headline text-title-md font-bold text-ink">
+                          {t('menu.rejoinRoom', { code: savedMpSession.roomCode })}
+                        </div>
+                        <div className="font-body text-[0.667rem] text-ink-soft">
+                          {t('menu.rejoinHint')}
+                        </div>
+                      </div>
+                      <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-sm border border-gold bg-forest text-gold-bright">
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t('action.close')}
+                      onClick={() => clearSavedOnlineSession()}
+                      className="artisan-btn-vellum cursor-pointer rounded-sm px-2 text-ink-soft hover:text-crimson"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+
+                {/* Nickname */}
+                <div>
+                  <label
+                    htmlFor="mp-nickname-input"
+                    className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft"
+                  >
+                    <User className="h-3.5 w-3.5" />
+                    <span>{t('menu.nickname')}</span>
+                  </label>
+                  <input
+                    id="mp-nickname-input"
+                    type="text"
+                    maxLength={20}
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                    placeholder={t('menu.nicknamePlaceholder')}
+                    className="w-full rounded-sm border-2 border-gold/70 bg-vellum px-3 py-2 font-body text-body-md font-bold text-ink placeholder:font-normal placeholder:text-ink-soft/60 focus:border-crimson focus:outline-none"
+                  />
+                </div>
+
+                {/* Create Room Primary CTA */}
+                <button
+                  type="button"
+                  disabled={isConnecting}
+                  onClick={() => void createOnlineRoom(nickname)}
+                  className="artisan-btn-crimson flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm px-5 py-2.5 font-headline text-[1.05rem] font-bold tracking-wide disabled:cursor-not-allowed disabled:opacity-55"
+                >
+                  <Plus className="h-4 w-4 stroke-[2.5]" />
+                  <span>{isConnecting ? t('mp.connecting') : t('menu.createRoom')}</span>
                 </button>
+
+                <GoldDivider />
+
+                {/* Join Room by 6-char Code */}
+                <div>
+                  <label
+                    htmlFor="mp-room-code-input"
+                    className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
+                    <span>{t('lobby.roomCode')}</span>
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      id="mp-room-code-input"
+                      type="text"
+                      maxLength={6}
+                      value={joinCode}
+                      onChange={(e) => {
+                        clearMpError();
+                        setJoinCode(e.target.value.toUpperCase());
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && canJoinCode) {
+                          joinOnlineRoom(normalizedJoin, nickname);
+                        }
+                      }}
+                      placeholder={t('menu.roomCodePlaceholder')}
+                      className="min-w-0 flex-1 rounded-sm border-2 border-gold/70 bg-vellum px-3 py-2 font-mono text-title-md font-bold tracking-[0.16em] text-ink uppercase placeholder:font-body placeholder:text-label-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-ink-soft/60 focus:border-forest focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={!canJoinCode}
+                      onClick={() => joinOnlineRoom(normalizedJoin, nickname)}
+                      className="artisan-btn-forest shrink-0 cursor-pointer rounded-sm px-3.5 py-2 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      {t('menu.joinRoom')}
+                    </button>
+                  </div>
+                </div>
+
+                {translatedMpError && (
+                  <div
+                    role="alert"
+                    className="rounded-sm border border-crimson/70 bg-crimson/12 px-3 py-2 font-body text-label-sm font-bold text-crimson"
+                  >
+                    {translatedMpError}
+                  </div>
+                )}
               </div>
             )}
 
-            {/* New Game Settings */}
-            <div className="mt-3 space-y-2.5">
-              <div className="flex items-center gap-1.5 font-headline text-[0.75rem] font-bold tracking-[0.08em] text-crimson uppercase">
-                <Sparkles className="h-3.5 w-3.5 text-gold" />
-                <span>{t('menu.newGame')}</span>
-              </div>
-
-              {/* Player Count */}
-              <div>
-                <div className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
-                  <Users className="h-3.5 w-3.5 text-ink-soft" />
-                  <span>{t('menu.playerCount')}</span>
-                </div>
-                <BrassSegmentedControl
-                  fullWidth
-                  ariaLabel={t('menu.playerCount')}
-                  value={playerCount}
-                  onChange={setPlayerCount}
-                  options={([3, 4] as const).map((count) => ({
-                    value: count,
-                    label: t('menu.playerCountOption', { count }),
-                  }))}
-                  buttonClassName="py-1"
-                />
-              </div>
-
-              {/* Bot Difficulty */}
-              <div>
-                <div className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
-                  <Gauge className="h-3.5 w-3.5 text-ink-soft" />
-                  <span>{t('menu.botDifficulty')}</span>
-                </div>
-                <BrassSegmentedControl
-                  fullWidth
-                  ariaLabel={t('menu.botDifficulty')}
-                  value={difficulty}
-                  onChange={setDifficulty}
-                  options={(['easy', 'medium', 'hard'] as const).map((lvl) => ({
-                    value: lvl,
-                    label: t(`difficulty.${lvl}`),
-                  }))}
-                  buttonClassName="py-1"
-                />
-              </div>
-
-              {/* Map Preset */}
-              <div>
-                <div className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
-                  <MapIcon className="h-3.5 w-3.5 text-ink-soft" />
-                  <span>{t('menu.mapPreset')}</span>
-                </div>
-                <BrassSegmentedControl
-                  fullWidth
-                  ariaLabel={t('menu.mapPreset')}
-                  value={mapPreset}
-                  onChange={setMapPreset}
-                  options={(['classic', 'random_balanced'] as const).map((preset) => ({
-                    value: preset,
-                    label: t(preset === 'classic' ? 'map.classic' : 'map.randomBalanced'),
-                  }))}
-                  buttonClassName="py-1"
-                />
-              </div>
-
-              {/* Player House Color — 4 Heraldic Shields */}
-              <div>
-                <div className="mb-1 font-body text-label-sm font-bold text-ink-soft">
-                  {t('menu.playerColor')}
-                </div>
-                <div className="grid grid-cols-4 gap-2">
-                  {PLAYER_COLOR_ORDER.map((c) => {
-                    const style = PLAYER_COLOR_STYLES[c];
-                    const selected = playerColor === c;
-                    const label = t(style.labelKey);
-                    return (
-                      <button
-                        key={c}
-                        type="button"
-                        aria-label={label}
-                        aria-pressed={selected}
-                        title={label}
-                        onClick={() => setPlayerColor(c)}
-                        className={`relative flex cursor-pointer flex-col items-center justify-center rounded-sm border-2 py-1.5 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson ${
-                          selected
-                            ? 'bg-forest-tapestry bevel-gold border-gold-bright'
-                            : 'border-gold/50 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'
-                        }`}
-                      >
-                        <HeraldicShield color={c} className="h-6.5 w-5.5" />
-                        {selected && (
-                          <span className="absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-[2px] bg-gold text-gold-ink">
-                            <Check className="h-2.5 w-2.5 stroke-[3]" />
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Start Match Primary Crimson CTA */}
+            {/* Footer Controls: Settings + (Tauri-only) Exit Game */}
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-gold/40 pt-2.5">
               <button
                 type="button"
-                onClick={handleStart}
-                className="artisan-btn-crimson mt-1 flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm px-5 py-2.5 font-headline text-[1.05rem] font-bold tracking-wide"
+                onClick={() => setSettingsOpen(true)}
+                className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 font-headline text-title-md font-bold text-ink"
               >
-                <Play className="h-4 w-4 fill-current" />
-                <span>{t('menu.startGame')}</span>
+                <Settings className="h-3.5 w-3.5 text-ink-soft" />
+                <span>{t('controls.settings')}</span>
               </button>
 
-              {/* Footer Controls: Settings + Exit Game */}
-              <div className="flex items-center justify-between gap-2 border-t border-gold/40 pt-2.5">
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen(true)}
-                  className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 font-headline text-title-md font-bold text-ink"
-                >
-                  <Settings className="h-3.5 w-3.5 text-ink-soft" />
-                  <span>{t('controls.settings')}</span>
-                </button>
-
+              {isTauri && (
                 <button
                   type="button"
                   onClick={() => void exitApp()}
@@ -321,7 +524,7 @@ export function MainMenu({
                   <LogOut className="h-3.5 w-3.5" />
                   <span>{t('menu.exitGame')}</span>
                 </button>
-              </div>
+              )}
             </div>
           </>
         )}

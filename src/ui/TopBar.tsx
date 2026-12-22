@@ -1,16 +1,22 @@
 import React from 'react';
 import {
+  Bot,
   Layers,
   Menu,
   Route,
   Shield,
   Sparkles,
+  WifiOff,
   X,
 } from 'lucide-react';
-import { getTotalResourceCount, getVisibleVP } from '../engine/rules.ts';
+import {
+  getPlayerDevCardCount,
+  getPlayerResourceCount,
+  getVisibleVP,
+} from '../engine/rules.ts';
 import type { GameState } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
-import { useGameStore } from '../store/gameStore.ts';
+import { useGameStore, type GameMode } from '../store/gameStore.ts';
 import {
   ArtisanDie,
   ArtisanPanel,
@@ -27,24 +33,35 @@ interface TopBarProps {
 function getPhaseText(
   gameState: GameState,
   locale: Locale,
+  localPlayerId: number,
+  gameMode: GameMode,
 ): { title: string; hint: string } {
   const isRoundTwo = gameState.setupStepIndex >= gameState.players.length;
   const activePlayer = gameState.players[gameState.currentPlayerIndex];
-  const humanPendingDiscard = gameState.pendingDiscardPlayerIds.some(
-    (id) => gameState.players[id]?.isHuman,
-  );
+  const localPendingDiscard = gameState.pendingDiscardPlayerIds.includes(localPlayerId);
 
-  if (gameState.phase === 'DISCARD' && humanPendingDiscard) {
+  if (gameState.phase === 'DISCARD') {
+    if (localPendingDiscard) {
+      return {
+        title: translate(locale, 'phase.DISCARD.title'),
+        hint: translate(locale, 'phase.DISCARD.hint'),
+      };
+    }
+    const pendingNames = gameState.pendingDiscardPlayerIds
+      .map((id) => gameState.players[id])
+      .filter(Boolean)
+      .map((p) => getPlayerDisplayName(p, locale, localPlayerId, gameMode))
+      .join(', ');
     return {
       title: translate(locale, 'phase.DISCARD.title'),
-      hint: translate(locale, 'phase.DISCARD.hint'),
+      hint: translate(locale, 'phase.waitingDiscard', { players: pendingNames }),
     };
   }
 
-  if (activePlayer && !activePlayer.isHuman && gameState.phase !== 'GAME_OVER') {
+  if (activePlayer && activePlayer.id !== localPlayerId && gameState.phase !== 'GAME_OVER') {
     return {
       title: translate(locale, 'phase.botThinking', {
-        player: getPlayerDisplayName(activePlayer, locale),
+        player: getPlayerDisplayName(activePlayer, locale, localPlayerId, gameMode),
       }),
       hint:
         gameState.phase === 'SETUP_SETTLEMENT'
@@ -96,6 +113,10 @@ export function TopBar({
   onOpenPauseMenu,
 }: TopBarProps): React.JSX.Element | null {
   const gameState = useGameStore((s) => s.gameState);
+  const gameMode = useGameStore((s) => s.gameMode);
+  const localPlayerId = useGameStore((s) => s.localPlayerId);
+  const mpStatus = useGameStore((s) => s.mpStatus);
+  const mpRoom = useGameStore((s) => s.mpRoom);
   const locale = useGameStore((s) => s.locale);
   const interactionMode = useGameStore((s) => s.interactionMode);
   const setInteractionMode = useGameStore((s) => s.setInteractionMode);
@@ -105,13 +126,18 @@ export function TopBar({
   const t = (key: I18nKey, params?: Record<string, string | number>) =>
     translate(locale, key, params);
 
-  const opponents = gameState.players.filter((p) => !p.isHuman);
+  const opponents = gameState.players.filter((p) => p.id !== localPlayerId);
   const activePlayer = gameState.players[gameState.currentPlayerIndex];
-  const { title: phaseTitle, hint: phaseHint } = getPhaseText(gameState, locale);
+  const { title: phaseTitle, hint: phaseHint } = getPhaseText(
+    gameState,
+    locale,
+    localPlayerId,
+    gameMode,
+  );
 
   const isManualBuildMode =
     gameState.phase === 'MAIN' &&
-    activePlayer?.isHuman &&
+    activePlayer?.id === localPlayerId &&
     (interactionMode === 'build_road' ||
       interactionMode === 'build_settlement' ||
       interactionMode === 'build_city');
@@ -128,22 +154,23 @@ export function TopBar({
     <header className="pointer-events-none fixed inset-x-0 top-0 z-20 grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-start gap-2 p-3 sm:gap-3 sm:p-4">
       {/* Top-Left: Separate Double-Framed Opponent Cards (always 2-column corner cluster) */}
       <div className="pointer-events-auto grid w-max grid-cols-2 items-start gap-1.5 justify-self-start">
-        {opponents.map((bot) => {
-          const colorStyle = PLAYER_COLOR_STYLES[bot.color];
+        {opponents.map((opp) => {
+          const colorStyle = PLAYER_COLOR_STYLES[opp.color];
           const isActive =
-            gameState.phase !== 'GAME_OVER' && gameState.currentPlayerIndex === bot.id;
-          const visibleVp = getVisibleVP(gameState, bot.id);
+            gameState.phase !== 'GAME_OVER' && gameState.currentPlayerIndex === opp.id;
+          const visibleVp = getVisibleVP(gameState, opp.id);
           const vpPercent = Math.min(100, (visibleVp / 10) * 100);
-          const handCount = getTotalResourceCount(bot.resources);
-          const devCardCount = bot.devCards.length;
+          const handCount = getPlayerResourceCount(opp);
+          const devCardCount = getPlayerDevCardCount(opp);
           const isDiscardRisk = handCount > 7;
-          const roadLen = gameState.longestRoadLengths[bot.id] ?? 0;
-          const hasLongestRoad = gameState.longestRoadHolder === bot.id;
-          const hasLargestArmy = gameState.largestArmyHolder === bot.id;
+          const roadLen = gameState.longestRoadLengths[opp.id] ?? 0;
+          const hasLongestRoad = gameState.longestRoadHolder === opp.id;
+          const hasLargestArmy = gameState.largestArmyHolder === opp.id;
+          const roomSeat = gameMode === 'online' ? mpRoom?.seats[opp.id] : undefined;
 
           return (
             <ArtisanPanel
-              key={bot.id}
+              key={opp.id}
               activeRing={isActive}
               outerClassName="shrink-0"
               innerClassName={`relative flex flex-col gap-1 px-[0.42rem] py-[0.34rem] transition-colors ${
@@ -162,12 +189,29 @@ export function TopBar({
               <div className="flex items-center justify-between gap-1.5">
                 <div className="flex min-w-0 items-center gap-1">
                   <HeraldicShield
-                    color={bot.color}
+                    color={opp.color}
                     className="h-[1rem] w-[0.85rem]"
                   />
                   <span className="truncate font-headline text-[0.8rem] font-bold leading-tight text-ink">
-                    {getPlayerDisplayName(bot, locale)}
+                    {getPlayerDisplayName(opp, locale, localPlayerId, gameMode)}
                   </span>
+                  {roomSeat && roomSeat.kind === 'human' && (
+                    roomSeat.botTakeover ? (
+                      <span
+                        title={t('mp.botTakeoverBadge')}
+                        className="inline-flex shrink-0 text-crimson"
+                      >
+                        <Bot className="h-3 w-3" />
+                      </span>
+                    ) : (
+                      <span
+                        title={roomSeat.connected ? undefined : t('mp.disconnected')}
+                        className={`inline-block h-2 w-2 shrink-0 rounded-[2px] border border-ink/50 ${
+                          roomSeat.connected ? 'bg-res-sheep' : 'bg-gold'
+                        }`}
+                      />
+                    )
+                  )}
                 </div>
 
                 <VpBadge
@@ -214,11 +258,11 @@ export function TopBar({
                   title={
                     hasLargestArmy
                       ? `${t('award.largestArmy.name')} (+2)`
-                      : t('hud.knightsCount', { count: bot.playedKnights })
+                      : t('hud.knightsCount', { count: opp.playedKnights })
                   }
                 >
                   <Shield className="h-2.5 w-2.5 shrink-0" />
-                  {bot.playedKnights}
+                  {opp.playedKnights}
                   {hasLargestArmy && <span className="text-[0.5rem] font-extrabold">+2</span>}
                 </span>
 
@@ -255,8 +299,17 @@ export function TopBar({
         })}
       </div>
 
-      {/* Top-Center: Dark Forest Tapestry Phase Banner */}
-      <div className="pointer-events-auto flex min-w-0 justify-center">
+      {/* Top-Center: Dark Forest Tapestry Phase Banner + Reconnecting Status */}
+      <div className="pointer-events-auto flex min-w-0 flex-col items-center gap-1.5">
+        {gameMode === 'online' && mpStatus === 'reconnecting' && (
+          <div
+            role="status"
+            className="inline-flex items-center gap-1.5 rounded-sm border border-gold-bright bg-crimson px-2.5 py-1 font-body text-label-sm font-bold text-vellum shadow-md"
+          >
+            <WifiOff className="h-3.5 w-3.5 animate-pulse" />
+            <span>{t('mp.reconnecting')}</span>
+          </div>
+        )}
         <div className="bg-forest-tapestry bevel-gold flex max-w-[18rem] items-center gap-2 rounded-md border-2 border-gold px-2.5 py-1.5 text-vellum 2xl:max-w-[24rem]">
           {showDicePill && gameState.diceRoll ? (
             <div className="flex shrink-0 items-center gap-1.5">
