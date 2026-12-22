@@ -44,13 +44,13 @@ export function AudioSettingsPanel(): React.JSX.Element {
   };
 
   return (
-    <div className="space-y-2.5 rounded-2xl border border-[#D8CBB8]/75 bg-[#FAF4E8]/85 p-3">
+    <div className="space-y-2 rounded-sm border border-gold/60 bg-vellum-deep/75 p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2C241E]">
+        <span className="inline-flex items-center gap-1.5 font-headline text-title-md font-bold text-ink">
           {muted ? (
-            <VolumeX className="h-3.5 w-3.5 text-[#C8433A]" />
+            <VolumeX className="h-3.5 w-3.5 text-crimson" />
           ) : (
-            <Volume2 className="h-3.5 w-3.5 text-[#6E6155]" />
+            <Volume2 className="h-3.5 w-3.5 text-forest" />
           )}
           <span>{t('controls.audioTitle')}</span>
         </span>
@@ -59,10 +59,10 @@ export function AudioSettingsPanel(): React.JSX.Element {
           type="button"
           onClick={toggleMute}
           aria-pressed={muted}
-          className={`inline-flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1 text-[0.611rem] font-bold transition-colors ${
+          className={`inline-flex cursor-pointer items-center gap-1 rounded-sm border px-2 py-1 font-body text-[0.611rem] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gold ${
             muted
-              ? 'border-[#C8433A]/50 bg-[#C8433A]/12 text-[#9A2F27] hover:bg-[#C8433A]/20'
-              : 'border-[#D8CBB8] bg-[#F2E9D8] text-[#5A4E44] hover:text-[#2C241E]'
+              ? 'border-crimson bg-crimson/15 text-crimson hover:bg-crimson/22'
+              : 'border-gold/70 bg-vellum text-ink hover:bg-vellum-deep'
           }`}
         >
           {muted ? (
@@ -78,15 +78,15 @@ export function AudioSettingsPanel(): React.JSX.Element {
 
       {/* Music Volume */}
       <div
-        className={`grid grid-cols-[5.25rem_1fr_2.4rem] items-center gap-2 transition-opacity ${
+        className={`grid grid-cols-[5.25rem_1fr_2.5rem] items-center gap-2 transition-opacity ${
           muted ? 'opacity-55' : ''
         }`}
       >
         <label
           htmlFor={musicSliderId}
-          className="inline-flex items-center gap-1.5 truncate text-xs font-semibold text-[#5A4E44]"
+          className="inline-flex items-center gap-1.5 truncate font-body text-label-sm font-bold text-ink-soft"
         >
-          <Music className="h-3.5 w-3.5 shrink-0 text-[#C8922E]" />
+          <Music className="h-3.5 w-3.5 shrink-0 text-gold" />
           <span className="truncate">{t('controls.musicVolume')}</span>
         </label>
         <input
@@ -98,24 +98,25 @@ export function AudioSettingsPanel(): React.JSX.Element {
           value={musicPct}
           aria-valuetext={`${musicPct}%`}
           onChange={(e) => handleMusicChange(Number(e.target.value))}
-          className="paper-range w-full cursor-pointer"
+          style={{ '--slider-progress': `${musicPct}%` } as React.CSSProperties}
+          className="artisan-range w-full cursor-pointer"
         />
-        <span className="tabular-nums text-right text-[0.611rem] font-bold text-[#5A4E44]">
+        <span className="text-right font-mono text-[0.667rem] font-bold text-ink tabular-nums">
           {musicPct}%
         </span>
       </div>
 
       {/* SFX Volume */}
       <div
-        className={`grid grid-cols-[5.25rem_1fr_2.4rem] items-center gap-2 transition-opacity ${
+        className={`grid grid-cols-[5.25rem_1fr_2.5rem] items-center gap-2 transition-opacity ${
           muted ? 'opacity-55' : ''
         }`}
       >
         <label
           htmlFor={sfxSliderId}
-          className="inline-flex items-center gap-1.5 truncate text-xs font-semibold text-[#5A4E44]"
+          className="inline-flex items-center gap-1.5 truncate font-body text-label-sm font-bold text-ink-soft"
         >
-          <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#6E6155]" />
+          <Volume2 className="h-3.5 w-3.5 shrink-0 text-ink-soft" />
           <span className="truncate">{t('controls.sfxVolume')}</span>
         </label>
         <input
@@ -129,9 +130,10 @@ export function AudioSettingsPanel(): React.JSX.Element {
           onChange={(e) => handleSfxChange(Number(e.target.value))}
           onPointerUp={playSfxPreview}
           onKeyUp={playSfxPreview}
-          className="paper-range w-full cursor-pointer"
+          style={{ '--slider-progress': `${sfxPct}%` } as React.CSSProperties}
+          className="artisan-range w-full cursor-pointer"
         />
-        <span className="tabular-nums text-right text-[0.611rem] font-bold text-[#5A4E44]">
+        <span className="text-right font-mono text-[0.667rem] font-bold text-ink tabular-nums">
           {sfxPct}%
         </span>
       </div>

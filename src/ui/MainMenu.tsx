@@ -22,6 +22,10 @@ import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
 import { exitApp } from './fullscreen.ts';
 import {
+  ArtisanPanel,
+  BrassSegmentedControl,
+  GoldDivider,
+  HeraldicShield,
   PLAYER_COLOR_STYLES,
   type PlayerColorStyle,
 } from './ArtisanPrimitives.tsx';
@@ -126,298 +130,205 @@ export function MainMenu({
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center p-4 md:justify-start md:pl-12 lg:pl-16">
-      <section
+      <ArtisanPanel
+        as="section"
         aria-label={settingsOpen ? t('controls.settings') : t('app.title')}
-        className="paper-modal paper-scroll pointer-events-auto animate-soft-in max-h-[calc(100vh-2rem)] w-full max-w-[22.75rem] overflow-y-auto rounded-3xl p-6 sm:p-7"
+        outerClassName="pointer-events-auto animate-soft-in w-full max-w-[23.5rem]"
+        innerClassName="artisan-scroll max-h-[calc(100vh-2.6rem)] overflow-y-auto p-5 sm:p-6"
       >
         {settingsOpen ? (
           <div className="animate-soft-in">
-            <div className="flex items-center gap-2 border-b border-[#D8CBB8]/65 pb-3.5">
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setSettingsOpen(false)}
                 aria-label={t('controls.back')}
-                className="cursor-pointer rounded-xl p-1.5 text-[#6E6155] transition-colors hover:bg-[#EFE5D2] hover:text-[#2C241E]"
+                className="artisan-btn-vellum cursor-pointer rounded-sm p-1.5 text-ink"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
-              <h2 className="text-lg font-bold text-[#2C241E]">
+              <h2 className="font-headline text-headline-md font-bold text-ink">
                 {t('controls.settings')}
               </h2>
             </div>
 
-            <div className="mt-4">
-              <SettingsPanel
-                isFullscreen={isFullscreen}
-                onToggleFullscreen={onToggleFullscreen}
-              />
-            </div>
+            <GoldDivider className="my-3.5" />
+
+            <SettingsPanel
+              isFullscreen={isFullscreen}
+              onToggleFullscreen={onToggleFullscreen}
+            />
           </div>
         ) : (
           <>
-        {/* Hero CATAN Crest Plaque */}
-        <div className="flex justify-center">
-          <h1 className="sr-only">{t('app.title')}</h1>
-          <svg
-            viewBox="0 0 280 76"
-            className="h-16 w-full max-w-[17.75rem] select-none sm:h-[4.22rem]"
-            role="img"
-            aria-label="CATAN"
-          >
-            <defs>
-              <linearGradient id="catan-logo-gold" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#FCE48A" />
-                <stop offset="48%" stopColor="#E6A932" />
-                <stop offset="100%" stopColor="#B86B14" />
-              </linearGradient>
-              <linearGradient id="catan-logo-crimson" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#CF4137" />
-                <stop offset="55%" stopColor="#A92C23" />
-                <stop offset="100%" stopColor="#7E1E17" />
-              </linearGradient>
-              <filter id="catan-logo-shadow" x="-8%" y="-10%" width="116%" height="130%">
-                <feDropShadow dx="0" dy="2.2" stdDeviation="1.3" floodColor="#3A1D14" floodOpacity="0.32" />
-              </filter>
-            </defs>
-            {/* Warm sunlit crest banner behind lettering */}
-            <rect
-              x="3"
-              y="4"
-              width="274"
-              height="60"
-              rx="14"
-              fill="url(#catan-logo-crimson)"
-              stroke="#D89A2C"
-              strokeWidth="2.6"
-            />
-            <rect
-              x="9"
-              y="10"
-              width="262"
-              height="48"
-              rx="9.5"
-              fill="none"
-              stroke="#F9DE82"
-              strokeOpacity="0.52"
-              strokeWidth="1.2"
-            />
-            {/* Corner gold rivets */}
-            <circle cx="17" cy="18" r="2.2" fill="#F2C95D" opacity="0.72" />
-            <circle cx="263" cy="18" r="2.2" fill="#F2C95D" opacity="0.72" />
-            <circle cx="17" cy="50" r="2.2" fill="#F2C95D" opacity="0.72" />
-            <circle cx="263" cy="50" r="2.2" fill="#F2C95D" opacity="0.72" />
-            {/* Subtle sunburst arc glow behind center */}
-            <path
-              d="M 68 58 A 72 38 0 0 1 212 58 Z"
-              fill="#F8DC7A"
-              fillOpacity="0.18"
-            />
-            {/* Classic engraved CATAN serif wordmark */}
-            <text
-              x="140"
-              y="47.5"
-              textAnchor="middle"
-              fill="url(#catan-logo-gold)"
-              stroke="#5A1811"
-              strokeWidth="1.6"
-              paintOrder="stroke fill"
-              filter="url(#catan-logo-shadow)"
-              style={{
-                fontFamily:
-                  '"Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Times New Roman", serif',
-                fontSize: '42px',
-                fontWeight: 900,
-                letterSpacing: '0.17em',
-              }}
-            >
-              CATAN
-            </text>
-            {/* Small gold compass diamond underneath */}
-            <polygon points="140,61 147,67 140,73 133,67" fill="#E0A12E" stroke="#6E1F18" strokeWidth="1.2" />
-          </svg>
-        </div>
+            {/* Editorial Cozy Artisan Book Header */}
+            <div className="text-center">
+              <h1 className="font-headline text-[2.15rem] font-bold leading-none tracking-[0.12em] text-ink uppercase">
+                {t('app.title')}
+              </h1>
+              <p className="mt-1 font-headline text-[0.833rem] font-semibold italic text-ink-soft">
+                {t('app.subtitle')}
+              </p>
+              <GoldDivider className="mt-3" />
+            </div>
 
-        {/* Continue Saved Match */}
-        {hasSavedMatch && (
-          <div className="mt-5">
-            <button
-              type="button"
-              onClick={() => void continueSavedGame()}
-              className="paper-btn-forest flex w-full cursor-pointer items-center justify-between rounded-2xl px-4 py-3 text-left"
-            >
-              <div>
-                <div className="text-sm font-semibold">{t('menu.continueGame')}</div>
-                <div className="text-xs text-[#EAF5EE]/85">{t('menu.savedGameFound')}</div>
+            {/* Continue Saved Match */}
+            {hasSavedMatch && (
+              <div className="mt-4">
+                <button
+                  type="button"
+                  onClick={() => void continueSavedGame()}
+                  className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-between gap-3 rounded-sm border-2 border-gold px-3.5 py-2.5 text-left"
+                >
+                  <div className="min-w-0">
+                    <div className="font-headline text-title-md font-bold text-ink">
+                      {t('menu.continueGame')}
+                    </div>
+                    <div className="font-body text-[0.667rem] text-ink-soft">
+                      {t('menu.savedGameFound')}
+                    </div>
+                  </div>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-gold bg-forest text-gold-bright">
+                    <Play className="h-4 w-4 fill-current" />
+                  </span>
+                </button>
               </div>
-              <Play className="h-5 w-5 shrink-0 fill-current" />
-            </button>
-          </div>
-        )}
+            )}
 
-        {/* New Game Settings */}
-        <div className="mt-5 space-y-4 border-t border-[#D8CBB8]/65 pt-5">
-          <div className="flex items-center gap-2 text-xs font-bold tracking-wider text-[#6E6155] uppercase">
-            <Sparkles className="h-3.5 w-3.5 text-[#C8922E]" />
-            <span>{t('menu.newGame')}</span>
-          </div>
+            {/* New Game Settings */}
+            <div className="mt-4 space-y-3.5">
+              <div className="flex items-center gap-1.5 font-headline text-[0.75rem] font-bold tracking-[0.08em] text-crimson uppercase">
+                <Sparkles className="h-3.5 w-3.5 text-gold" />
+                <span>{t('menu.newGame')}</span>
+              </div>
 
-          {/* Player Count */}
-          <div>
-            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#5A4E44]">
-              <Users className="h-3.5 w-3.5 text-[#6E6155]" />
-              <span>{t('menu.playerCount')}</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {([3, 4] as const).map((count) => {
-                const selected = playerCount === count;
-                return (
-                  <button
-                    key={count}
-                    type="button"
-                    onClick={() => setPlayerCount(count)}
-                    className={`cursor-pointer rounded-xl border px-3 py-2 text-sm font-semibold transition-all ${
-                      selected
-                        ? 'border-[#2C241E] bg-[#2C241E] text-[#FCF8F0] shadow-sm'
-                        : 'border-[#D8CBB8] bg-[#F7F0E3]/80 text-[#2C241E] hover:bg-[#EFE5D2]'
-                    }`}
-                  >
-                    {t('menu.playerCountOption', { count })}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+              {/* Player Count */}
+              <div>
+                <div className="mb-1.5 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
+                  <Users className="h-3.5 w-3.5 text-ink-soft" />
+                  <span>{t('menu.playerCount')}</span>
+                </div>
+                <BrassSegmentedControl
+                  fullWidth
+                  ariaLabel={t('menu.playerCount')}
+                  value={playerCount}
+                  onChange={setPlayerCount}
+                  options={([3, 4] as const).map((count) => ({
+                    value: count,
+                    label: t('menu.playerCountOption', { count }),
+                  }))}
+                  buttonClassName="py-1.5"
+                />
+              </div>
 
-          {/* Bot Difficulty */}
-          <div>
-            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#5A4E44]">
-              <Gauge className="h-3.5 w-3.5 text-[#6E6155]" />
-              <span>{t('menu.botDifficulty')}</span>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {(['easy', 'medium', 'hard'] as const).map((lvl) => {
-                const selected = difficulty === lvl;
-                return (
-                  <button
-                    key={lvl}
-                    type="button"
-                    onClick={() => setDifficulty(lvl)}
-                    className={`cursor-pointer rounded-xl border px-2.5 py-2 text-xs font-semibold transition-all ${
-                      selected
-                        ? 'border-[#2C241E] bg-[#2C241E] text-[#FCF8F0] shadow-sm'
-                        : 'border-[#D8CBB8] bg-[#F7F0E3]/80 text-[#2C241E] hover:bg-[#EFE5D2]'
-                    }`}
-                  >
-                    {t(`difficulty.${lvl}`)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+              {/* Bot Difficulty */}
+              <div>
+                <div className="mb-1.5 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
+                  <Gauge className="h-3.5 w-3.5 text-ink-soft" />
+                  <span>{t('menu.botDifficulty')}</span>
+                </div>
+                <BrassSegmentedControl
+                  fullWidth
+                  ariaLabel={t('menu.botDifficulty')}
+                  value={difficulty}
+                  onChange={setDifficulty}
+                  options={(['easy', 'medium', 'hard'] as const).map((lvl) => ({
+                    value: lvl,
+                    label: t(`difficulty.${lvl}`),
+                  }))}
+                  buttonClassName="py-1.5"
+                />
+              </div>
 
-          {/* Map Preset */}
-          <div>
-            <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#5A4E44]">
-              <MapIcon className="h-3.5 w-3.5 text-[#6E6155]" />
-              <span>{t('menu.mapPreset')}</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              {(['classic', 'random_balanced'] as const).map((preset) => {
-                const selected = mapPreset === preset;
-                const key = preset === 'classic' ? 'map.classic' : 'map.randomBalanced';
-                return (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setMapPreset(preset)}
-                    className={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${
-                      selected
-                        ? 'border-[#2C241E] bg-[#2C241E] text-[#FCF8F0] shadow-sm'
-                        : 'border-[#D8CBB8] bg-[#F7F0E3]/80 text-[#2C241E] hover:bg-[#EFE5D2]'
-                    }`}
-                  >
-                    {t(key)}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+              {/* Map Preset */}
+              <div>
+                <div className="mb-1.5 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
+                  <MapIcon className="h-3.5 w-3.5 text-ink-soft" />
+                  <span>{t('menu.mapPreset')}</span>
+                </div>
+                <BrassSegmentedControl
+                  fullWidth
+                  ariaLabel={t('menu.mapPreset')}
+                  value={mapPreset}
+                  onChange={setMapPreset}
+                  options={(['classic', 'random_balanced'] as const).map((preset) => ({
+                    value: preset,
+                    label: t(preset === 'classic' ? 'map.classic' : 'map.randomBalanced'),
+                  }))}
+                  buttonClassName="py-1.5"
+                />
+              </div>
 
-          {/* Player Color */}
-          <div>
-            <div className="mb-2 text-xs font-semibold text-[#5A4E44]">
-              {t('menu.playerColor')}
-            </div>
-            <div className="flex items-center gap-3">
-              {PLAYER_COLOR_ORDER.map((c) => {
-                const style = PLAYER_COLOR_STYLES[c];
-                const selected = playerColor === c;
-                const label = t(style.labelKey);
-                return (
-                  <button
-                    key={c}
-                    type="button"
-                    aria-label={label}
-                    aria-pressed={selected}
-                    title={label}
-                    onClick={() => setPlayerColor(c)}
-                    style={{
-                      backgroundColor: style.hex,
-                      borderColor: style.border,
-                    }}
-                    className={`relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2 transition-transform ${
-                      selected
-                        ? 'scale-110 ring-2 ring-[#2C241E] ring-offset-2 ring-offset-[#FCF8F0]'
-                        : 'hover:scale-105'
-                    }`}
-                  >
-                    {selected && (
-                      <Check
-                        className={`h-4 w-4 stroke-[3] ${
-                          c === 'white' ? 'text-[#2C241E]' : 'text-white'
+              {/* Player House Color — 4 Heraldic Shields */}
+              <div>
+                <div className="mb-1.5 font-body text-label-sm font-bold text-ink-soft">
+                  {t('menu.playerColor')}
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  {PLAYER_COLOR_ORDER.map((c) => {
+                    const style = PLAYER_COLOR_STYLES[c];
+                    const selected = playerColor === c;
+                    const label = t(style.labelKey);
+                    return (
+                      <button
+                        key={c}
+                        type="button"
+                        aria-label={label}
+                        aria-pressed={selected}
+                        title={label}
+                        onClick={() => setPlayerColor(c)}
+                        className={`relative flex cursor-pointer flex-col items-center justify-center rounded-sm border-2 py-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${
+                          selected
+                            ? 'bg-forest-tapestry bevel-gold border-gold-bright'
+                            : 'border-gold/50 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'
                         }`}
-                      />
-                    )}
-                  </button>
-                );
-              })}
+                      >
+                        <HeraldicShield color={c} className="h-7 w-6" />
+                        {selected && (
+                          <span className="absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-[2px] bg-gold text-gold-ink">
+                            <Check className="h-2.5 w-2.5 stroke-[3]" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Start Match Primary Crimson CTA */}
+              <button
+                type="button"
+                onClick={handleStart}
+                className="artisan-btn-crimson mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm px-5 py-3 font-headline text-[1.05rem] font-bold tracking-wide"
+              >
+                <Play className="h-4 w-4 fill-current" />
+                <span>{t('menu.startGame')}</span>
+              </button>
+
+              {/* Footer Controls: Settings + Exit Game */}
+              <div className="flex items-center justify-between gap-2 border-t border-gold/40 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 font-headline text-title-md font-bold text-ink"
+                >
+                  <Settings className="h-3.5 w-3.5 text-ink-soft" />
+                  <span>{t('controls.settings')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void exitApp()}
+                  className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 font-headline text-title-md font-bold text-crimson hover:border-crimson/70"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>{t('menu.exitGame')}</span>
+                </button>
+              </div>
             </div>
-          </div>
-
-          {/* Start Match */}
-          <button
-            type="button"
-            onClick={handleStart}
-            className="paper-btn-primary mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-bold tracking-wide"
-          >
-            <Play className="h-4 w-4 fill-current" />
-            <span>{t('menu.startGame')}</span>
-          </button>
-
-          {/* Footer Controls: Settings + Exit Game */}
-          <div className="flex items-center justify-between gap-2 border-t border-[#D8CBB8]/65 pt-3.5">
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              className="paper-btn-secondary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-[#2C241E]"
-            >
-              <Settings className="h-3.5 w-3.5 text-[#6E6155]" />
-              <span>{t('controls.settings')}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void exitApp()}
-              className="paper-btn-secondary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-[#6E4738] hover:border-[#C8433A]/50 hover:text-[#B92B27]"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>{t('menu.exitGame')}</span>
-            </button>
-          </div>
-        </div>
           </>
         )}
-      </section>
+      </ArtisanPanel>
     </div>
   );
 }

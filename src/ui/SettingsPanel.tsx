@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { translate, type I18nKey } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
+import { BrassSegmentedControl } from './ArtisanPrimitives.tsx';
 import { AudioSettingsPanel } from './AudioSettingsPanel.tsx';
 
 interface SettingsPanelProps {
@@ -34,90 +35,54 @@ export function SettingsPanel({
     <div className="space-y-3">
       {/* Interface Scale */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#5A4E44]">
-          <Scaling className="h-3.5 w-3.5 shrink-0 text-[#6E6155]" />
+        <span className="inline-flex items-center gap-2 font-body text-label-sm font-bold text-ink">
+          <Scaling className="h-3.5 w-3.5 shrink-0 text-ink-soft" />
           <span>{t('controls.uiScale')}</span>
         </span>
-        <div className="inline-flex shrink-0 rounded-xl border border-[#D8CBB8] bg-[#F2E9D8] p-0.5 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => setUiScale('standard')}
-            className={`cursor-pointer rounded-lg px-2 py-1 transition-colors ${
-              uiScale === 'standard'
-                ? 'bg-[#2C241E] text-[#FCF8F0]'
-                : 'text-[#6E6155] hover:text-[#2C241E]'
-            }`}
-          >
-            {t('controls.uiScaleStandard')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setUiScale('large')}
-            className={`cursor-pointer rounded-lg px-2 py-1 transition-colors ${
-              uiScale === 'large'
-                ? 'bg-[#2C241E] text-[#FCF8F0]'
-                : 'text-[#6E6155] hover:text-[#2C241E]'
-            }`}
-          >
-            {t('controls.uiScaleLarge')}
-          </button>
-        </div>
+        <BrassSegmentedControl
+          ariaLabel={t('controls.uiScale')}
+          value={uiScale}
+          onChange={setUiScale}
+          options={[
+            { value: 'standard', label: t('controls.uiScaleStandard') },
+            { value: 'large', label: t('controls.uiScaleLarge') },
+          ]}
+        />
       </div>
 
       {/* Camera Preset */}
-      <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#5A4E44]">
-          <Camera className="h-3.5 w-3.5 shrink-0 text-[#6E6155]" />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-2 font-body text-label-sm font-bold text-ink">
+          <Camera className="h-3.5 w-3.5 shrink-0 text-ink-soft" />
           <span>{t('controls.cameraTooltip')}</span>
         </span>
-        <div className="inline-flex shrink-0 rounded-xl border border-[#D8CBB8] bg-[#F2E9D8] p-0.5 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => setCameraPreset('table45')}
-            className={`cursor-pointer rounded-lg px-2.5 py-1 transition-colors ${
-              cameraPreset === 'table45'
-                ? 'bg-[#2C241E] text-[#FCF8F0]'
-                : 'text-[#6E6155] hover:text-[#2C241E]'
-            }`}
-          >
-            {t('controls.cameraTable')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setCameraPreset('top')}
-            className={`cursor-pointer rounded-lg px-2.5 py-1 transition-colors ${
-              cameraPreset === 'top'
-                ? 'bg-[#2C241E] text-[#FCF8F0]'
-                : 'text-[#6E6155] hover:text-[#2C241E]'
-            }`}
-          >
-            {t('controls.cameraTop')}
-          </button>
-        </div>
+        <BrassSegmentedControl
+          ariaLabel={t('controls.cameraTooltip')}
+          value={cameraPreset}
+          onChange={setCameraPreset}
+          options={[
+            { value: 'table45', label: t('controls.cameraTable') },
+            { value: 'top', label: t('controls.cameraTop') },
+          ]}
+        />
       </div>
 
       {/* Bot Turn Speed */}
-      <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#5A4E44]">
-          <Gauge className="h-3.5 w-3.5 shrink-0 text-[#6E6155]" />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-2 font-body text-label-sm font-bold text-ink">
+          <Gauge className="h-3.5 w-3.5 shrink-0 text-ink-soft" />
           <span>{t('controls.speedTooltip')}</span>
         </span>
-        <div className="inline-flex shrink-0 rounded-xl border border-[#D8CBB8] bg-[#F2E9D8] p-0.5 text-xs font-bold tabular-nums">
-          {([1, 2] as const).map((spd) => (
-            <button
-              key={spd}
-              type="button"
-              onClick={() => setBotSpeed(spd)}
-              className={`cursor-pointer rounded-lg px-3 py-1 transition-colors ${
-                botSpeed === spd
-                  ? 'bg-[#2C241E] text-[#FCF8F0]'
-                  : 'text-[#6E6155] hover:text-[#2C241E]'
-              }`}
-            >
-              {spd === 1 ? t('controls.speed1x') : t('controls.speed2x')}
-            </button>
-          ))}
-        </div>
+        <BrassSegmentedControl
+          ariaLabel={t('controls.speedTooltip')}
+          value={botSpeed}
+          onChange={setBotSpeed}
+          buttonClassName="px-3 font-mono tabular-nums"
+          options={[
+            { value: 1 as const, label: t('controls.speed1x') },
+            { value: 2 as const, label: t('controls.speed2x') },
+          ]}
+        />
       </div>
 
       {/* Fullscreen Toggle */}
@@ -125,7 +90,7 @@ export function SettingsPanel({
         <button
           type="button"
           onClick={onToggleFullscreen}
-          className="paper-btn-secondary flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold"
+          className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-center gap-2 rounded-sm px-3 py-2 font-headline text-title-md font-bold"
         >
           {isFullscreen ? (
             <Minimize2 className="h-3.5 w-3.5" />
@@ -144,29 +109,20 @@ export function SettingsPanel({
       <AudioSettingsPanel />
 
       {/* Language */}
-      <div className="flex items-center justify-between gap-2 pt-0.5">
-        <span className="text-xs font-semibold text-[#5A4E44]">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <span className="font-body text-label-sm font-bold text-ink">
           {t('menu.language')}
         </span>
-        <div
-          title={t('controls.languageTooltip')}
-          className="inline-flex rounded-xl border border-[#D8CBB8] bg-[#F2E9D8] p-0.5 text-xs font-bold"
-        >
-          {(['ua', 'en'] as const).map((lang) => (
-            <button
-              key={lang}
-              type="button"
-              onClick={() => setLocale(lang)}
-              className={`cursor-pointer rounded-lg px-2.5 py-1 uppercase transition-colors ${
-                locale === lang
-                  ? 'bg-[#2C241E] text-[#FCF8F0]'
-                  : 'text-[#6E6155] hover:text-[#2C241E]'
-              }`}
-            >
-              {lang}
-            </button>
-          ))}
-        </div>
+        <BrassSegmentedControl
+          ariaLabel={t('controls.languageTooltip')}
+          value={locale}
+          onChange={setLocale}
+          buttonClassName="px-2.5 uppercase"
+          options={[
+            { value: 'ua', label: 'UA' },
+            { value: 'en', label: 'EN' },
+          ]}
+        />
       </div>
     </div>
   );
