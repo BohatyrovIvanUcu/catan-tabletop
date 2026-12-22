@@ -25,6 +25,7 @@ import {
 import { translate, type I18nKey } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
 import { RESOURCE_CARD_META, ResourceBundlePills } from './HandAndActions.tsx';
+import { ResourceBadgeIcon, ResourceCardFace } from './ResourceCardArt.tsx';
 import {
   createMatchSeed,
   getPlayerDisplayName,
@@ -390,11 +391,7 @@ export function GameOverlays({
                     className="flex items-center justify-between rounded-2xl border border-[#D8CBB8]/70 bg-[#F8F1E4]/80 px-3 py-2"
                   >
                     <div className="flex items-center gap-2.5">
-                      <img
-                        src={meta.image}
-                        alt=""
-                        className="h-9 w-7 rounded-md object-cover"
-                      />
+                      <ResourceBadgeIcon resource={res} className="h-8 w-8 rounded-lg" />
                       <div>
                         <div className="text-xs font-bold text-[#2C241E]">
                           {t(meta.labelKey)}
@@ -565,11 +562,9 @@ export function GameOverlays({
                       onClick={() => setYopSelected((prev) => [...prev, res])}
                       className="flex w-full cursor-pointer flex-col items-center disabled:cursor-not-allowed disabled:opacity-45"
                     >
-                      <img
-                        src={meta.image}
-                        alt={t(meta.labelKey)}
-                        className="h-12 w-10 rounded-lg object-cover"
-                      />
+                      <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
+                        <ResourceCardFace resource={res} className="h-full w-full" />
+                      </div>
                       <span className="mt-1 truncate text-[11px] font-bold text-[#2C241E]">
                         {t(meta.labelKey)}
                       </span>
@@ -676,11 +671,9 @@ export function GameOverlays({
                         <Check className="h-2.5 w-2.5 stroke-[3]" />
                       </span>
                     )}
-                    <img
-                      src={meta.image}
-                      alt={t(meta.labelKey)}
-                      className="h-12 w-10 rounded-lg object-cover"
-                    />
+                    <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
+                      <ResourceCardFace resource={res} className="h-full w-full" />
+                    </div>
                     <span className="mt-1.5 truncate text-[11px] font-bold text-[#2C241E]">
                       {t(meta.labelKey)}
                     </span>

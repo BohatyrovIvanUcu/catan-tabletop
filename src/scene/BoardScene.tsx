@@ -13,7 +13,11 @@ import type {
 } from '../engine/types.ts';
 import { useGameStore } from '../store/gameStore.ts';
 import { cloneModelWithMaterials, clonePlayerPiece } from './materials.ts';
-import { getHarborSignTexture, getNumberTokenTexture } from './textures.ts';
+import {
+  getHarborBannerTexture,
+  getHarborSignTexture,
+  getNumberTokenTexture,
+} from './textures.ts';
 
 const TERRAIN_MODEL_PATH: Record<TerrainType, string> = {
   lumber: '/models/hex_forest.glb',
@@ -138,18 +142,27 @@ const HarborPierMesh = React.memo(function HarborPierMesh({
     [scene],
   );
   const signTex = useMemo(() => getHarborSignTexture(harbor.type), [harbor.type]);
+  const bannerTex = useMemo(() => getHarborBannerTexture(harbor.type), [harbor.type]);
   const rotationY = Math.PI / 2 - harbor.angleRad;
 
   return (
     <group position={[harbor.x, 0, harbor.z]} rotation={[0, rotationY, 0]}>
       <primitive object={model} />
-      {/* Counter-rotate Y so the harbor sign always reads upright from the camera */}
+      {/* Painted flat medallion on the pier pedestal */}
       <group position={[0, 0.197, 0.24]} rotation={[0, -rotationY, 0]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
           <circleGeometry args={[0.135, 36]} />
           <meshStandardMaterial map={signTex} roughness={0.52} metalness={0.0} />
         </mesh>
       </group>
+      {/* Slender wooden signpost + always-readable camera-facing harbor trade badge */}
+      <mesh position={[0, 0.295, 0.32]} castShadow>
+        <cylinderGeometry args={[0.014, 0.017, 0.20, 10]} />
+        <meshStandardMaterial color="#5C3B21" roughness={0.78} metalness={0.0} />
+      </mesh>
+      <sprite position={[0, 0.54, 0.34]} scale={[0.82, 0.41, 1]} renderOrder={5}>
+        <spriteMaterial map={bannerTex} transparent depthWrite={false} />
+      </sprite>
     </group>
   );
 });

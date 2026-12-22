@@ -25,6 +25,11 @@ import { RESOURCE_TYPES } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
 import { getPlayerDisplayName, PLAYER_COLOR_STYLES } from './MainMenu.tsx';
+import {
+  DevCardStackFace,
+  ResourceBadgeIcon,
+  ResourceCardFace,
+} from './ResourceCardArt.tsx';
 import type { ResourceBundle } from '../engine/types.ts';
 
 export interface ResourceCardMeta {
@@ -118,11 +123,7 @@ export function ResourceBundlePills({
             className="inline-flex items-center gap-1 rounded-md border border-[#D8CBB8]/70 px-1.5 py-0.5 text-[11px] font-bold text-[#2C241E]"
             style={{ backgroundColor: meta.pillBg }}
           >
-            <img
-              src={meta.image}
-              alt=""
-              className="h-3.5 w-3 rounded-xs object-cover"
-            />
+            <ResourceBadgeIcon resource={r} className="h-4 w-4 rounded-xs" />
             <span className="tabular-nums">
               {bundle[r]} {translate(locale, meta.labelKey)}
             </span>
@@ -222,11 +223,6 @@ export function HandAndActions({
   ) => {
     setInteractionMode(interactionMode === targetMode ? 'idle' : targetMode);
   };
-
-  const topDevCardImage =
-    human.devCards.length > 0
-      ? DEV_CARD_META[human.devCards[human.devCards.length - 1].type].image
-      : '/cards/dev_knight.png';
 
   return (
     <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
@@ -341,7 +337,7 @@ export function HandAndActions({
       {/* Bottom-Center: Fanned Illustrated Resource Cards + Dev Card Stack */}
       <div className="pointer-events-auto relative mx-auto flex items-end gap-3 sm:gap-4">
         {/* Resource Fan */}
-        <div className="flex items-end -space-x-2.5 sm:-space-x-1.5">
+        <div className="flex items-end -space-x-2 sm:-space-x-1">
           {RESOURCE_TYPES.map((res, index) => {
             const count = human.resources[res];
             const meta = RESOURCE_CARD_META[res];
@@ -349,40 +345,35 @@ export function HandAndActions({
             return (
               <div
                 key={res}
-                className={`group relative h-20 w-14 origin-bottom overflow-hidden rounded-xl border bg-[#FCF8F0] shadow-md transition-all duration-200 hover:z-20 hover:-translate-y-3 hover:scale-105 hover:rotate-0 sm:h-24 sm:w-18 ${
+                className={`group relative h-20 w-14 origin-bottom overflow-hidden rounded-xl border-2 shadow-md transition-all duration-200 hover:z-20 hover:-translate-y-3 hover:scale-105 hover:rotate-0 sm:h-24 sm:w-18 ${
                   FAN_TRANSFORMS[index]
                 } ${
                   hasCards
-                    ? 'border-[#D8CBB8] opacity-100'
-                    : 'border-[#D8CBB8]/80 opacity-80 saturate-75'
+                    ? 'border-[#FFF9EE] opacity-100'
+                    : 'border-[#E7DCC7] opacity-85 brightness-95 saturate-75'
                 }`}
                 style={{
                   boxShadow: hasCards
-                    ? '0 8px 18px -6px rgba(44, 36, 30, 0.28)'
-                    : '0 4px 10px -4px rgba(44, 36, 30, 0.14)',
+                    ? '0 10px 20px -6px rgba(44, 36, 30, 0.36)'
+                    : '0 6px 12px -4px rgba(44, 36, 30, 0.22)',
                 }}
               >
-                <img
-                  src={meta.image}
-                  alt={t(meta.labelKey)}
-                  className="h-full w-full object-cover"
-                  draggable={false}
-                />
+                <ResourceCardFace resource={res} className="h-full w-full" />
 
                 {/* Top-right quantity badge */}
                 <span
                   className={`tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-extrabold shadow-xs ${
                     hasCards
                       ? 'bg-[#2C241E] text-[#FCF8F0]'
-                      : 'bg-[#FCF8F0]/85 text-[#6E6155]'
+                      : 'bg-[#FCF8F0]/92 text-[#5A4E44]'
                   }`}
                 >
                   {count}
                 </span>
 
                 {/* Bottom localized label strip */}
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#2C241E]/88 via-[#2C241E]/72 to-transparent px-1 pb-1 pt-3 text-center">
-                  <span className="block truncate text-[10px] font-bold tracking-tight text-[#FCF8F0] sm:text-[11px]">
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1E1712]/88 via-[#1E1712]/65 to-transparent px-1 pb-1 pt-2.5 text-center">
+                  <span className="block truncate text-[10px] font-bold tracking-tight text-[#FFFBF4] sm:text-[11px]">
                     {t(meta.labelKey)}
                   </span>
                 </div>
@@ -496,26 +487,21 @@ export function HandAndActions({
             onClick={() => setDevPopoverOpen((v) => !v)}
             aria-expanded={devPopoverOpen}
             title={t('hud.devCardsTitle')}
-            className={`group relative h-20 w-14 cursor-pointer overflow-hidden rounded-xl border transition-all duration-200 hover:-translate-y-1.5 sm:h-24 sm:w-18 ${
+            className={`group relative h-20 w-14 cursor-pointer overflow-hidden rounded-xl border-2 transition-all duration-200 hover:-translate-y-1.5 sm:h-24 sm:w-18 ${
               devPopoverOpen
-                ? 'border-[#C8922E] ring-2 ring-[#C8922E]/50'
-                : 'border-[#D8CBB8]'
-            } ${human.devCards.length === 0 ? 'opacity-85' : ''}`}
+                ? 'border-[#E5B749] ring-2 ring-[#E5B749]/50'
+                : 'border-[#FFF9EE]'
+            } ${human.devCards.length === 0 ? 'opacity-90' : ''}`}
             style={{
-              boxShadow: '0 8px 18px -6px rgba(44, 36, 30, 0.28)',
+              boxShadow: '0 10px 20px -6px rgba(44, 36, 30, 0.34)',
             }}
           >
-            <img
-              src={topDevCardImage}
-              alt={t('hud.devCardsTitle')}
-              className="h-full w-full object-cover"
-              draggable={false}
-            />
-            <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#C8922E] px-1 text-[11px] font-extrabold text-white shadow-xs">
+            <DevCardStackFace className="h-full w-full" />
+            <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E5B749] px-1 text-[11px] font-extrabold text-[#2C241E] shadow-xs">
               {human.devCards.length}
             </span>
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#2C241E]/90 via-[#2C241E]/74 to-transparent px-1 pb-1 pt-3 text-center">
-              <span className="block truncate text-[10px] font-bold text-[#FCF8F0] sm:text-[11px]">
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#161F30]/92 via-[#161F30]/72 to-transparent px-1 pb-1 pt-2.5 text-center">
+              <span className="block truncate text-[10px] font-bold text-[#FFFBF4] sm:text-[11px]">
                 {t('hud.devCardsShort')}
               </span>
             </div>

@@ -127,8 +127,8 @@ export function TopBar({ onOpenPauseMenu }: TopBarProps): React.JSX.Element | nu
 
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex flex-wrap items-start justify-between gap-2 p-3 sm:p-4">
-      {/* Top-Left: Opponent Pills */}
-      <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+      {/* Top-Left: Unified Opponents Scoreboard Panel */}
+      <div className="paper-glass pointer-events-auto inline-flex items-stretch divide-x divide-[#D8CBB8]/65 overflow-hidden rounded-2xl">
         {opponents.map((bot) => {
           const colorStyle = PLAYER_COLOR_STYLES[bot.color];
           const isActive =
@@ -142,12 +142,18 @@ export function TopBar({ onOpenPauseMenu }: TopBarProps): React.JSX.Element | nu
           return (
             <div
               key={bot.id}
-              className={`paper-glass flex items-center gap-2.5 rounded-2xl px-3 py-2 transition-all ${
-                isActive ? 'active-turn-ring' : ''
+              className={`relative flex items-center gap-2 px-3 py-2 transition-colors ${
+                isActive ? 'bg-[#EFE3CA]/80' : 'bg-transparent'
               }`}
             >
+              {isActive && (
+                <span
+                  className="absolute inset-x-0 top-0 h-[3px]"
+                  style={{ backgroundColor: colorStyle.hex }}
+                />
+              )}
               <span
-                className="h-3.5 w-3.5 shrink-0 rounded-full border"
+                className="h-3 w-3 shrink-0 rounded-full border"
                 style={{
                   backgroundColor: colorStyle.hex,
                   borderColor: colorStyle.border,
@@ -159,21 +165,30 @@ export function TopBar({ onOpenPauseMenu }: TopBarProps): React.JSX.Element | nu
                   <span className="truncate text-xs font-bold text-[#2C241E]">
                     {getPlayerDisplayName(bot, locale)}
                   </span>
-                  <span className="tabular-nums rounded-md bg-[#2C241E]/8 px-1.5 py-0.5 text-[11px] font-bold text-[#2C241E]">
+                  <span className="tabular-nums rounded-md bg-[#2C241E]/10 px-1.5 py-0.5 text-[11px] font-bold text-[#2C241E]">
                     {t('hud.vpShort', { count: visibleVp })}
                   </span>
                 </div>
 
                 <div className="mt-0.5 flex items-center gap-2 text-[11px] font-medium text-[#6E6155]">
-                  <span className="inline-flex items-center gap-0.5 tabular-nums" title={t('hud.cardsCount', { count: handCount })}>
+                  <span
+                    className="inline-flex items-center gap-0.5 tabular-nums"
+                    title={t('hud.cardsCount', { count: handCount })}
+                  >
                     <Layers className="h-3 w-3" />
                     {handCount}
                   </span>
-                  <span className="inline-flex items-center gap-0.5 tabular-nums" title={t('hud.knightsCount', { count: bot.playedKnights })}>
+                  <span
+                    className="inline-flex items-center gap-0.5 tabular-nums"
+                    title={t('hud.knightsCount', { count: bot.playedKnights })}
+                  >
                     <Shield className="h-3 w-3" />
                     {bot.playedKnights}
                   </span>
-                  <span className="inline-flex items-center gap-0.5 tabular-nums" title={t('hud.roadLength', { count: roadLen })}>
+                  <span
+                    className="inline-flex items-center gap-0.5 tabular-nums"
+                    title={t('hud.roadLength', { count: roadLen })}
+                  >
                     <Route className="h-3 w-3" />
                     {roadLen}
                   </span>
@@ -187,7 +202,7 @@ export function TopBar({ onOpenPauseMenu }: TopBarProps): React.JSX.Element | nu
                       src="/cards/award_longest_road.png"
                       alt={t('award.longestRoad.name')}
                       title={t('award.longestRoad.name')}
-                      className="h-7 w-7 rounded-lg border border-[#C8922E]/60 object-cover shadow-xs"
+                      className="h-6 w-6 rounded-md border border-[#C8922E]/60 object-cover shadow-xs"
                     />
                   )}
                   {hasLargestArmy && (
@@ -195,7 +210,7 @@ export function TopBar({ onOpenPauseMenu }: TopBarProps): React.JSX.Element | nu
                       src="/cards/award_largest_army.png"
                       alt={t('award.largestArmy.name')}
                       title={t('award.largestArmy.name')}
-                      className="h-7 w-7 rounded-lg border border-[#C8922E]/60 object-cover shadow-xs"
+                      className="h-6 w-6 rounded-md border border-[#C8922E]/60 object-cover shadow-xs"
                     />
                   )}
                 </div>
@@ -251,21 +266,21 @@ export function TopBar({ onOpenPauseMenu }: TopBarProps): React.JSX.Element | nu
         </div>
       </div>
 
-      {/* Top-Right: Quick Controls */}
-      <div className="pointer-events-auto order-2 flex flex-wrap items-center gap-1.5 lg:order-3">
+      {/* Top-Right: Unified Quick Controls Panel */}
+      <div className="paper-glass pointer-events-auto order-2 inline-flex items-center gap-1 rounded-2xl p-1 text-xs font-semibold lg:order-3">
         {/* Camera Preset */}
         <div
           title={t('controls.cameraTooltip')}
-          className="paper-pill inline-flex items-center rounded-xl p-0.5 text-xs font-semibold"
+          className="inline-flex items-center gap-0.5"
         >
           <Camera className="mx-1.5 h-3.5 w-3.5 text-[#6E6155]" />
           <button
             type="button"
             onClick={() => setCameraPreset('table45')}
-            className={`cursor-pointer rounded-lg px-2 py-1 transition-colors ${
+            className={`cursor-pointer rounded-xl px-2 py-1.5 transition-colors ${
               cameraPreset === 'table45'
                 ? 'bg-[#2C241E] text-[#FCF8F0]'
-                : 'text-[#6E6155] hover:text-[#2C241E]'
+                : 'text-[#6E6155] hover:bg-[#EFE5D2]/80 hover:text-[#2C241E]'
             }`}
           >
             {t('controls.cameraTable')}
@@ -273,31 +288,33 @@ export function TopBar({ onOpenPauseMenu }: TopBarProps): React.JSX.Element | nu
           <button
             type="button"
             onClick={() => setCameraPreset('top')}
-            className={`cursor-pointer rounded-lg px-2 py-1 transition-colors ${
+            className={`cursor-pointer rounded-xl px-2 py-1.5 transition-colors ${
               cameraPreset === 'top'
                 ? 'bg-[#2C241E] text-[#FCF8F0]'
-                : 'text-[#6E6155] hover:text-[#2C241E]'
+                : 'text-[#6E6155] hover:bg-[#EFE5D2]/80 hover:text-[#2C241E]'
             }`}
           >
             {t('controls.cameraTop')}
           </button>
         </div>
 
+        <span className="h-5 w-px bg-[#D8CBB8]/75" aria-hidden="true" />
+
         {/* Bot Speed */}
         <div
           title={t('controls.speedTooltip')}
-          className="paper-pill inline-flex items-center rounded-xl p-0.5 text-xs font-semibold tabular-nums"
+          className="inline-flex items-center gap-0.5 tabular-nums"
         >
-          <Gauge className="mx-1.5 h-3.5 w-3.5 text-[#6E6155]" />
+          <Gauge className="mx-1 h-3.5 w-3.5 text-[#6E6155]" />
           {([1, 2] as const).map((spd) => (
             <button
               key={spd}
               type="button"
               onClick={() => setBotSpeed(spd)}
-              className={`cursor-pointer rounded-lg px-2 py-1 transition-colors ${
+              className={`cursor-pointer rounded-xl px-2 py-1.5 transition-colors ${
                 botSpeed === spd
                   ? 'bg-[#2C241E] text-[#FCF8F0]'
-                  : 'text-[#6E6155] hover:text-[#2C241E]'
+                  : 'text-[#6E6155] hover:bg-[#EFE5D2]/80 hover:text-[#2C241E]'
               }`}
             >
               {spd === 1 ? t('controls.speed1x') : t('controls.speed2x')}
@@ -305,13 +322,15 @@ export function TopBar({ onOpenPauseMenu }: TopBarProps): React.JSX.Element | nu
           ))}
         </div>
 
+        <span className="h-5 w-px bg-[#D8CBB8]/75" aria-hidden="true" />
+
         {/* Mute */}
         <button
           type="button"
           onClick={toggleMute}
           aria-label={muted ? t('controls.unmuteTooltip') : t('controls.muteTooltip')}
           title={muted ? t('controls.unmuteTooltip') : t('controls.muteTooltip')}
-          className="paper-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-[#2C241E] hover:bg-[#FCF8F0]"
+          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl text-[#2C241E] transition-colors hover:bg-[#EFE5D2]/80"
         >
           {muted ? <VolumeX className="h-4 w-4 text-[#C8433A]" /> : <Volume2 className="h-4 w-4" />}
         </button>
@@ -321,7 +340,7 @@ export function TopBar({ onOpenPauseMenu }: TopBarProps): React.JSX.Element | nu
           type="button"
           onClick={() => setLocale(locale === 'ua' ? 'en' : 'ua')}
           title={t('controls.languageTooltip')}
-          className="paper-pill h-8 cursor-pointer rounded-xl px-2.5 text-xs font-bold uppercase text-[#2C241E] hover:bg-[#FCF8F0]"
+          className="h-7 cursor-pointer rounded-xl px-2 text-xs font-bold uppercase text-[#2C241E] transition-colors hover:bg-[#EFE5D2]/80"
         >
           {locale}
         </button>
@@ -332,7 +351,7 @@ export function TopBar({ onOpenPauseMenu }: TopBarProps): React.JSX.Element | nu
           onClick={onOpenPauseMenu}
           aria-label={t('controls.menuTooltip')}
           title={t('controls.menuTooltip')}
-          className="paper-pill flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl text-[#2C241E] hover:bg-[#FCF8F0]"
+          className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl text-[#2C241E] transition-colors hover:bg-[#EFE5D2]/80"
         >
           <Menu className="h-4 w-4" />
         </button>

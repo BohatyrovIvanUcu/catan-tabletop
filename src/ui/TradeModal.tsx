@@ -13,6 +13,7 @@ import {
 import { translate, type I18nKey } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
 import { RESOURCE_CARD_META, ResourceBundlePills } from './HandAndActions.tsx';
+import { ResourceBadgeIcon, ResourceCardFace } from './ResourceCardArt.tsx';
 import { getPlayerDisplayName, PLAYER_COLOR_STYLES } from './MainMenu.tsx';
 
 function createZeroBundle(): ResourceBundle {
@@ -188,11 +189,9 @@ export function TradeModal(): React.JSX.Element | null {
                           : 'border-[#D8CBB8] bg-[#F8F2E6]/80 hover:bg-[#F2E9D6]'
                       } ${!affordable ? 'opacity-60' : ''}`}
                     >
-                      <img
-                        src={meta.image}
-                        alt={t(meta.labelKey)}
-                        className="h-12 w-10 rounded-lg object-cover"
-                      />
+                      <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
+                        <ResourceCardFace resource={res} className="h-full w-full" />
+                      </div>
                       <span className="mt-1.5 truncate text-[11px] font-bold text-[#2C241E]">
                         {t(meta.labelKey)}
                       </span>
@@ -230,11 +229,9 @@ export function TradeModal(): React.JSX.Element | null {
                             : 'cursor-pointer border-[#D8CBB8] bg-[#F8F2E6]/80 hover:bg-[#F2E9D6]'
                       }`}
                     >
-                      <img
-                        src={meta.image}
-                        alt={t(meta.labelKey)}
-                        className="h-12 w-10 rounded-lg object-cover"
-                      />
+                      <div className="h-12 w-10 overflow-hidden rounded-lg border border-[#D8CBB8]/80 shadow-xs">
+                        <ResourceCardFace resource={res} className="h-full w-full" />
+                      </div>
                       <span className="mt-1.5 truncate text-[11px] font-bold text-[#2C241E]">
                         {t(meta.labelKey)}
                       </span>
@@ -289,11 +286,7 @@ export function TradeModal(): React.JSX.Element | null {
                         className="flex items-center justify-between gap-2 text-xs"
                       >
                         <div className="flex min-w-0 items-center gap-2">
-                          <img
-                            src={meta.image}
-                            alt=""
-                            className="h-6 w-5 shrink-0 rounded-sm object-cover"
-                          />
+                          <ResourceBadgeIcon resource={res} className="h-6 w-6 rounded-md" />
                           <span className="truncate font-semibold text-[#2C241E]">
                             {t(meta.labelKey)}
                           </span>
@@ -343,11 +336,7 @@ export function TradeModal(): React.JSX.Element | null {
                         className="flex items-center justify-between gap-2 text-xs"
                       >
                         <div className="flex min-w-0 items-center gap-2">
-                          <img
-                            src={meta.image}
-                            alt=""
-                            className="h-6 w-5 shrink-0 rounded-sm object-cover"
-                          />
+                          <ResourceBadgeIcon resource={res} className="h-6 w-6 rounded-md" />
                           <span className="truncate font-semibold text-[#2C241E]">
                             {t(meta.labelKey)}
                           </span>

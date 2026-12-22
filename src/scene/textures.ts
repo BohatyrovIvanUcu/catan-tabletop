@@ -4,23 +4,63 @@ import type { HarborType, ResourceType } from '../engine/types.ts';
 
 const numberTokenCache = new Map<string, THREE.CanvasTexture>();
 const harborSignCache = new Map<HarborType, THREE.CanvasTexture>();
+const harborBannerCache = new Map<HarborType, THREE.CanvasTexture>();
 
-const HARBOR_BADGE_COLORS: Record<HarborType, { bg: string; ring: string; accent: string }> = {
-  generic: { bg: '#F7EEDB', ring: '#2F4D6B', accent: '#233A52' },
-  lumber: { bg: '#EBF4EC', ring: '#2F6343', accent: '#234C33' },
-  brick: { bg: '#FAEDE6', ring: '#B95F3C', accent: '#8E4326' },
-  wool: { bg: '#F1F7E8', ring: '#6F9F3F', accent: '#4C7326' },
-  grain: { bg: '#FDF6E2', ring: '#C99527', accent: '#9B6F14' },
-  ore: { bg: '#ECEFF3', ring: '#596472', accent: '#3D4652' },
+const HARBOR_BADGE_COLORS: Record<
+  HarborType,
+  { bg: string; ring: string; accent: string; pillFrom: string; pillTo: string }
+> = {
+  generic: {
+    bg: '#FFFBF2',
+    ring: '#24476B',
+    accent: '#1D3A57',
+    pillFrom: '#2F5B88',
+    pillTo: '#1E3C5C',
+  },
+  lumber: {
+    bg: '#F4FAF5',
+    ring: '#2A6341',
+    accent: '#1E4C31',
+    pillFrom: '#2F6F49',
+    pillTo: '#1E4C31',
+  },
+  brick: {
+    bg: '#FFF4EE',
+    ring: '#B85230',
+    accent: '#8E3A1E',
+    pillFrom: '#C95E38',
+    pillTo: '#973E20',
+  },
+  wool: {
+    bg: '#F5FBEE',
+    ring: '#629834',
+    accent: '#426B1F',
+    pillFrom: '#76B242',
+    pillTo: '#4F8226',
+  },
+  grain: {
+    bg: '#FFF9E8',
+    ring: '#C9901A',
+    accent: '#91630A',
+    pillFrom: '#E3AE2F',
+    pillTo: '#B87F14',
+  },
+  ore: {
+    bg: '#F3F6FA',
+    ring: '#525E6E',
+    accent: '#363F4B',
+    pillFrom: '#677485',
+    pillTo: '#444F5E',
+  },
 };
 
-function createCanvas(size = 512): HTMLCanvasElement | null {
+function createCanvas(width = 512, height = width): HTMLCanvasElement | null {
   if (typeof document === 'undefined') {
     return null;
   }
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = width;
+  canvas.height = height;
   return canvas;
 }
 
@@ -115,23 +155,17 @@ function drawHarborIcon(
 
   switch (harborType) {
     case 'generic': {
-      // Stylized ship wheel / compass badge
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 10;
+      // Unmistakable classic Catan '?' emblem inside subtle compass ring
+      ctx.strokeStyle = 'rgba(36, 71, 107, 0.25)';
+      ctx.lineWidth = 8;
       ctx.beginPath();
-      ctx.arc(0, 0, 42, 0, Math.PI * 2);
+      ctx.arc(0, 0, 56, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(0, 0, 14, 0, Math.PI * 2);
       ctx.fillStyle = accent;
-      ctx.fill();
-      for (let i = 0; i < 8; i++) {
-        const a = (i * Math.PI) / 4;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * 14, Math.sin(a) * 14);
-        ctx.lineTo(Math.cos(a) * 58, Math.sin(a) * 58);
-        ctx.stroke();
-      }
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 104px system-ui, -apple-system, "Segoe UI", sans-serif';
+      ctx.fillText('?', 0, 6);
       break;
     }
 
@@ -326,6 +360,88 @@ export function getHarborSignTexture(harborType: HarborType): THREE.CanvasTextur
   return tex;
 }
 
+/**
+ * High-contrast 512x256 billboarded harbor sign banner (bold resource icon + large 2:1 / 3:1 rate)
+ * so every port trade is readable at a single glance from both 45° and Top-Down cameras.
+ */
+export function getHarborBannerTexture(harborType: HarborType): THREE.CanvasTexture {
+  const cached = harborBannerCache.get(harborType);
+  if (cached) {
+    return cached;
+  }
+
+  const width = 512;
+  const height = 256;
+  const canvas = createCanvas(width, height);
+  if (!canvas) {
+    return new THREE.CanvasTexture(new Uint8Array([247, 238, 219, 255]) as unknown as HTMLCanvasElement);
+  }
+
+  const ctx = canvas.getContext('2d')!;
+  const palette = HARBOR_BADGE_COLORS[harborType];
+
+  ctx.clearRect(0, 0, width, height);
+
+  // Drop shadow under rounded pill
+  ctx.save();
+  ctx.shadowColor = 'rgba(20, 16, 12, 0.42)';
+  ctx.shadowBlur = 16;
+  ctx.shadowOffsetY = 8;
+
+  // Saturated resource-colored pill body
+  const grad = ctx.createLinearGradient(20, 20, width - 20, height - 20);
+  grad.addColorStop(0, palette.pillFrom);
+  grad.addColorStop(1, palette.pillTo);
+
+  ctx.beginPath();
+  ctx.roundRect(18, 20, width - 36, height - 44, 106);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.restore();
+
+  // Crisp warm cream outer border
+  ctx.beginPath();
+  ctx.roundRect(18, 20, width - 36, height - 44, 106);
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = '#FFF9EE';
+  ctx.stroke();
+
+  // Left cream circular icon medallion
+  const iconCx = 132;
+  const iconCy = 126;
+  ctx.beginPath();
+  ctx.arc(iconCx, iconCy, 82, 0, Math.PI * 2);
+  ctx.fillStyle = '#FFFBF2';
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(44, 36, 30, 0.16)';
+  ctx.stroke();
+
+  // Draw bold centered harbor emblem inside left medallion
+  ctx.save();
+  ctx.translate(iconCx, iconCy);
+  ctx.scale(1.06, 1.06);
+  drawHarborIcon(ctx, harborType, 0, 0, palette.accent);
+  ctx.restore();
+
+  // Right bold trade ratio text (2:1 or 3:1)
+  const rateText = harborType === 'generic' ? '3:1' : '2:1';
+  ctx.save();
+  ctx.shadowColor = 'rgba(20, 14, 10, 0.45)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetY = 4;
+  ctx.fillStyle = '#FFFBF2';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 124px system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.fillText(rateText, 344, 131);
+  ctx.restore();
+
+  const tex = finalizeTexture(canvas);
+  harborBannerCache.set(harborType, tex);
+  return tex;
+}
+
 export function getResourceBadgeColor(resource: ResourceType): string {
   return HARBOR_BADGE_COLORS[resource].ring;
 }
@@ -339,4 +455,8 @@ export function disposeSceneTextures(): void {
     tex.dispose();
   }
   harborSignCache.clear();
+  for (const tex of harborBannerCache.values()) {
+    tex.dispose();
+  }
+  harborBannerCache.clear();
 }
