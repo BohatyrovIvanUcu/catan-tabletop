@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Castle, Home, Route, Sparkles, X } from 'lucide-react';
 import { BUILDING_COSTS, RESOURCE_TYPES, type ResourceType } from '../engine/types.ts';
-import { RESOURCE_VISUAL_THEMES } from './ResourceCardArt.tsx';
+import { ArtisanPanel, RESOURCE_SQUARE_COLORS } from './ArtisanPrimitives.tsx';
 
 export type RadialBuildOptionId = 'road' | 'settlement' | 'city' | 'dev_card';
 
@@ -168,38 +168,52 @@ export function BuildRadialMenu({
         aria-hidden="true"
       />
 
-      {/* Circular radial wheel aligned cleanly to the right edge above the action dock */}
+      {/* Cozy Artisan Radial Wheel aligned cleanly to the right edge above the action dock */}
       <div
         role="menu"
         aria-label="Build wheel"
         className="animate-radial-pop pointer-events-auto absolute bottom-full right-0 z-30 mb-3 flex flex-col items-end"
       >
-        {/* Subtle hovered recipe hint pill above the wheel */}
+        {/* Double-framed rectangular hovered recipe hint above the wheel */}
         <div
-          className={`mb-2 min-h-6 transition-opacity duration-150 ${
+          className={`mb-2 min-h-7 transition-opacity duration-150 ${
             hoveredItem ? 'opacity-100' : 'pointer-events-none opacity-0'
           }`}
         >
           {hoveredItem && (
-            <div className="paper-pill rounded-full px-3 py-1 text-[0.611rem] font-semibold text-[#2C241E]">
-              <span className="font-bold">{hoveredItem.label}:</span>{' '}
-              <span className="text-[#6E6155]">{hoveredItem.costText}</span>
-            </div>
+            <ArtisanPanel innerClassName="px-2.5 py-1 font-body text-[0.611rem]">
+              <span className="font-headline text-[0.75rem] font-bold text-ink">
+                {hoveredItem.label}:
+              </span>{' '}
+              <span className="font-semibold text-ink-soft">{hoveredItem.costText}</span>
+            </ArtisanPanel>
           )}
         </div>
 
-        <div className="relative h-[16.9rem] w-[16.9rem] select-none drop-shadow-[0_18px_32px_rgba(32,24,16,0.28)]">
+        <div className="relative h-[16.9rem] w-[16.9rem] select-none drop-shadow-[0_14px_26px_rgba(18,12,8,0.48)]">
           {/* Interactive SVG radial sectors */}
           <svg
             viewBox="0 0 272 272"
             className="h-full w-full overflow-visible"
           >
-            {/* Soft outer translucent ring halo */}
+            {/* Outer dark forest bezel with antique gold rim */}
             <circle
               cx={CX}
               cy={CY}
-              r={R_OUT + 5}
-              fill="rgba(44, 36, 30, 0.14)"
+              r={R_OUT + 6}
+              fill="#1B2E24"
+              fillOpacity="0.92"
+              stroke="#C8963E"
+              strokeWidth="2.4"
+            />
+            <circle
+              cx={CX}
+              cy={CY}
+              r={R_OUT + 2.5}
+              fill="none"
+              stroke="#E8BE6B"
+              strokeOpacity="0.35"
+              strokeWidth="1"
             />
 
             {SECTORS.map((sec) => {
@@ -208,17 +222,17 @@ export function BuildRadialMenu({
               const isInteractive = item.available || item.active;
               const pathD = describeWedge(sec.startDeg, sec.endDeg);
 
-              let fill = 'rgba(240, 232, 217, 0.88)';
-              let stroke = 'rgba(202, 185, 158, 0.8)';
+              let fill = '#E5D6BB';
+              let stroke = 'rgba(200, 150, 62, 0.5)';
               if (item.active) {
-                fill = '#2F6343';
-                stroke = '#1F472E';
+                fill = '#263F32';
+                stroke = '#E8BE6B';
               } else if (item.available && isHovered) {
-                fill = sec.id === 'dev_card' ? '#FDF3DA' : '#F4F9F4';
-                stroke = sec.id === 'dev_card' ? '#C8922E' : '#2F6343';
+                fill = '#EFE0C4';
+                stroke = sec.id === 'dev_card' ? '#8C231D' : '#E8BE6B';
               } else if (item.available) {
-                fill = 'rgba(253, 249, 241, 0.96)';
-                stroke = 'rgba(182, 162, 134, 0.85)';
+                fill = '#FAF1DE';
+                stroke = '#C8963E';
               }
 
               const tx = isInteractive && isHovered ? sec.hoverDx : 0;
@@ -245,7 +259,7 @@ export function BuildRadialMenu({
                     d={pathD}
                     fill={fill}
                     stroke={stroke}
-                    strokeWidth={item.active || (item.available && isHovered) ? 2.5 : 1.5}
+                    strokeWidth={item.active || (item.available && isHovered) ? 2.4 : 1.5}
                     strokeLinejoin="round"
                   />
                 </g>
@@ -253,7 +267,7 @@ export function BuildRadialMenu({
             })}
           </svg>
 
-          {/* Crisp HTML icon + label + cost dots overlaid at each sector center */}
+          {/* Crisp HTML icon + Cormorant Garamond label + square resource cost tokens */}
           {SECTORS.map((sec) => {
             const item = items[sec.id];
             const isHovered = hoveredId === sec.id;
@@ -273,40 +287,40 @@ export function BuildRadialMenu({
                 }}
                 className={`pointer-events-none absolute flex w-[4.9rem] flex-col items-center text-center ${
                   item.active
-                    ? 'text-[#FCF8F0]'
+                    ? 'text-vellum'
                     : item.available
-                      ? 'text-[#2C241E]'
-                      : 'text-[#9A8C7D]'
+                      ? 'text-ink'
+                      : 'text-ink-soft/70'
                 }`}
               >
                 <SectorIcon
                   id={sec.id}
                   className={`h-5 w-5 ${
                     item.active
-                      ? 'text-[#FCF8F0]'
+                      ? 'text-gold-bright'
                       : item.available
                         ? sec.id === 'dev_card'
-                          ? 'text-[#B57B14]'
-                          : 'text-[#2F6343]'
-                        : 'text-[#A69788]'
+                          ? 'text-crimson'
+                          : 'text-forest'
+                        : 'text-ink-soft/65'
                   }`}
                 />
-                <span className="mt-1 w-full truncate text-[0.667rem] font-extrabold leading-tight tracking-tight">
+                <span className="mt-1 w-full truncate font-headline text-[0.722rem] font-bold leading-tight tracking-tight">
                   {item.label}
                 </span>
                 <div className="mt-1 flex items-center justify-center gap-0.5">
                   {costDots.map((res, idx) => (
                     <span
                       key={`${res}-${idx}`}
-                      className={`h-2 w-2 rounded-full border ${
+                      className={`h-2.5 w-2.5 rounded-[2px] border ${
                         item.active
-                          ? 'border-white/70'
+                          ? 'border-gold-bright/85'
                           : item.available
-                            ? 'border-[#2C241E]/25'
-                            : 'border-[#2C241E]/15 opacity-55'
+                            ? 'border-ink/75'
+                            : 'border-ink/30 opacity-55'
                       }`}
                       style={{
-                        backgroundColor: RESOURCE_VISUAL_THEMES[res].badgeBg,
+                        backgroundColor: RESOURCE_SQUARE_COLORS[res].bg,
                       }}
                     />
                   ))}
@@ -315,7 +329,7 @@ export function BuildRadialMenu({
             );
           })}
 
-          {/* Center hub close button */}
+          {/* Center hub close button in forest & antique gold */}
           <button
             type="button"
             onClick={(e) => {
@@ -324,7 +338,7 @@ export function BuildRadialMenu({
             }}
             aria-label={closeLabel}
             title={closeLabel}
-            className="absolute left-1/2 top-1/2 flex h-[4.33rem] w-[4.33rem] -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-[#D8CBB8] bg-[#FCF8F0] text-[#5A4E44] shadow-md transition-all hover:scale-105 hover:bg-[#F3E9D6] hover:text-[#2C241E]"
+            className="bg-forest-tapestry bevel-gold absolute left-1/2 top-1/2 flex h-[4.33rem] w-[4.33rem] -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-gold text-vellum transition-all hover:scale-105 hover:border-gold-bright hover:text-gold-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
           >
             <X className="h-5 w-5" />
           </button>

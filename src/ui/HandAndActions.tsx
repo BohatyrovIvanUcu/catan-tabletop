@@ -4,13 +4,11 @@ import {
   ArrowLeftRight,
   Castle,
   CheckCircle2,
-  Crown,
   Hammer,
   Home,
   Route,
   Shield,
   Swords,
-  User,
   X,
 } from 'lucide-react';
 import {
@@ -25,8 +23,15 @@ import type {
 import { RESOURCE_TYPES } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
+import {
+  ArtisanPanel,
+  HeraldicShield,
+  PLAYER_COLOR_STYLES,
+  RESOURCE_SQUARE_COLORS,
+  VpBadge,
+} from './ArtisanPrimitives.tsx';
 import { BuildRadialMenu } from './BuildRadialMenu.tsx';
-import { getPlayerDisplayName, PLAYER_COLOR_STYLES } from './MainMenu.tsx';
+import { getPlayerDisplayName } from './MainMenu.tsx';
 import {
   DevCardFace,
   ResourceBadgeIcon,
@@ -119,14 +124,19 @@ export function ResourceBundlePills({
     <span className="inline-flex flex-wrap items-center gap-1">
       {RESOURCE_TYPES.filter((r) => bundle[r] > 0).map((r) => {
         const meta = RESOURCE_CARD_META[r];
+        const sq = RESOURCE_SQUARE_COLORS[r];
         return (
           <span
             key={r}
-            className="inline-flex items-center gap-1 rounded-md border border-[#D8CBB8]/70 px-1.5 py-0.5 text-[0.611rem] font-bold text-[#2C241E]"
-            style={{ backgroundColor: meta.pillBg }}
+            className="inline-flex items-center gap-1 rounded-sm border border-gold/60 bg-vellum-deep/85 px-1.5 py-0.5 font-body text-[0.611rem] font-bold text-ink"
           >
-            <ResourceBadgeIcon resource={r} className="h-4 w-4 rounded-xs" />
-            <span className="tabular-nums">
+            <span
+              className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[2px] border border-ink/75 p-[1px]"
+              style={{ backgroundColor: sq.bg }}
+            >
+              <ResourceBadgeIcon resource={r} className="h-3.5 w-3.5 rounded-[1px]" />
+            </span>
+            <span className="font-mono tabular-nums">
               {bundle[r]} {translate(locale, meta.labelKey)}
             </span>
           </span>
@@ -289,56 +299,46 @@ export function HandAndActions({
 
   return (
     <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
-      {/* Bottom-Left: Human Profile (Redesigned Scoreboard Card) */}
-      <div
-        className={`paper-glass pointer-events-auto relative flex min-w-[13.25rem] max-w-xs flex-col gap-2 overflow-hidden rounded-2xl py-2.5 pl-4 pr-3.5 transition-all ${
-          isHumanTurn ? 'active-turn-ring' : ''
-        }`}
+      {/* Bottom-Left: Human Profile (Cozy Artisan Double-Framed Card) */}
+      <ArtisanPanel
+        activeRing={isHumanTurn}
+        outerClassName="pointer-events-auto min-w-[13.5rem] max-w-xs"
+        innerClassName="relative flex flex-col gap-2 overflow-hidden py-2.5 pl-3.5 pr-3"
       >
-        {/* Bold left player color accent bar */}
+        {/* Crisp left player house color accent bar */}
         <span
+          aria-hidden="true"
           className="absolute inset-y-0 left-0 w-1.5"
           style={{
-            backgroundColor:
-              human.color === 'white' ? '#8C7D6B' : colorStyle.hex,
+            backgroundColor: colorStyle.accentBar,
           }}
         />
 
-        {/* Row 1: Crest + Name + Hero VP */}
+        {/* Row 1: Heraldic Shield + Name + Forest/Gold VP Badge */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <span
-              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border shadow-xs ${
-                human.color === 'white' ? 'text-[#2C241E]' : 'text-[#FFFDF9]'
-              }`}
-              style={{
-                backgroundColor: colorStyle.hex,
-                borderColor: colorStyle.border,
-              }}
-            >
-              <User className="h-3.5 w-3.5 stroke-[2.5]" />
-            </span>
-            <span className="truncate text-sm font-extrabold text-[#2C241E]">
+            <HeraldicShield
+              color={human.color}
+              className="h-[1.35rem] w-[1.15rem]"
+            />
+            <span className="truncate font-headline text-[0.944rem] font-bold leading-tight text-ink">
               {getPlayerDisplayName(human, locale)}
             </span>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <span
-              className="tabular-nums inline-flex items-center gap-1 rounded-xl bg-[#2C241E] px-2.5 py-1 text-xs font-extrabold text-[#FCF8F0] shadow-xs"
+          <div className="flex shrink-0 items-center gap-1">
+            <VpBadge
+              value={totalVp}
               title={
                 hiddenVp > 0
                   ? t('hud.vpWithHidden', { visible: visibleVp, hidden: hiddenVp })
                   : t('hud.vpShort', { count: visibleVp })
               }
-            >
-              <Crown className="h-3.5 w-3.5 text-[#F2C95D]" />
-              <span>{totalVp}</span>
-              <span className="text-[0.556rem] font-semibold text-[#D8CBB8]/80">/10</span>
-            </span>
+              className="px-2 py-0.5 text-mono-num"
+            />
             {hiddenVp > 0 && (
               <span
-                className="tabular-nums rounded-lg border border-[#C8922E]/60 bg-[#DFB448]/25 px-1.5 py-0.5 text-[0.556rem] font-extrabold text-[#7C520C]"
+                className="rounded-sm border border-gold bg-gold/25 px-1.5 py-0.5 font-mono text-[0.556rem] font-bold text-gold-ink tabular-nums"
                 title={t('hud.vpWithHidden', { visible: visibleVp, hidden: hiddenVp })}
               >
                 +{hiddenVp}
@@ -348,25 +348,24 @@ export function HandAndActions({
         </div>
 
         {/* VP Progress Bar */}
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#2C241E]/10">
+        <div className="h-[4px] w-full overflow-hidden rounded-xs bg-ink/12">
           <div
-            className="h-full rounded-full transition-all duration-300"
+            className="h-full transition-all duration-300"
             style={{
               width: `${Math.min(100, (totalVp / 10) * 100)}%`,
-              backgroundColor:
-                human.color === 'white' ? '#8C7D6B' : colorStyle.hex,
+              backgroundColor: colorStyle.accentBar,
             }}
           />
         </div>
 
         {/* Row 2: Tactical Awards/Stats + Piece Stock */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[0.611rem] font-bold">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[0.611rem] font-bold tabular-nums">
+          <div className="flex items-center gap-1">
             <span
-              className={`tabular-nums inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 ${
+              className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 ${
                 hasLargestArmy
-                  ? 'border-[#C8922E]/70 bg-[#DFB448]/28 text-[#7C520C]'
-                  : 'border-[#D8CBB8]/70 bg-[#F4ECDC]/85 text-[#4A3F36]'
+                  ? 'border-gold bg-gold/30 text-gold-ink'
+                  : 'border-gold/50 bg-vellum-deep/80 text-ink'
               }`}
               title={
                 hasLargestArmy
@@ -374,15 +373,15 @@ export function HandAndActions({
                   : t('hud.knightsCount', { count: human.playedKnights })
               }
             >
-              <Shield className="h-3 w-3 text-[#C8433A]" />
+              <Shield className="h-3 w-3 text-crimson" />
               {human.playedKnights}
-              {hasLargestArmy && <span className="text-[0.5rem] font-black">+2</span>}
+              {hasLargestArmy && <span className="text-[0.5rem] font-extrabold">+2</span>}
             </span>
             <span
-              className={`tabular-nums inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 ${
+              className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 ${
                 hasLongestRoad
-                  ? 'border-[#C8922E]/70 bg-[#DFB448]/28 text-[#7C520C]'
-                  : 'border-[#D8CBB8]/70 bg-[#F4ECDC]/85 text-[#4A3F36]'
+                  ? 'border-gold bg-gold/30 text-gold-ink'
+                  : 'border-gold/50 bg-vellum-deep/80 text-ink'
               }`}
               title={
                 hasLongestRoad
@@ -390,34 +389,34 @@ export function HandAndActions({
                   : t('hud.roadLength', { count: roadLen })
               }
             >
-              <Route className="h-3 w-3 text-[#C8922E]" />
+              <Route className="h-3 w-3 text-gold" />
               {roadLen}
-              {hasLongestRoad && <span className="text-[0.5rem] font-black">+2</span>}
+              {hasLongestRoad && <span className="text-[0.5rem] font-extrabold">+2</span>}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 rounded-lg border border-[#D8CBB8]/55 bg-[#F7F1E4]/70 px-2 py-0.5 font-semibold text-[#5A4E44]">
+          <div className="flex items-center gap-2 rounded-sm border border-gold/45 bg-vellum-deep/70 px-2 py-0.5 font-semibold text-ink-soft">
             <span
-              className="inline-flex items-center gap-0.5 tabular-nums"
+              className="inline-flex items-center gap-0.5"
               title={t('stock.settlementsLeft', {
                 count: 5 - human.remainingPieces.settlement,
               })}
             >
-              <Home className="h-3 w-3 text-[#6E6155]" />
+              <Home className="h-3 w-3 text-ink-soft" />
               {5 - human.remainingPieces.settlement}
             </span>
             <span
-              className="inline-flex items-center gap-0.5 tabular-nums"
+              className="inline-flex items-center gap-0.5"
               title={t('stock.citiesLeft', { count: 4 - human.remainingPieces.city })}
             >
-              <Castle className="h-3 w-3 text-[#6E6155]" />
+              <Castle className="h-3 w-3 text-ink-soft" />
               {4 - human.remainingPieces.city}
             </span>
             <span
-              className="inline-flex items-center gap-0.5 tabular-nums"
+              className="inline-flex items-center gap-0.5"
               title={t('stock.roadsLeft', { count: 15 - human.remainingPieces.road })}
             >
-              <Route className="h-3 w-3 text-[#6E6155]" />
+              <Route className="h-3 w-3 text-ink-soft" />
               {15 - human.remainingPieces.road}
             </span>
           </div>
@@ -425,20 +424,20 @@ export function HandAndActions({
 
         {/* Owned Harbors */}
         {human.ownedHarbors.length > 0 && (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1 border-t border-gold/30 pt-1.5">
             {human.ownedHarbors.map((h) => (
               <span
                 key={h}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#D8CBB8]/80 bg-[#EFE6D4]/90 px-1.5 py-0.5 text-[0.556rem] font-bold text-[#3D332A]"
+                className="inline-flex items-center gap-1 rounded-sm border border-gold/55 bg-vellum-deep/85 px-1.5 py-0.5 font-mono text-[0.556rem] font-bold text-ink tabular-nums"
               >
                 {h === 'generic' ? (
                   <>
-                    <Anchor className="h-3 w-3 text-[#2E6DA8]" />
+                    <Anchor className="h-3 w-3 text-player-blue" />
                     <span>3:1</span>
                   </>
                 ) : (
                   <>
-                    <ResourceBadgeIcon resource={h} className="h-3.5 w-3.5 rounded-xs" />
+                    <ResourceBadgeIcon resource={h} className="h-3.5 w-3.5 rounded-[2px]" />
                     <span>2:1</span>
                   </>
                 )}
@@ -446,7 +445,7 @@ export function HandAndActions({
             ))}
           </div>
         )}
-      </div>
+      </ArtisanPanel>
 
       {/* Bottom-Center: Fanned Illustrated Resource Cards + Dev Cards Fan (owned only) */}
       {(() => {
@@ -548,17 +547,20 @@ export function HandAndActions({
               <div className="relative flex items-end">
                 {/* Compact single-card inspector / play popover above dev fan */}
                 {activeDevGroup && (
-                  <div className="paper-modal animate-soft-in absolute bottom-full left-1/2 z-30 mb-3 w-64 -translate-x-1/2 rounded-2xl p-3">
+                  <ArtisanPanel
+                    outerClassName="animate-soft-in absolute bottom-full left-1/2 z-30 mb-3 w-64 -translate-x-1/2"
+                    innerClassName="p-3"
+                  >
                     <div className="flex items-start gap-2.5">
-                      <div className="h-14 w-11 shrink-0 overflow-hidden rounded-lg border border-[#D8CBB8] shadow-xs">
+                      <div className="h-14 w-11 shrink-0 overflow-hidden rounded-sm border border-gold/75 shadow-xs">
                         <DevCardFace type={activeDevGroup.type} className="h-full w-full" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-1.5">
-                          <h3 className="text-xs font-extrabold leading-tight text-[#2C241E]">
+                          <h3 className="font-headline text-title-md font-bold leading-tight text-ink">
                             {t(DEV_CARD_META[activeDevGroup.type].nameKey)}
                             {activeDevGroup.count > 1 && (
-                              <span className="ml-1 text-[0.611rem] font-bold text-[#6E6155]">
+                              <span className="ml-1 font-mono text-[0.667rem] font-bold text-ink-soft">
                                 ×{activeDevGroup.count}
                               </span>
                             )}
@@ -567,12 +569,12 @@ export function HandAndActions({
                             type="button"
                             onClick={() => setSelectedDevCard(null)}
                             aria-label={t('action.close')}
-                            className="-mr-1 -mt-1 cursor-pointer rounded-lg p-1 text-[#6E6155] hover:bg-[#EDE2CF] hover:text-[#2C241E]"
+                            className="-mr-1 -mt-1 cursor-pointer rounded-sm p-1 text-ink-soft hover:bg-vellum-deep hover:text-ink"
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
                         </div>
-                        <p className="mt-1 text-[0.583rem] leading-snug text-[#5A4E44]">
+                        <p className="mt-1 font-body text-[0.611rem] leading-snug text-ink-soft">
                           {t(DEV_CARD_META[activeDevGroup.type].descKey)}
                         </p>
                       </div>
@@ -580,7 +582,7 @@ export function HandAndActions({
 
                     <div className="mt-2.5 flex items-center justify-end gap-2">
                       {activeDevGroup.isVp ? (
-                        <span className="rounded-lg bg-[#C8922E]/20 px-2 py-1 text-[0.611rem] font-extrabold text-[#7C520C]">
+                        <span className="rounded-sm border border-gold bg-gold/25 px-2 py-1 font-mono text-[0.611rem] font-bold text-gold-ink tabular-nums">
                           +{t('hud.vpShort', { count: activeDevGroup.count })}
                         </span>
                       ) : activeDevGroup.legal ? (
@@ -591,19 +593,19 @@ export function HandAndActions({
                               activeDevGroup.type as Exclude<DevCardType, 'victory_point'>,
                             )
                           }
-                          className="paper-btn-forest w-full cursor-pointer rounded-xl py-1.5 text-xs font-extrabold"
+                          className="artisan-btn-forest w-full cursor-pointer rounded-sm py-1.5 font-headline text-title-md font-bold"
                         >
                           {t('action.play')}
                         </button>
                       ) : (
                         activeDevHint && (
-                          <p className="w-full rounded-lg bg-[#B95F3C]/10 px-2 py-1 text-center text-[0.583rem] font-bold text-[#A54A28]">
+                          <p className="w-full rounded-sm border border-crimson/35 bg-crimson/10 px-2 py-1 text-center font-body text-[0.583rem] font-bold text-crimson">
                             {activeDevHint}
                           </p>
                         )
                       )}
                     </div>
-                  </div>
+                  </ArtisanPanel>
                 )}
 
                 <div className={`flex items-end ${fanOverlapClass}`}>
@@ -662,63 +664,63 @@ export function HandAndActions({
         );
       })()}
 
-      {/* Bottom-Right: Contextual Turn Actions */}
+      {/* Bottom-Right: Contextual Turn Actions (Cozy Artisan Forest Dock) */}
       <div className="pointer-events-auto flex flex-col items-end gap-2">
         {isHumanTurn && gameState.phase === 'PRE_ROLL' ? (
-          <div className="paper-glass rounded-2xl p-1.5">
+          <div className="bg-forest-tapestry bevel-gold rounded-md border-2 border-gold p-gutter-xs">
             <button
               type="button"
               disabled={!canRollDice}
               onClick={() => dispatchHumanAction({ type: 'ROLL_DICE' })}
               aria-label={t('action.rollDice')}
               title={t('action.rollDice')}
-              className="paper-btn-primary group flex h-16 w-16 cursor-pointer items-center justify-center rounded-xl transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
+              className="artisan-btn-crimson group flex h-16 w-16 cursor-pointer items-center justify-center rounded-sm transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
             >
               <svg
                 viewBox="0 0 56 56"
                 className="h-11 w-11 drop-shadow-sm transition-transform duration-200 group-hover:rotate-6"
                 aria-hidden="true"
               >
-                {/* Back Golden-Yellow Die */}
+                {/* Back Warm Gold-Cream Die */}
                 <g transform="translate(27 7) rotate(14)">
                   <rect
                     x="0"
                     y="0"
                     width="22"
                     height="22"
-                    rx="5"
-                    fill="#F4C74E"
-                    stroke="#7D4C0E"
-                    strokeWidth="1.8"
+                    rx="3.5"
+                    fill="#EED59F"
+                    stroke="#241912"
+                    strokeWidth="1.9"
                   />
-                  <circle cx="6.2" cy="6.2" r="2.0" fill="#2C221A" />
-                  <circle cx="15.8" cy="6.2" r="2.0" fill="#2C221A" />
-                  <circle cx="11" cy="11" r="2.0" fill="#2C221A" />
-                  <circle cx="6.2" cy="15.8" r="2.0" fill="#2C221A" />
-                  <circle cx="15.8" cy="15.8" r="2.0" fill="#2C221A" />
+                  <circle cx="6.2" cy="6.2" r="2.0" fill="#241912" />
+                  <circle cx="15.8" cy="6.2" r="2.0" fill="#241912" />
+                  <circle cx="11" cy="11" r="2.0" fill="#241912" />
+                  <circle cx="6.2" cy="15.8" r="2.0" fill="#241912" />
+                  <circle cx="15.8" cy="15.8" r="2.0" fill="#241912" />
                 </g>
-                {/* Front Ivory-Cream Die */}
+                {/* Front Parchment Die */}
                 <g transform="translate(6 22) rotate(-10)">
                   <rect
                     x="0"
                     y="0"
                     width="26"
                     height="26"
-                    rx="6"
-                    fill="#FFF9EE"
-                    stroke="#6E1E17"
-                    strokeWidth="1.9"
+                    rx="4"
+                    fill="#FAF1DE"
+                    stroke="#241912"
+                    strokeWidth="2.0"
                   />
-                  <circle cx="7.5" cy="7.5" r="2.4" fill="#B93B32" />
-                  <circle cx="18.5" cy="7.5" r="2.4" fill="#B93B32" />
-                  <circle cx="7.5" cy="18.5" r="2.4" fill="#B93B32" />
-                  <circle cx="18.5" cy="18.5" r="2.4" fill="#B93B32" />
+                  <circle cx="7.5" cy="7.5" r="2.4" fill="#8C231D" />
+                  <circle cx="18.5" cy="7.5" r="2.4" fill="#8C231D" />
+                  <circle cx="7.5" cy="18.5" r="2.4" fill="#8C231D" />
+                  <circle cx="18.5" cy="18.5" r="2.4" fill="#8C231D" />
                 </g>
               </svg>
             </button>
           </div>
         ) : (
-          <div className="paper-glass relative flex items-center gap-1.5 rounded-2xl p-1.5">
+          <div className="bg-forest-tapestry bevel-gold relative flex items-center gap-1.5 rounded-md border-2 border-gold p-gutter-xs">
             {/* Circular radial wheel right-aligned to the action dock */}
             <BuildRadialMenu
               open={buildMenuOpen}
@@ -778,22 +780,22 @@ export function HandAndActions({
               }}
               aria-expanded={buildMenuOpen}
               aria-haspopup="menu"
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-2 font-headline text-title-md font-bold transition-all ${
                 isManualBuildActive || buildMenuOpen
-                  ? 'paper-btn-forest ring-2 ring-[#2F6343]/35'
+                  ? 'artisan-btn-forest ring-1 ring-gold-bright/70'
                   : availableBuildCount > 0
-                    ? 'paper-btn-secondary border-[#2F6343]/45 text-[#2C241E]'
-                    : 'paper-btn-secondary text-[#6E6155]'
+                    ? 'artisan-btn-vellum text-ink'
+                    : 'artisan-btn-vellum opacity-80 text-ink-soft'
               }`}
             >
               <Hammer className="h-3.5 w-3.5" />
               <span>{buildButtonLabel}</span>
               {availableBuildCount > 0 && !isManualBuildActive && (
                 <span
-                  className={`tabular-nums ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[0.556rem] font-extrabold ${
+                  className={`ml-0.5 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-sm border px-1 font-mono text-[0.556rem] font-bold tabular-nums ${
                     buildMenuOpen
-                      ? 'bg-[#FCF8F0]/25 text-[#FCF8F0]'
-                      : 'bg-[#2F6343] text-[#FCF8F0]'
+                      ? 'border-gold-bright/70 bg-gold text-gold-ink'
+                      : 'border-gold/70 bg-forest text-gold-bright'
                   }`}
                 >
                   {availableBuildCount}
@@ -809,12 +811,12 @@ export function HandAndActions({
                 setBuildMenuOpen(false);
                 setTradeModalOpen(!tradeModalOpen);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
+              className={`inline-flex items-center gap-1.5 rounded-sm px-3 py-2 font-headline text-title-md font-bold transition-all ${
                 tradeModalOpen
-                  ? 'bg-[#2C241E] text-[#FCF8F0]'
+                  ? 'artisan-btn-forest ring-1 ring-gold-bright/70'
                   : canTrade
-                    ? 'paper-btn-secondary cursor-pointer'
-                    : 'cursor-not-allowed border border-[#D8CBB8]/60 bg-[#EFE6D4]/55 text-[#9C8E7F]'
+                    ? 'artisan-btn-vellum cursor-pointer'
+                    : 'cursor-not-allowed border border-gold/40 bg-vellum-deep/60 text-ink-soft/75'
               }`}
             >
               <ArrowLeftRight className="h-3.5 w-3.5" />
@@ -829,10 +831,10 @@ export function HandAndActions({
                 setBuildMenuOpen(false);
                 dispatchHumanAction({ type: 'END_TURN' });
               }}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
+              className={`inline-flex items-center gap-1.5 rounded-sm px-3.5 py-2 font-headline text-title-md font-bold transition-all ${
                 canEndTurn
-                  ? 'paper-btn-primary cursor-pointer'
-                  : 'cursor-not-allowed border border-[#D8CBB8]/60 bg-[#EFE6D4]/55 text-[#9C8E7F]'
+                  ? 'artisan-btn-crimson cursor-pointer'
+                  : 'cursor-not-allowed border border-gold/40 bg-vellum-deep/60 text-ink-soft/75'
               }`}
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
@@ -841,7 +843,7 @@ export function HandAndActions({
 
             {/* Quick hint badge for road_building */}
             {gameState.phase === 'ROAD_BUILDING' && isHumanTurn && (
-              <span className="inline-flex items-center gap-1 rounded-xl bg-[#C8922E]/20 px-2.5 py-1.5 text-xs font-bold text-[#7C520C]">
+              <span className="inline-flex items-center gap-1 rounded-sm border border-gold bg-gold/25 px-2 py-1.5 font-mono text-label-sm font-bold text-gold-bright tabular-nums">
                 <Swords className="h-3.5 w-3.5" />
                 {gameState.roadBuildingRemaining}
               </span>
