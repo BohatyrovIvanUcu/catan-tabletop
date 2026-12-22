@@ -111,6 +111,7 @@ export const en: I18nDictionary = {
 
   // Actions
   'action.rollDice': 'Roll Dice',
+  'action.buildMenu': 'Build',
   'action.buildRoad': 'Road',
   'action.buildSettlement': 'Settlement',
   'action.buildCity': 'City',

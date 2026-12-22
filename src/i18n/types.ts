@@ -113,6 +113,7 @@ export type I18nKey =
 
   // Actions
   | 'action.rollDice'
+  | 'action.buildMenu'
   | 'action.buildRoad'
   | 'action.buildSettlement'
   | 'action.buildCity'

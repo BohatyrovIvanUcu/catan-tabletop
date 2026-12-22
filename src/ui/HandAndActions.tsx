@@ -5,10 +5,10 @@ import {
   Castle,
   CheckCircle2,
   Dices,
+  Hammer,
   Home,
   Route,
   Shield,
-  Sparkles,
   Swords,
   X,
 } from 'lucide-react';
@@ -24,6 +24,7 @@ import type {
 import { RESOURCE_TYPES } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
+import { BuildRadialMenu } from './BuildRadialMenu.tsx';
 import { getPlayerDisplayName, PLAYER_COLOR_STYLES } from './MainMenu.tsx';
 import {
   DevCardStackFace,
@@ -160,6 +161,7 @@ export function HandAndActions({
   const setTradeModalOpen = useGameStore((s) => s.setTradeModalOpen);
 
   const [devPopoverOpen, setDevPopoverOpen] = useState(false);
+  const [buildMenuOpen, setBuildMenuOpen] = useState(false);
 
   const human = gameState?.players.find((p) => p.isHuman) ?? null;
   const activePlayer = gameState
@@ -221,8 +223,28 @@ export function HandAndActions({
   const toggleBuildMode = (
     targetMode: 'build_road' | 'build_settlement' | 'build_city',
   ) => {
+    if (gameState.phase !== 'MAIN') return;
     setInteractionMode(interactionMode === targetMode ? 'idle' : targetMode);
   };
+
+  const availableBuildCount =
+    Number(canBuildRoad) +
+    Number(canBuildSettlement) +
+    Number(canBuildCity) +
+    Number(canBuyDevCard);
+  const isManualBuildActive =
+    gameState.phase === 'MAIN' &&
+    (interactionMode === 'build_road' ||
+      interactionMode === 'build_settlement' ||
+      interactionMode === 'build_city');
+  const buildButtonLabel =
+    isManualBuildActive && interactionMode === 'build_road'
+      ? t('action.buildRoad')
+      : isManualBuildActive && interactionMode === 'build_settlement'
+        ? t('action.buildSettlement')
+        : isManualBuildActive && interactionMode === 'build_city'
+          ? t('action.buildCity')
+          : t('action.buildMenu');
 
   return (
     <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
@@ -524,78 +546,89 @@ export function HandAndActions({
             </button>
           </div>
         ) : (
-          <div className="paper-glass flex flex-wrap items-center justify-end gap-1.5 rounded-2xl p-2">
-            {/* Road */}
-            <button
-              type="button"
-              disabled={!canBuildRoad}
-              onClick={() => toggleBuildMode('build_road')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
-                interactionMode === 'build_road'
-                  ? 'paper-btn-forest cursor-pointer ring-2 ring-[#2F6343]/40'
-                  : canBuildRoad
-                    ? 'paper-btn-secondary cursor-pointer border-[#2F6343]/45 text-[#2C241E]'
-                    : 'cursor-not-allowed border border-[#D8CBB8]/60 bg-[#EFE6D4]/55 text-[#9C8E7F]'
-              }`}
-            >
-              <Route className="h-3.5 w-3.5" />
-              <span>{t('action.buildRoad')}</span>
-            </button>
+          <div className="paper-glass relative flex items-center gap-1.5 rounded-2xl p-1.5">
+            {/* Compact Build trigger opening the 4-option circular radial menu */}
+            <div className="relative">
+              <BuildRadialMenu
+                open={buildMenuOpen}
+                closeLabel={t('action.close')}
+                onClose={() => setBuildMenuOpen(false)}
+                items={{
+                  road: {
+                    id: 'road',
+                    label: t('action.buildRoad'),
+                    costText: t('costs.road'),
+                    available: canBuildRoad,
+                    active: isManualBuildActive && interactionMode === 'build_road',
+                    onSelect: () => toggleBuildMode('build_road'),
+                  },
+                  settlement: {
+                    id: 'settlement',
+                    label: t('action.buildSettlement'),
+                    costText: t('costs.settlement'),
+                    available: canBuildSettlement,
+                    active: isManualBuildActive && interactionMode === 'build_settlement',
+                    onSelect: () => toggleBuildMode('build_settlement'),
+                  },
+                  city: {
+                    id: 'city',
+                    label: t('action.buildCity'),
+                    costText: t('costs.city'),
+                    available: canBuildCity,
+                    active: isManualBuildActive && interactionMode === 'build_city',
+                    onSelect: () => toggleBuildMode('build_city'),
+                  },
+                  dev_card: {
+                    id: 'dev_card',
+                    label: t('hud.devCardsShort'),
+                    costText: t('costs.devCard'),
+                    available: canBuyDevCard,
+                    active: false,
+                    onSelect: () => dispatchHumanAction({ type: 'BUY_DEV_CARD' }),
+                  },
+                }}
+              />
 
-            {/* Settlement */}
-            <button
-              type="button"
-              disabled={!canBuildSettlement}
-              onClick={() => toggleBuildMode('build_settlement')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
-                interactionMode === 'build_settlement'
-                  ? 'paper-btn-forest cursor-pointer ring-2 ring-[#2F6343]/40'
-                  : canBuildSettlement
-                    ? 'paper-btn-secondary cursor-pointer border-[#2F6343]/45 text-[#2C241E]'
-                    : 'cursor-not-allowed border border-[#D8CBB8]/60 bg-[#EFE6D4]/55 text-[#9C8E7F]'
-              }`}
-            >
-              <Home className="h-3.5 w-3.5" />
-              <span>{t('action.buildSettlement')}</span>
-            </button>
-
-            {/* City */}
-            <button
-              type="button"
-              disabled={!canBuildCity}
-              onClick={() => toggleBuildMode('build_city')}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
-                interactionMode === 'build_city'
-                  ? 'paper-btn-forest cursor-pointer ring-2 ring-[#2F6343]/40'
-                  : canBuildCity
-                    ? 'paper-btn-secondary cursor-pointer border-[#2F6343]/45 text-[#2C241E]'
-                    : 'cursor-not-allowed border border-[#D8CBB8]/60 bg-[#EFE6D4]/55 text-[#9C8E7F]'
-              }`}
-            >
-              <Castle className="h-3.5 w-3.5" />
-              <span>{t('action.buildCity')}</span>
-            </button>
-
-            {/* Buy Dev Card */}
-            <button
-              type="button"
-              disabled={!canBuyDevCard}
-              onClick={() => dispatchHumanAction({ type: 'BUY_DEV_CARD' })}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
-                canBuyDevCard
-                  ? 'paper-btn-secondary cursor-pointer border-[#C8922E]/55 text-[#2C241E]'
-                  : 'cursor-not-allowed border border-[#D8CBB8]/60 bg-[#EFE6D4]/55 text-[#9C8E7F]'
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>{t('action.buyDevCard')}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDevPopoverOpen(false);
+                  setBuildMenuOpen((v) => !v);
+                }}
+                aria-expanded={buildMenuOpen}
+                aria-haspopup="menu"
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
+                  isManualBuildActive || buildMenuOpen
+                    ? 'paper-btn-forest ring-2 ring-[#2F6343]/35'
+                    : availableBuildCount > 0
+                      ? 'paper-btn-secondary border-[#2F6343]/45 text-[#2C241E]'
+                      : 'paper-btn-secondary text-[#6E6155]'
+                }`}
+              >
+                <Hammer className="h-3.5 w-3.5" />
+                <span>{buildButtonLabel}</span>
+                {availableBuildCount > 0 && !isManualBuildActive && (
+                  <span
+                    className={`tabular-nums ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-extrabold ${
+                      buildMenuOpen
+                        ? 'bg-[#FCF8F0]/25 text-[#FCF8F0]'
+                        : 'bg-[#2F6343] text-[#FCF8F0]'
+                    }`}
+                  >
+                    {availableBuildCount}
+                  </span>
+                )}
+              </button>
+            </div>
 
             {/* Trade */}
             <button
               type="button"
               disabled={!canTrade}
-              onClick={() => setTradeModalOpen(!tradeModalOpen)}
+              onClick={() => {
+                setBuildMenuOpen(false);
+                setTradeModalOpen(!tradeModalOpen);
+              }}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
                 tradeModalOpen
                   ? 'bg-[#2C241E] text-[#FCF8F0]'
@@ -612,7 +645,10 @@ export function HandAndActions({
             <button
               type="button"
               disabled={!canEndTurn}
-              onClick={() => dispatchHumanAction({ type: 'END_TURN' })}
+              onClick={() => {
+                setBuildMenuOpen(false);
+                dispatchHumanAction({ type: 'END_TURN' });
+              }}
               className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
                 canEndTurn
                   ? 'paper-btn-primary cursor-pointer'
@@ -623,7 +659,7 @@ export function HandAndActions({
               <span>{t('action.endTurn')}</span>
             </button>
 
-            {/* Quick hint badge for road_building or knight */}
+            {/* Quick hint badge for road_building */}
             {gameState.phase === 'ROAD_BUILDING' && isHumanTurn && (
               <span className="inline-flex items-center gap-1 rounded-xl bg-[#C8922E]/20 px-2.5 py-1.5 text-xs font-bold text-[#7C520C]">
                 <Swords className="h-3.5 w-3.5" />

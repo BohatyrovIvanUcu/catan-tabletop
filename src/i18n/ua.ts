@@ -111,6 +111,7 @@ export const ua: I18nDictionary = {
 
   // Actions
   'action.rollDice': 'Кинути кубики',
+  'action.buildMenu': 'Будівництво',
   'action.buildRoad': 'Дорога',
   'action.buildSettlement': 'Поселення',
   'action.buildCity': 'Місто',

@@ -3,83 +3,116 @@ import type { ResourceType } from '../engine/types.ts';
 
 interface ResourceVisualTheme {
   bgFrom: string;
+  bgMid: string;
   bgTo: string;
   border: string;
   badgeBg: string;
+  frameStroke: string;
 }
 
 export const RESOURCE_VISUAL_THEMES: Record<ResourceType, ResourceVisualTheme> = {
   lumber: {
-    bgFrom: '#2F6F49',
-    bgTo: '#1E4C31',
-    border: '#193D28',
+    bgFrom: '#347A51',
+    bgMid: '#28603F',
+    bgTo: '#1A422A',
+    border: '#173A25',
     badgeBg: '#2A6341',
+    frameStroke: '#B7E1C4',
   },
   brick: {
-    bgFrom: '#C95E38',
-    bgTo: '#973E20',
-    border: '#7A3017',
+    bgFrom: '#D4663E',
+    bgMid: '#B84E2A',
+    bgTo: '#8C3518',
+    border: '#722B13',
     badgeBg: '#B85230',
+    frameStroke: '#F9CCB8',
   },
   wool: {
-    bgFrom: '#7EBA4B',
-    bgTo: '#558B2B',
-    border: '#447120',
+    bgFrom: '#8AC954',
+    bgMid: '#6CA839',
+    bgTo: '#4C7F23',
+    border: '#3E691B',
     badgeBg: '#6EA83C',
+    frameStroke: '#E3F7CC',
   },
   grain: {
-    bgFrom: '#E8B73B',
-    bgTo: '#BD8418',
-    border: '#99680E',
+    bgFrom: '#F1C142',
+    bgMid: '#D89E22',
+    bgTo: '#AE730F',
+    border: '#8E5B0A',
     badgeBg: '#D89F24',
+    frameStroke: '#FFF1C2',
   },
   ore: {
-    bgFrom: '#6D7A8A',
-    bgTo: '#475261',
-    border: '#363F4B',
+    bgFrom: '#778699',
+    bgMid: '#5A6778',
+    bgTo: '#3D4756',
+    border: '#2E3642',
     badgeBg: '#5C6978',
+    frameStroke: '#DCE4EE',
   },
 };
 
 function LumberEmblem(): React.JSX.Element {
   return (
     <g>
-      {/* Subtle forest pine silhouette behind logs */}
-      <path
-        d="M50 14 L67 40 L59 40 L72 60 L28 60 L41 40 L33 40 Z"
-        fill="#1B422B"
-        opacity="0.45"
-      />
-      {/* Stacked golden-cedar timber logs */}
-      {/* Bottom row of 3 logs */}
-      <g>
-        <rect x="20" y="57" width="22" height="15" rx="7.5" fill="#8C562B" stroke="#4D2C13" strokeWidth="2.5" />
-        <circle cx="27.5" cy="64.5" r="6" fill="#E3B984" stroke="#4D2C13" strokeWidth="2" />
-        <circle cx="27.5" cy="64.5" r="2.2" fill="none" stroke="#9B6334" strokeWidth="1.4" />
-
-        <rect x="38" y="57" width="22" height="15" rx="7.5" fill="#9E6232" stroke="#4D2C13" strokeWidth="2.5" />
-        <circle cx="45.5" cy="64.5" r="6" fill="#E8C291" stroke="#4D2C13" strokeWidth="2" />
-        <circle cx="45.5" cy="64.5" r="2.2" fill="none" stroke="#9B6334" strokeWidth="1.4" />
-
-        <rect x="56" y="57" width="22" height="15" rx="7.5" fill="#8C562B" stroke="#4D2C13" strokeWidth="2.5" />
-        <circle cx="63.5" cy="64.5" r="6" fill="#E3B984" stroke="#4D2C13" strokeWidth="2" />
-        <circle cx="63.5" cy="64.5" r="2.2" fill="none" stroke="#9B6334" strokeWidth="1.4" />
+      {/* Layered sunlit spruce behind stacked logs */}
+      <g opacity="0.52">
+        <path d="M50 10 L65 32 L58 32 L71 50 L62 50 L75 66 L25 66 L38 50 L29 50 L42 32 L35 32 Z" fill="#173D26" />
+        <path d="M50 10 L58 32 L50 32 Z" fill="#4CA46B" opacity="0.45" />
+        <path d="M50 24 L62 50 L50 50 Z" fill="#4CA46B" opacity="0.35" />
       </g>
+
+      {/* Ground shadow under timber stack */}
+      <ellipse cx="50" cy="76" rx="34" ry="6" fill="#0E2918" opacity="0.4" />
+
+      {/* Bottom row of 3 cedar logs with bark ridges & concentric grain rings */}
+      {[
+        { x: 18, cx: 26, bark: '#7D4B24', end: '#DFB47E' },
+        { x: 37, cx: 45, bark: '#91572B', end: '#E7C08D' },
+        { x: 56, cx: 64, bark: '#7D4B24', end: '#DFB47E' },
+      ].map((log) => (
+        <g key={log.x}>
+          <rect x={log.x} y="56" width="24" height="16" rx="8" fill={log.bark} stroke="#44250E" strokeWidth="2.4" />
+          <line x1={log.x + 12} y1="60" x2={log.x + 21} y2="60" stroke="#B67A45" strokeWidth="1.5" strokeLinecap="round" opacity="0.65" />
+          <line x1={log.x + 13} y1="67" x2={log.x + 20} y2="67" stroke="#4D2B12" strokeWidth="1.3" strokeLinecap="round" opacity="0.55" />
+          <circle cx={log.cx} cy="64" r="6.6" fill={log.end} stroke="#44250E" strokeWidth="2" />
+          <circle cx={log.cx} cy="64" r="4" fill="none" stroke="#B67C46" strokeWidth="1.1" />
+          <circle cx={log.cx} cy="64" r="1.7" fill="#9E6230" />
+        </g>
+      ))}
+
       {/* Middle row of 2 logs */}
-      <g>
-        <rect x="29" y="45" width="22" height="15" rx="7.5" fill="#A86B38" stroke="#4D2C13" strokeWidth="2.5" />
-        <circle cx="36.5" cy="52.5" r="6" fill="#ECC99B" stroke="#4D2C13" strokeWidth="2" />
-        <circle cx="36.5" cy="52.5" r="2.2" fill="none" stroke="#9B6334" strokeWidth="1.4" />
+      {[
+        { x: 27, cx: 35, bark: '#9E6131', end: '#ECC99A' },
+        { x: 46, cx: 54, bark: '#8E5528', end: '#E4BC89' },
+      ].map((log) => (
+        <g key={log.x}>
+          <rect x={log.x} y="43" width="24" height="16" rx="8" fill={log.bark} stroke="#44250E" strokeWidth="2.4" />
+          <line x1={log.x + 12} y1="47" x2={log.x + 21} y2="47" stroke="#C58852" strokeWidth="1.5" strokeLinecap="round" opacity="0.7" />
+          <circle cx={log.cx} cy="51" r="6.6" fill={log.end} stroke="#44250E" strokeWidth="2" />
+          <circle cx={log.cx} cy="51" r="4" fill="none" stroke="#B67C46" strokeWidth="1.1" />
+          <circle cx={log.cx} cy="51" r="1.7" fill="#9E6230" />
+        </g>
+      ))}
 
-        <rect x="47" y="45" width="22" height="15" rx="7.5" fill="#9A5F2F" stroke="#4D2C13" strokeWidth="2.5" />
-        <circle cx="54.5" cy="52.5" r="6" fill="#E5BE8A" stroke="#4D2C13" strokeWidth="2" />
-        <circle cx="54.5" cy="52.5" r="2.2" fill="none" stroke="#9B6334" strokeWidth="1.4" />
-      </g>
-      {/* Top log */}
+      {/* Top sunlit log */}
       <g>
-        <rect x="38" y="33" width="22" height="15" rx="7.5" fill="#B5753F" stroke="#4D2C13" strokeWidth="2.5" />
-        <circle cx="45.5" cy="40.5" r="6" fill="#F2D4A9" stroke="#4D2C13" strokeWidth="2" />
-        <circle cx="45.5" cy="40.5" r="2.2" fill="none" stroke="#9B6334" strokeWidth="1.4" />
+        <rect x="37" y="30" width="24" height="16" rx="8" fill="#B06F39" stroke="#44250E" strokeWidth="2.4" />
+        <line x1="49" y1="34" x2="58" y2="34" stroke="#D9A06B" strokeWidth="1.7" strokeLinecap="round" opacity="0.8" />
+        <circle cx="45" cy="38" r="6.6" fill="#F3D6AB" stroke="#44250E" strokeWidth="2" />
+        <circle cx="45" cy="38" r="4" fill="none" stroke="#BA814A" strokeWidth="1.1" />
+        <circle cx="45" cy="38" r="1.7" fill="#9E6230" />
+      </g>
+
+      {/* Coiled hemp rope binding the timber bundle */}
+      <path d="M56 32 C61 42 63 54 60 71" fill="none" stroke="#E8C98F" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M56 32 C61 42 63 54 60 71" fill="none" stroke="#6E471E" strokeWidth="1.2" strokeDasharray="3 3" />
+
+      {/* Tiny green pine sprig accent at bottom left */}
+      <g transform="translate(17, 70) rotate(-18)">
+        <path d="M0 4 Q6 -2 12 2 Q6 6 0 4 Z" fill="#7FD17A" stroke="#1E4B2B" strokeWidth="1.4" />
+        <path d="M3 3 Q9 -4 14 -1" fill="none" stroke="#A6E69D" strokeWidth="1.2" strokeLinecap="round" />
       </g>
     </g>
   );
@@ -88,21 +121,46 @@ function LumberEmblem(): React.JSX.Element {
 function BrickEmblem(): React.JSX.Element {
   return (
     <g>
-      {/* Running-bond stacked terracotta clay bricks */}
-      {/* Bottom row (2 bricks) */}
-      <rect x="16" y="58" width="32" height="15" rx="3" fill="#E58157" stroke="#6E2813" strokeWidth="2.6" />
-      <rect x="19" y="61" width="26" height="4" rx="1.5" fill="#F4A47E" opacity="0.7" />
-      <rect x="52" y="58" width="32" height="15" rx="3" fill="#D97248" stroke="#6E2813" strokeWidth="2.6" />
-      <rect x="55" y="61" width="26" height="4" rx="1.5" fill="#F09872" opacity="0.65" />
+      {/* Ground shadow */}
+      <ellipse cx="50" cy="77" rx="34" ry="6" fill="#591C09" opacity="0.38" />
 
-      {/* Middle row (2 offset bricks) */}
-      <rect x="24" y="43" width="32" height="15" rx="3" fill="#EE8C62" stroke="#6E2813" strokeWidth="2.6" />
-      <rect x="27" y="46" width="26" height="4" rx="1.5" fill="#F8B594" opacity="0.75" />
-      <rect x="59" y="43" width="21" height="15" rx="3" fill="#DE784E" stroke="#6E2813" strokeWidth="2.6" />
+      {/* Bottom row — 3D extruded terracotta bricks */}
+      <g>
+        {/* Left brick */}
+        <polygon points="15,58 22,52 48,52 41,58" fill="#F4A076" stroke="#63210E" strokeWidth="2" strokeLinejoin="round" />
+        <rect x="15" y="58" width="26" height="15" rx="2" fill="#D96B42" stroke="#63210E" strokeWidth="2.2" />
+        <polygon points="41,58 48,52 48,67 41,73" fill="#A64222" stroke="#63210E" strokeWidth="2" strokeLinejoin="round" />
+        <line x1="19" y1="62" x2="36" y2="62" stroke="#F4A580" strokeWidth="2" strokeLinecap="round" opacity="0.55" />
 
-      {/* Top brick */}
-      <rect x="34" y="28" width="34" height="15" rx="3" fill="#F49A71" stroke="#6E2813" strokeWidth="2.6" />
-      <rect x="37" y="31" width="28" height="4.5" rx="1.5" fill="#FBC4A8" opacity="0.82" />
+        {/* Right brick */}
+        <polygon points="51,58 58,52 84,52 77,58" fill="#EF976D" stroke="#63210E" strokeWidth="2" strokeLinejoin="round" />
+        <rect x="51" y="58" width="26" height="15" rx="2" fill="#CE6139" stroke="#63210E" strokeWidth="2.2" />
+        <polygon points="77,58 84,52 84,67 77,73" fill="#9B3C1D" stroke="#63210E" strokeWidth="2" strokeLinejoin="round" />
+        <line x1="55" y1="62" x2="72" y2="62" stroke="#F09E77" strokeWidth="2" strokeLinecap="round" opacity="0.5" />
+      </g>
+
+      {/* Middle offset row */}
+      <g>
+        <polygon points="24,44 31,38 57,38 50,44" fill="#F7AB83" stroke="#63210E" strokeWidth="2" strokeLinejoin="round" />
+        <rect x="24" y="44" width="26" height="14" rx="2" fill="#E3754A" stroke="#63210E" strokeWidth="2.2" />
+        <polygon points="50,44 57,38 57,52 50,58" fill="#B24A27" stroke="#63210E" strokeWidth="2" strokeLinejoin="round" />
+        <circle cx="31" cy="51" r="1.2" fill="#8C3317" opacity="0.5" />
+        <circle cx="43" cy="49" r="1.1" fill="#8C3317" opacity="0.45" />
+
+        <polygon points="56,44 63,38 80,38 73,44" fill="#F29E74" stroke="#63210E" strokeWidth="2" strokeLinejoin="round" />
+        <rect x="56" y="44" width="17" height="14" rx="2" fill="#D56940" stroke="#63210E" strokeWidth="2.2" />
+        <polygon points="73,44 80,38 80,52 73,58" fill="#9F3F1F" stroke="#63210E" strokeWidth="2" strokeLinejoin="round" />
+      </g>
+
+      {/* Top sunlit brick with sculpted clay indent ("frog") */}
+      <g>
+        <polygon points="33,30 41,23 68,23 60,30" fill="#FAB893" stroke="#63210E" strokeWidth="2" strokeLinejoin="round" />
+        <polygon points="41,26.5 45,24.5 60,24.5 56,26.5" fill="#D86F45" opacity="0.55" />
+        <rect x="33" y="30" width="27" height="14" rx="2" fill="#EC8155" stroke="#63210E" strokeWidth="2.2" />
+        <polygon points="60,30 68,23 68,37 60,44" fill="#BA502B" stroke="#63210E" strokeWidth="2" strokeLinejoin="round" />
+        <line x1="37" y1="34" x2="55" y2="34" stroke="#FBC7A9" strokeWidth="2.2" strokeLinecap="round" opacity="0.72" />
+        <circle cx="48" cy="39" r="1.1" fill="#9A3B1C" opacity="0.45" />
+      </g>
     </g>
   );
 }
@@ -110,30 +168,63 @@ function BrickEmblem(): React.JSX.Element {
 function WoolEmblem(): React.JSX.Element {
   return (
     <g>
-      {/* Legs */}
-      <rect x="38" y="62" width="6" height="14" rx="2.5" fill="#3B3028" />
-      <rect x="58" y="62" width="6" height="14" rx="2.5" fill="#3B3028" />
-      <rect x="46" y="63" width="5" height="12" rx="2" fill="#2A221C" />
-      <rect x="65" y="63" width="5" height="12" rx="2" fill="#2A221C" />
-
-      {/* Fluffy wool cloud body */}
-      <g fill="#FFFDF7" stroke="#3D5E20" strokeWidth="2.6">
-        <circle cx="41" cy="48" r="13" />
-        <circle cx="55" cy="41" r="15" />
-        <circle cx="68" cy="49" r="13" />
-        <circle cx="48" cy="57" r="12" />
-        <circle cx="62" cy="57" r="12" />
+      {/* Subtle rustic pasture fence behind sheep */}
+      <g opacity="0.34" stroke="#365918" strokeWidth="2.4" strokeLinecap="round">
+        <line x1="16" y1="54" x2="84" y2="54" />
+        <line x1="16" y1="64" x2="84" y2="64" />
+        <line x1="22" y1="48" x2="22" y2="70" />
+        <line x1="78" y1="48" x2="78" y2="70" />
       </g>
-      {/* Inner fluffy fill to merge strokes cleanly */}
-      <ellipse cx="55" cy="50" rx="20" ry="15" fill="#FFFDF7" />
-      <circle cx="55" cy="41" r="12.5" fill="#FFFDF7" />
 
-      {/* Cute dark sheep head & ear */}
-      <ellipse cx="30" cy="49" rx="10" ry="8.5" transform="rotate(-14 30 49)" fill="#362C25" />
-      <ellipse cx="36" cy="44" rx="4.5" ry="2.8" transform="rotate(-30 36 44)" fill="#4D3F35" />
-      <circle cx="27.5" cy="47.5" r="1.6" fill="#FFFDF7" />
-      {/* Fluffy crown puff */}
-      <circle cx="35" cy="41" r="5" fill="#FFFDF7" stroke="#3D5E20" strokeWidth="2" />
+      {/* Soft grass shadow */}
+      <ellipse cx="52" cy="76" rx="27" ry="5.5" fill="#2A5311" opacity="0.35" />
+
+      {/* Legs with little hooves */}
+      <g>
+        <rect x="44" y="61" width="5.5" height="13.5" rx="2.4" fill="#29201A" />
+        <rect x="64" y="61" width="5.5" height="13.5" rx="2.4" fill="#29201A" />
+        <rect x="38" y="60" width="6" height="15" rx="2.6" fill="#3E322A" />
+        <rect x="57" y="60" width="6" height="15" rx="2.6" fill="#3E322A" />
+        <rect x="38" y="72" width="6" height="3.2" rx="1.2" fill="#1F1813" />
+        <rect x="57" y="72" width="6" height="3.2" rx="1.2" fill="#1F1813" />
+      </g>
+
+      {/* Fluffy wool body outline */}
+      <g fill="#FFFDF7" stroke="#3A5B1E" strokeWidth="2.5">
+        <circle cx="40" cy="48" r="13.5" />
+        <circle cx="53" cy="39" r="15" />
+        <circle cx="67" cy="46" r="13" />
+        <circle cx="71" cy="56" r="10.5" />
+        <circle cx="47" cy="57" r="12.5" />
+        <circle cx="60" cy="58" r="12" />
+      </g>
+      {/* Inner soft cream fill + warm sunlit curls & underside shadow */}
+      <ellipse cx="55" cy="50" rx="21" ry="15" fill="#FFFDF7" />
+      <circle cx="53" cy="39" r="12.5" fill="#FFFDF7" />
+      <path d="M38 58 Q54 67 71 57 Q64 66 47 65 Z" fill="#E9E1CF" opacity="0.7" />
+      {/* Wool swirl detail arcs */}
+      <path d="M46 43 A5 5 0 0 1 55 43" fill="none" stroke="#DED4BE" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M58 48 A5.5 5.5 0 0 1 67 51" fill="none" stroke="#DED4BE" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M45 53 A4.5 4.5 0 0 1 53 55" fill="none" stroke="#DED4BE" strokeWidth="1.7" strokeLinecap="round" />
+      {/* Little fluffy tail */}
+      <circle cx="78" cy="51" r="4.5" fill="#FFFDF7" stroke="#3A5B1E" strokeWidth="2" />
+
+      {/* Expressive dark sheep head, floppy ear & crown puff */}
+      <ellipse cx="29" cy="48" rx="10.5" ry="9" transform="rotate(-14 29 48)" fill="#382E26" stroke="#1E1712" strokeWidth="1.8" />
+      <ellipse cx="24" cy="52" rx="4.2" ry="2.6" transform="rotate(-10 24 52)" fill="#524339" opacity="0.65" />
+      <ellipse cx="37" cy="44" rx="5.5" ry="3.1" transform="rotate(-32 37 44)" fill="#4A3C32" stroke="#1E1712" strokeWidth="1.5" />
+      <circle cx="27" cy="46.2" r="2.1" fill="#FFFDF7" />
+      <circle cx="26.5" cy="46.2" r="1.0" fill="#1C1612" />
+      <circle cx="34.5" cy="40" r="5.5" fill="#FFFDF7" stroke="#3A5B1E" strokeWidth="2" />
+      <circle cx="30" cy="41" r="3.6" fill="#FFFDF7" />
+
+      {/* Tiny meadow daisy accents */}
+      <g>
+        <circle cx="23" cy="73" r="2.5" fill="#FFFBF0" />
+        <circle cx="23" cy="73" r="1" fill="#E8B73B" />
+        <circle cx="77" cy="72" r="2.2" fill="#FFFBF0" />
+        <circle cx="77" cy="72" r="0.9" fill="#E8B73B" />
+      </g>
     </g>
   );
 }
@@ -141,31 +232,55 @@ function WoolEmblem(): React.JSX.Element {
 function GrainEmblem(): React.JSX.Element {
   return (
     <g>
-      {/* Central & side wheat stalks */}
-      <g stroke="#7A4C07" strokeWidth="2.6" strokeLinecap="round">
-        <path d="M50 76 L50 20" />
-        <path d="M47 75 C44 60 36 48 31 32" fill="none" />
-        <path d="M53 75 C56 60 64 48 69 32" fill="none" />
+      {/* Ground shadow under sheaf */}
+      <ellipse cx="50" cy="79" rx="22" ry="4.5" fill="#704505" opacity="0.32" />
+
+      {/* Delicate golden wheat awns (whiskers) fanning from top */}
+      <g stroke="#FFF1B8" strokeWidth="1.4" strokeLinecap="round" opacity="0.8">
+        <line x1="50" y1="14" x2="50" y2="5" />
+        <line x1="45" y1="18" x2="39" y2="8" />
+        <line x1="55" y1="18" x2="61" y2="8" />
+        <line x1="31" y1="27" x2="23" y2="17" />
+        <line x1="69" y1="27" x2="77" y2="17" />
       </g>
-      {/* Plump golden wheat kernels along main stalk */}
-      <g fill="#FFF2B2" stroke="#8C5909" strokeWidth="2.2">
-        {[24, 34, 44, 54].map((y) => (
+
+      {/* Graceful arched stems & leaf blades */}
+      <g stroke="#7A4B06" strokeWidth="2.6" strokeLinecap="round" fill="none">
+        <path d="M50 78 L50 18" />
+        <path d="M48 77 C45 60 36 46 29 28" />
+        <path d="M52 77 C55 60 64 46 71 28" />
+      </g>
+      {/* Sweeping harvest leaf blades */}
+      <path d="M47 64 Q30 60 22 48 Q34 52 46 58 Z" fill="#D59A22" stroke="#7A4B06" strokeWidth="1.8" />
+      <path d="M53 64 Q70 60 78 48 Q66 52 54 58 Z" fill="#D59A22" stroke="#7A4B06" strokeWidth="1.8" />
+
+      {/* Side wheat heads */}
+      <g fill="#FCE17E" stroke="#855207" strokeWidth="1.9">
+        <ellipse cx="29" cy="31" rx="4.5" ry="7.8" transform="rotate(-34 29 31)" />
+        <ellipse cx="33" cy="41" rx="4.6" ry="7.8" transform="rotate(-30 33 41)" />
+        <ellipse cx="37" cy="51" rx="4.4" ry="7.4" transform="rotate(-24 37 51)" />
+        <ellipse cx="71" cy="31" rx="4.5" ry="7.8" transform="rotate(34 71 31)" />
+        <ellipse cx="67" cy="41" rx="4.6" ry="7.8" transform="rotate(30 67 41)" />
+        <ellipse cx="63" cy="51" rx="4.4" ry="7.4" transform="rotate(24 63 51)" />
+      </g>
+
+      {/* Central plump golden wheat ear with bright highlight ridge */}
+      <g>
+        {[22, 32, 42, 52].map((y) => (
           <React.Fragment key={y}>
-            <ellipse cx="42" cy={y} rx="5.5" ry="9" transform={`rotate(-30 42 ${y})`} />
-            <ellipse cx="58" cy={y} rx="5.5" ry="9" transform={`rotate(30 58 ${y})`} />
+            <ellipse cx="42.5" cy={y} rx="5.5" ry="9" transform={`rotate(-28 42.5 ${y})`} fill="#FFF3B8" stroke="#855207" strokeWidth="2.1" />
+            <ellipse cx="57.5" cy={y} rx="5.5" ry="9" transform={`rotate(28 57.5 ${y})`} fill="#F9DC78" stroke="#855207" strokeWidth="2.1" />
+            <ellipse cx="41.5" cy={y - 1.5} rx="2" ry="4" transform={`rotate(-28 41.5 ${y - 1.5})`} fill="#FFFFFF" opacity="0.55" />
           </React.Fragment>
         ))}
-        <ellipse cx="50" cy="18" rx="5" ry="8.5" />
+        <ellipse cx="50" cy="16" rx="5.2" ry="8.8" fill="#FFF6C8" stroke="#855207" strokeWidth="2.1" />
       </g>
-      {/* Side ear kernels */}
-      <g fill="#FCE38A" stroke="#8C5909" strokeWidth="2">
-        <ellipse cx="29" cy="36" rx="4.5" ry="7.5" transform="rotate(-40 29 36)" />
-        <ellipse cx="33" cy="47" rx="4.5" ry="7.5" transform="rotate(-35 33 47)" />
-        <ellipse cx="71" cy="36" rx="4.5" ry="7.5" transform="rotate(40 71 36)" />
-        <ellipse cx="67" cy="47" rx="4.5" ry="7.5" transform="rotate(35 67 47)" />
-      </g>
-      {/* Warm terracotta tie ribbon */}
-      <rect x="40" y="62" width="20" height="6" rx="3" fill="#C8433A" stroke="#6E1F19" strokeWidth="2" />
+
+      {/* Crimson woven tie ribbon with trailing ends */}
+      <path d="M44 65 L37 76 L43 74 L47 67 Z" fill="#AD352D" stroke="#5E1914" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M56 65 L63 76 L57 74 L53 67 Z" fill="#C8433A" stroke="#5E1914" strokeWidth="1.6" strokeLinejoin="round" />
+      <rect x="39" y="61" width="22" height="6.5" rx="3.2" fill="#D44C42" stroke="#5E1914" strokeWidth="2" />
+      <line x1="42" y1="63.3" x2="58" y2="63.3" stroke="#F69B92" strokeWidth="1.3" strokeLinecap="round" opacity="0.7" />
     </g>
   );
 }
@@ -173,41 +288,72 @@ function GrainEmblem(): React.JSX.Element {
 function OreEmblem(): React.JSX.Element {
   return (
     <g>
-      {/* Large faceted slate-silver boulder + glinting crystal peak */}
+      {/* Ground shadow */}
+      <ellipse cx="50" cy="76" rx="34" ry="5.5" fill="#1B212A" opacity="0.42" />
+
+      {/* Back secondary crystal peak */}
       <polygon
-        points="18,68 30,36 52,24 72,38 82,68 58,76 32,75"
-        fill="#A4B0BE"
-        stroke="#27303B"
-        strokeWidth="2.8"
+        points="54,64 68,26 83,44 82,66"
+        fill="#7E8C9E"
+        stroke="#222B36"
+        strokeWidth="2.4"
         strokeLinejoin="round"
       />
-      {/* Lit top-left facet */}
+      <polygon points="68,26 75,45 64,49 60,39" fill="#C9D5E3" opacity="0.85" />
+
+      {/* Main sculpted faceted ore boulder */}
       <polygon
-        points="30,36 52,24 54,47 34,54"
-        fill="#DDE4EC"
-        stroke="#27303B"
+        points="16,67 27,36 49,21 69,37 77,67 54,76 28,74"
+        fill="#9CA9B8"
+        stroke="#202833"
+        strokeWidth="2.6"
+        strokeLinejoin="round"
+      />
+      {/* Bright top-left sunlit facet */}
+      <polygon
+        points="27,36 49,21 53,46 31,53"
+        fill="#E1E8F0"
+        stroke="#202833"
         strokeWidth="2"
         strokeLinejoin="round"
       />
-      {/* Mid right facet */}
+      {/* Mid right cool facet */}
       <polygon
-        points="52,24 72,38 66,58 54,47"
-        fill="#8A96A5"
-        stroke="#27303B"
+        points="49,21 69,37 63,58 53,46"
+        fill="#8996A7"
+        stroke="#202833"
         strokeWidth="2"
         strokeLinejoin="round"
       />
-      {/* Shaded lower facet */}
+      {/* Deep shadowed lower-left facet */}
       <polygon
-        points="18,68 34,54 54,47 66,58 82,68 58,76 32,75"
-        fill="#697585"
-        stroke="#27303B"
+        points="16,67 31,53 53,46 47,74 28,74"
+        fill="#697687"
+        stroke="#202833"
         strokeWidth="2"
         strokeLinejoin="round"
       />
-      {/* Bright mineral sheen */}
-      <polygon points="44,31 51,28 50,38 41,40" fill="#FFFFFF" opacity="0.8" />
-      <polygon points="62,47 69,43 67,53" fill="#D4DEE8" opacity="0.65" />
+      {/* Deep shadowed lower-right facet */}
+      <polygon
+        points="53,46 63,58 77,67 54,76 47,74"
+        fill="#535F6F"
+        stroke="#202833"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+
+      {/* Embedded metallic silver & warm pyrite ore veins */}
+      <polygon points="41,30 49,26 48,38 38,40" fill="#FFFFFF" opacity="0.85" />
+      <polygon points="56,47 64,43 62,53 54,54" fill="#F0CE78" stroke="#7A5A17" strokeWidth="1.3" strokeLinejoin="round" />
+      <polygon points="33,57 42,54 40,63 31,64" fill="#CBD6E3" stroke="#394452" strokeWidth="1.2" strokeLinejoin="round" />
+
+      {/* Scattered small ore nuggets */}
+      <polygon points="15,74 20,70 25,74 21,77" fill="#9AA7B8" stroke="#222B36" strokeWidth="1.6" strokeLinejoin="round" />
+      <polygon points="75,72 81,69 86,73 80,76" fill="#7D8B9D" stroke="#222B36" strokeWidth="1.6" strokeLinejoin="round" />
+
+      {/* Crisp 4-point mineral sparkle glints */}
+      <path d="M47 13 L48.5 17.5 L53 19 L48.5 20.5 L47 25 L45.5 20.5 L41 19 L45.5 17.5 Z" fill="#FFFFFF" opacity="0.92" />
+      <path d="M76 28 L77 31 L80 32 L77 33 L76 36 L75 33 L72 32 L75 31 Z" fill="#FFF3C8" opacity="0.85" />
     </g>
   );
 }
@@ -216,50 +362,69 @@ function ResourcePattern({ resource }: { resource: ResourceType }): React.JSX.El
   switch (resource) {
     case 'lumber':
       return (
-        <g opacity="0.14" fill="#0B2214">
-          <path d="M-8 100 L18 52 L44 100 Z" />
-          <path d="M56 105 L84 48 L112 105 Z" />
+        <g>
+          {/* Warm forest sunrays */}
+          <polygon points="0,0 44,0 18,128 0,128" fill="#A9E2B6" opacity="0.09" />
+          <polygon points="54,0 82,0 48,128 24,128" fill="#A9E2B6" opacity="0.06" />
+          {/* Distant evergreen tree line */}
+          <g opacity="0.18" fill="#0A2112">
+            <path d="M-8 106 L16 58 L40 106 Z" />
+            <path d="M60 108 L86 52 L112 108 Z" />
+          </g>
         </g>
       );
     case 'brick':
       return (
-        <g opacity="0.16" stroke="#5E1D09" strokeWidth="2" fill="none">
-          <line x1="0" y1="22" x2="100" y2="22" />
-          <line x1="0" y1="44" x2="100" y2="44" />
-          <line x1="0" y1="66" x2="100" y2="66" />
-          <line x1="0" y1="88" x2="100" y2="88" />
-          <line x1="32" y1="0" x2="32" y2="22" />
-          <line x1="72" y1="0" x2="72" y2="22" />
-          <line x1="16" y1="22" x2="16" y2="44" />
-          <line x1="56" y1="22" x2="56" y2="44" />
-          <line x1="36" y1="44" x2="36" y2="66" />
-          <line x1="78" y1="44" x2="78" y2="66" />
-          <line x1="18" y1="66" x2="18" y2="88" />
-          <line x1="60" y1="66" x2="60" y2="88" />
+        <g>
+          {/* Running-bond subtle clay wall lines */}
+          <g opacity="0.16" stroke="#5A1A07" strokeWidth="1.8" fill="none">
+            <line x1="0" y1="22" x2="100" y2="22" />
+            <line x1="0" y1="44" x2="100" y2="44" />
+            <line x1="0" y1="66" x2="100" y2="66" />
+            <line x1="0" y1="88" x2="100" y2="88" />
+            <line x1="30" y1="0" x2="30" y2="22" />
+            <line x1="72" y1="0" x2="72" y2="22" />
+            <line x1="14" y1="22" x2="14" y2="44" />
+            <line x1="56" y1="22" x2="56" y2="44" />
+            <line x1="36" y1="44" x2="36" y2="66" />
+            <line x1="78" y1="44" x2="78" y2="66" />
+            <line x1="18" y1="66" x2="18" y2="88" />
+            <line x1="60" y1="66" x2="60" y2="88" />
+          </g>
         </g>
       );
     case 'wool':
       return (
-        <g opacity="0.18" fill="#2A5311">
-          <ellipse cx="22" cy="96" rx="48" ry="26" />
-          <ellipse cx="82" cy="100" rx="44" ry="24" />
+        <g>
+          {/* Soft sunlit clouds & rolling green hills */}
+          <ellipse cx="26" cy="24" rx="24" ry="8" fill="#FFFDF5" opacity="0.12" />
+          <ellipse cx="78" cy="18" rx="20" ry="7" fill="#FFFDF5" opacity="0.1" />
+          <ellipse cx="20" cy="98" rx="52" ry="26" fill="#2A5311" opacity="0.2" />
+          <ellipse cx="82" cy="102" rx="48" ry="24" fill="#244A0E" opacity="0.18" />
         </g>
       );
     case 'grain':
       return (
-        <g opacity="0.18" stroke="#7A4C07" strokeWidth="3">
-          <line x1="-10" y1="30" x2="35" y2="-10" />
-          <line x1="-10" y1="62" x2="68" y2="-10" />
-          <line x1="0" y1="92" x2="102" y2="-4" />
-          <line x1="28" y1="106" x2="112" y2="28" />
-          <line x1="60" y1="112" x2="114" y2="62" />
+        <g>
+          {/* Radiant golden sunbeams + harvest field furrows */}
+          <polygon points="50,48 0,0 26,0" fill="#FFF7CC" opacity="0.14" />
+          <polygon points="50,48 74,0 100,0" fill="#FFF7CC" opacity="0.14" />
+          <g opacity="0.18" stroke="#7A4C07" strokeWidth="2.6" fill="none">
+            <path d="M-8 92 Q50 74 108 92" />
+            <path d="M-8 106 Q50 88 108 106" />
+            <path d="M-8 120 Q50 102 108 120" />
+          </g>
         </g>
       );
     case 'ore':
       return (
-        <g opacity="0.18" fill="#1C232C">
-          <polygon points="0,110 28,55 56,110" />
-          <polygon points="44,110 78,42 110,110" />
+        <g>
+          {/* Distant alpine mountain ridge with snow tips */}
+          <g opacity="0.22">
+            <polygon points="-6,110 26,48 56,110" fill="#18202B" />
+            <polygon points="40,110 76,38 112,110" fill="#141B24" />
+            <polygon points="76,38 69,51 77,49 84,52" fill="#EEF4FA" opacity="0.6" />
+          </g>
         </g>
       );
   }
@@ -284,7 +449,7 @@ export function ResourceEmblemSvg({
 }
 
 /**
- * Clean, bold, unmistakable Catan-style resource card background + large centered emblem.
+ * Artisanal, richly detailed yet instantly readable Catan-style SVG resource card.
  */
 export function ResourceCardFace({
   resource,
@@ -295,6 +460,7 @@ export function ResourceCardFace({
 }): React.JSX.Element {
   const theme = RESOURCE_VISUAL_THEMES[resource];
   const gradId = `res-card-grad-${resource}`;
+  const glowId = `res-card-glow-${resource}`;
 
   return (
     <svg
@@ -306,18 +472,38 @@ export function ResourceCardFace({
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor={theme.bgFrom} />
+          <stop offset="52%" stopColor={theme.bgMid} />
           <stop offset="100%" stopColor={theme.bgTo} />
         </linearGradient>
+        <radialGradient id={glowId} cx="50%" cy="42%" r="45%">
+          <stop offset="0%" stopColor="#FFFDF5" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#FFFDF5" stopOpacity="0" />
+        </radialGradient>
       </defs>
 
       <rect width="100" height="128" fill={`url(#${gradId})`} />
       <ResourcePattern resource={resource} />
 
-      {/* Subtle warm radial glow behind emblem for instant clarity */}
-      <circle cx="50" cy="54" r="34" fill="#FFFDF5" opacity="0.16" />
+      {/* Warm spotlight behind focal emblem */}
+      <rect width="100" height="128" fill={`url(#${glowId})`} />
 
-      {/* Centered large emblem */}
-      <g transform="translate(8, 10) scale(0.84)">
+      {/* Fine artisanal inner card frame with tiny corner ornaments */}
+      <rect
+        x="5.5"
+        y="5.5"
+        width="89"
+        height="117"
+        rx="7"
+        fill="none"
+        stroke={theme.frameStroke}
+        strokeWidth="1.15"
+        opacity="0.34"
+      />
+      <circle cx="11" cy="11" r="1.4" fill={theme.frameStroke} opacity="0.45" />
+      <circle cx="89" cy="11" r="1.4" fill={theme.frameStroke} opacity="0.45" />
+
+      {/* Centered richly detailed emblem */}
+      <g transform="translate(7, 8) scale(0.86)">
         {resource === 'lumber' && <LumberEmblem />}
         {resource === 'brick' && <BrickEmblem />}
         {resource === 'wool' && <WoolEmblem />}
@@ -347,13 +533,13 @@ export function ResourceBadgeIcon({
         borderColor: theme.border,
       }}
     >
-      <ResourceEmblemSvg resource={resource} className="h-[88%] w-[88%]" />
+      <ResourceEmblemSvg resource={resource} className="h-[90%] w-[90%]" />
     </span>
   );
 }
 
 /**
- * Clean bold iconic face for the Development Card stack in the hand bar.
+ * Richly detailed royal golden heraldic face for the Development Card stack.
  */
 export function DevCardStackFace({
   className = 'h-full w-full',
@@ -369,31 +555,79 @@ export function DevCardStackFace({
     >
       <defs>
         <linearGradient id="dev-card-stack-grad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#3B5074" />
-          <stop offset="100%" stopColor="#23324D" />
+          <stop offset="0%" stopColor="#415A82" />
+          <stop offset="55%" stopColor="#2E4263" />
+          <stop offset="100%" stopColor="#1D2A42" />
         </linearGradient>
+        <radialGradient id="dev-card-glow" cx="50%" cy="42%" r="44%">
+          <stop offset="0%" stopColor="#FCE094" stopOpacity="0.26" />
+          <stop offset="100%" stopColor="#FCE094" stopOpacity="0" />
+        </radialGradient>
       </defs>
 
       <rect width="100" height="128" fill="url(#dev-card-stack-grad)" />
-      {/* Subtle geometric sunburst lines */}
-      <circle cx="50" cy="54" r="35" fill="#F6D88C" opacity="0.14" />
-      <circle cx="50" cy="54" r="28" fill="none" stroke="#EBC46A" strokeWidth="1.5" opacity="0.35" />
+      <rect width="100" height="128" fill="url(#dev-card-glow)" />
 
-      {/* Golden shield & star emblem */}
+      {/* Ornate celestial sunburst rays & dotted ring */}
+      <g stroke="#F2CA6E" opacity="0.22" strokeWidth="1.2">
+        <line x1="50" y1="12" x2="50" y2="96" />
+        <line x1="12" y1="54" x2="88" y2="54" />
+        <line x1="22" y1="26" x2="78" y2="82" />
+        <line x1="78" y1="26" x2="22" y2="82" />
+      </g>
+      <circle cx="50" cy="54" r="32" fill="none" stroke="#F2CA6E" strokeWidth="1.2" strokeDasharray="3 4" opacity="0.38" />
+
+      {/* Fine gilded inner border */}
+      <rect
+        x="5.5"
+        y="5.5"
+        width="89"
+        height="117"
+        rx="7"
+        fill="none"
+        stroke="#F3CF7A"
+        strokeWidth="1.2"
+        opacity="0.38"
+      />
+      <circle cx="11" cy="11" r="1.5" fill="#F3CF7A" opacity="0.55" />
+      <circle cx="89" cy="11" r="1.5" fill="#F3CF7A" opacity="0.55" />
+
+      {/* Subtle golden laurel accents flanking the shield */}
+      <g fill="#E5B749" opacity="0.72">
+        <ellipse cx="22" cy="58" rx="4.5" ry="2.2" transform="rotate(-35 22 58)" />
+        <ellipse cx="24" cy="48" rx="4.5" ry="2.2" transform="rotate(-18 24 48)" />
+        <ellipse cx="26" cy="67" rx="4.5" ry="2.2" transform="rotate(-50 26 67)" />
+        <ellipse cx="78" cy="58" rx="4.5" ry="2.2" transform="rotate(35 78 58)" />
+        <ellipse cx="76" cy="48" rx="4.5" ry="2.2" transform="rotate(18 76 48)" />
+        <ellipse cx="74" cy="67" rx="4.5" ry="2.2" transform="rotate(50 74 67)" />
+      </g>
+
+      {/* Layered golden heraldic shield + faceted compass star */}
       <path
-        d="M50 22 L72 30 L70 55 C69 68 59 78 50 82 C41 78 31 68 30 55 L28 30 Z"
-        fill="#E5B749"
-        stroke="#6B470C"
-        strokeWidth="3"
+        d="M50 21 L73 29 L71 55 C70 69 59.5 79 50 84 C40.5 79 30 69 29 55 L27 29 Z"
+        fill="#DDA633"
+        stroke="#5E3C08"
+        strokeWidth="2.8"
         strokeLinejoin="round"
       />
       <path
-        d="M50 28 L66 34 L64.5 54 C63.5 64 56.5 71 50 75 C43.5 71 36.5 64 35.5 54 L34 34 Z"
-        fill="#F6D88C"
+        d="M50 26.5 L67.5 32.8 L66 54 C65 65 56.5 73 50 77.5 C43.5 73 35 65 34 54 L32.5 32.8 Z"
+        fill="#F8DC8E"
+      />
+      {/* Left/right shield split sheen */}
+      <path
+        d="M50 26.5 L67.5 32.8 L66 54 C65 65 56.5 73 50 77.5 Z"
+        fill="#E9BC52"
+        opacity="0.5"
+      />
+      {/* Faceted compass star */}
+      <polygon
+        points="50,34 54,45.5 65.5,47 56.5,54 59.5,65 50,58.5 40.5,65 43.5,54 34.5,47 46,45.5"
+        fill="#9F600D"
       />
       <polygon
-        points="50,36 53.6,45.5 63.5,46 55.8,52.3 58.3,62 50,56.5 41.7,62 44.2,52.3 36.5,46 46.4,45.5"
-        fill="#B57416"
+        points="50,37.5 52.8,46.2 61.5,47.2 54.8,52.6 56.8,60.8 50,56 43.2,60.8 45.2,52.6 38.5,47.2 47.2,46.2"
+        fill="#FFF3C2"
       />
     </svg>
   );
