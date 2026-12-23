@@ -1276,8 +1276,8 @@ export function applyAction(
         wantTotal += w;
       }
 
-      if (giveTotal <= 0 || wantTotal <= 0) {
-        throw new Error('Both sides of a trade must be non-empty');
+      if (giveTotal + wantTotal <= 0) {
+        throw new Error('At least one side of a trade must be non-empty');
       }
 
       for (const r of RESOURCE_TYPES) {

@@ -172,6 +172,12 @@ export const ua: I18nDictionary = {
   'trade.incomingTitle': 'Обмін',
   'trade.incomingPrompt': '{player} пропонує обмін за столом',
   'trade.noValidOffer': 'Оберіть різні ресурси для обміну',
+  'trade.noValidOfferOnline': 'Оберіть ресурси для обміну або передачі',
+  'trade.nothing': 'Нічого',
+  'trade.oneSidedGiveHint': 'Одностороння передача без обміну',
+  'trade.oneSidedWantHint': 'Запит ресурсів без обміну (у борг)',
+  'trade.proposeTransfer': 'Запропонувати передачу',
+  'trade.proposeRequest': 'Запросити в борг',
 
   // Context modals
   'discard.title': 'Скидання зайвих карт',
@@ -209,6 +215,7 @@ export const ua: I18nDictionary = {
   'log.discardedCards': '{player}: скинуто {count} карт(и).',
   'log.tradedBank': '{player}: обмін із банком ({give} → {want}).',
   'log.tradedPlayers': '{player} ↔ {target}: {give} на {want}.',
+  'log.transferredPlayers': '{player} → {target}: {resources}.',
   'log.claimedAward': '{player}: отримано «{award}» (+2 ПО).',
   'log.lostAward': '{player}: втрачено «{award}».',
   'log.turnEnded': '{player}: хід завершено.',

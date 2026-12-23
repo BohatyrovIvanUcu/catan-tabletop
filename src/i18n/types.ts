@@ -174,6 +174,12 @@ export type I18nKey =
   | 'trade.incomingTitle'
   | 'trade.incomingPrompt'
   | 'trade.noValidOffer'
+  | 'trade.noValidOfferOnline'
+  | 'trade.nothing'
+  | 'trade.oneSidedGiveHint'
+  | 'trade.oneSidedWantHint'
+  | 'trade.proposeTransfer'
+  | 'trade.proposeRequest'
 
   // Context modals (Discard, Steal, Year of Plenty, Monopoly)
   | 'discard.title'
@@ -211,6 +217,7 @@ export type I18nKey =
   | 'log.discardedCards'
   | 'log.tradedBank'
   | 'log.tradedPlayers'
+  | 'log.transferredPlayers'
   | 'log.claimedAward'
   | 'log.lostAward'
   | 'log.turnEnded'

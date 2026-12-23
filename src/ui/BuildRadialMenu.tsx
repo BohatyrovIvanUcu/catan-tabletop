@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Castle, Home, Route, Sparkles, X } from 'lucide-react';
 import { BUILDING_COSTS, RESOURCE_TYPES, type ResourceType } from '../engine/types.ts';
-import { ArtisanPanel, RESOURCE_SQUARE_COLORS } from './ArtisanPrimitives.tsx';
+import { ArtisanPanel } from './ArtisanPrimitives.tsx';
+import { RESOURCE_VISUAL_THEMES, ResourceEmblemSvg } from './ResourceCardArt.tsx';
 
 export type RadialBuildOptionId = 'road' | 'settlement' | 'city' | 'dev_card';
 
@@ -9,6 +10,7 @@ export interface RadialBuildItem {
   id: RadialBuildOptionId;
   label: string;
   costText: string;
+  costNode?: React.ReactNode;
   available: boolean;
   active: boolean;
   onSelect: () => void;
@@ -77,7 +79,7 @@ const SECTORS: readonly SectorLayout[] = [
     id: 'city',
     startDeg: -45,
     endDeg: 45,
-    labelX: CX + 83,
+    labelX: CX + 79,
     labelY: CY,
     hoverDx: 4,
     hoverDy: 0,
@@ -95,7 +97,7 @@ const SECTORS: readonly SectorLayout[] = [
     id: 'road',
     startDeg: 135,
     endDeg: 225,
-    labelX: CX - 83,
+    labelX: CX - 79,
     labelY: CY,
     hoverDx: -4,
     hoverDy: 0,
@@ -176,16 +178,18 @@ export function BuildRadialMenu({
       >
         {/* Double-framed rectangular hovered recipe hint above the wheel */}
         <div
-          className={`mb-2 min-h-7 transition-opacity duration-150 ${
+          className={`mb-2 min-h-7 w-max max-w-[min(32rem,calc(100vw-2rem))] transition-opacity duration-150 ${
             hoveredItem ? 'opacity-100' : 'pointer-events-none opacity-0'
           }`}
         >
           {hoveredItem && (
-            <ArtisanPanel innerClassName="px-2.5 py-1 font-body text-[0.611rem]">
+            <ArtisanPanel innerClassName="flex flex-wrap items-center justify-end gap-1.5 px-2.5 py-1.5 font-body text-[0.611rem]">
               <span className="font-headline text-[0.75rem] font-bold text-ink">
                 {hoveredItem.label}:
-              </span>{' '}
-              <span className="font-semibold text-ink-soft">{hoveredItem.costText}</span>
+              </span>
+              {hoveredItem.costNode ?? (
+                <span className="font-semibold text-ink-soft">{hoveredItem.costText}</span>
+              )}
             </ArtisanPanel>
           )}
         </div>
@@ -267,7 +271,7 @@ export function BuildRadialMenu({
             })}
           </svg>
 
-          {/* Crisp HTML icon + Cormorant Garamond label + square resource cost tokens */}
+          {/* Crisp HTML icon + Cormorant Garamond label + resource emblem cost badges */}
           {SECTORS.map((sec) => {
             const item = items[sec.id];
             const isHovered = hoveredId === sec.id;
@@ -285,7 +289,7 @@ export function BuildRadialMenu({
                   transform: `translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px))`,
                   transition: 'transform 140ms ease-out',
                 }}
-                className={`pointer-events-none absolute flex w-[4.9rem] flex-col items-center text-center ${
+                className={`pointer-events-none absolute flex w-[5.2rem] flex-col items-center text-center ${
                   item.active
                     ? 'text-vellum'
                     : item.available
@@ -308,22 +312,27 @@ export function BuildRadialMenu({
                 <span className="mt-1 w-full truncate font-headline text-[0.722rem] font-bold leading-tight tracking-tight">
                   {item.label}
                 </span>
-                <div className="mt-1 flex items-center justify-center gap-0.5">
-                  {costDots.map((res, idx) => (
-                    <span
-                      key={`${res}-${idx}`}
-                      className={`h-2.5 w-2.5 rounded-[2px] border ${
-                        item.active
-                          ? 'border-gold-bright/85'
-                          : item.available
-                            ? 'border-ink/75'
-                            : 'border-ink/30 opacity-55'
-                      }`}
-                      style={{
-                        backgroundColor: RESOURCE_SQUARE_COLORS[res].bg,
-                      }}
-                    />
-                  ))}
+                <div className="mt-1 flex items-center justify-center gap-[0.1rem]">
+                  {costDots.map((res, idx) => {
+                    const theme = RESOURCE_VISUAL_THEMES[res];
+                    return (
+                      <span
+                        key={`${res}-${idx}`}
+                        className={`inline-flex h-[0.86rem] w-[0.86rem] shrink-0 items-center justify-center overflow-hidden rounded-[2px] border shadow-2xs ${
+                          item.active
+                            ? 'border-gold-bright/90'
+                            : item.available
+                              ? 'border-ink/75'
+                              : 'border-ink/35 opacity-60'
+                        }`}
+                        style={{
+                          background: `linear-gradient(135deg, ${theme.bgFrom}, ${theme.bgTo})`,
+                        }}
+                      >
+                        <ResourceEmblemSvg resource={res} className="h-[92%] w-[92%]" />
+                      </span>
+                    );
+                  })}
                 </div>
               </div>
             );

@@ -132,15 +132,36 @@ function formatEventLines(
           want: `1 ${t(`resource.${ev.receive}`)}`,
         }),
       ];
-    case 'TRADE_EXECUTED':
+    case 'TRADE_EXECUTED': {
+      const giveText = formatBundleInline(ev.give, locale);
+      const wantText = formatBundleInline(ev.want, locale);
+      if (!giveText) {
+        return [
+          t('log.transferredPlayers', {
+            player: actor(ev.partnerId),
+            target: actor(ev.proposerId),
+            resources: wantText,
+          }),
+        ];
+      }
+      if (!wantText) {
+        return [
+          t('log.transferredPlayers', {
+            player: actor(ev.proposerId),
+            target: actor(ev.partnerId),
+            resources: giveText,
+          }),
+        ];
+      }
       return [
         t('log.tradedPlayers', {
           player: actor(ev.proposerId),
           target: actor(ev.partnerId),
-          give: formatBundleInline(ev.give, locale),
-          want: formatBundleInline(ev.want, locale),
+          give: giveText,
+          want: wantText,
         }),
       ];
+    }
     case 'AWARD_CHANGED': {
       const award = t(
         ev.award === 'longest_road' ? 'award.longestRoad.name' : 'award.largestArmy.name',

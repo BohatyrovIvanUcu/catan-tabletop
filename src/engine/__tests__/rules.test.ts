@@ -564,6 +564,35 @@ describe('Catan rules engine', () => {
     }).state;
     expect(state.players[0].resources).toEqual(emptyBundle({ brick: 1, ore: 1 }));
     expect(state.players[1].resources).toEqual(emptyBundle({ lumber: 3, ore: 1 }));
+
+    // Both sides empty still rejected
+    expect(() =>
+      applyAction(state, {
+        type: 'EXECUTE_TRADE',
+        partnerId: 1,
+        give: emptyBundle(),
+        want: emptyBundle(),
+      }),
+    ).toThrow();
+
+    // One-sided transfers (give-only and want-only) execute cleanly
+    state = applyAction(state, {
+      type: 'EXECUTE_TRADE',
+      partnerId: 1,
+      give: emptyBundle({ brick: 1 }),
+      want: emptyBundle(),
+    }).state;
+    expect(state.players[0].resources).toEqual(emptyBundle({ ore: 1 }));
+    expect(state.players[1].resources).toEqual(emptyBundle({ lumber: 3, brick: 1, ore: 1 }));
+
+    state = applyAction(state, {
+      type: 'EXECUTE_TRADE',
+      partnerId: 1,
+      give: emptyBundle(),
+      want: emptyBundle({ lumber: 1 }),
+    }).state;
+    expect(state.players[0].resources).toEqual(emptyBundle({ lumber: 1, ore: 1 }));
+    expect(state.players[1].resources).toEqual(emptyBundle({ lumber: 2, brick: 1, ore: 1 }));
   });
 
   it('executes Year of Plenty, Monopoly, City upgrade piece return, and Largest Army takeover', () => {

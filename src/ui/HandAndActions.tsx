@@ -20,7 +20,7 @@ import type {
   DevCardType,
   ResourceType,
 } from '../engine/types.ts';
-import { RESOURCE_TYPES } from '../engine/types.ts';
+import { BUILDING_COSTS, RESOURCE_TYPES } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
 import {
@@ -745,6 +745,9 @@ export function HandAndActions({
                   id: 'road',
                   label: t('action.buildRoad'),
                   costText: t('costs.road'),
+                  costNode: (
+                    <ResourceBundlePills bundle={BUILDING_COSTS.road} locale={locale} />
+                  ),
                   available: canBuildRoad,
                   active: isManualBuildActive && interactionMode === 'build_road',
                   onSelect: () => toggleBuildMode('build_road'),
@@ -753,6 +756,12 @@ export function HandAndActions({
                   id: 'settlement',
                   label: t('action.buildSettlement'),
                   costText: t('costs.settlement'),
+                  costNode: (
+                    <ResourceBundlePills
+                      bundle={BUILDING_COSTS.settlement}
+                      locale={locale}
+                    />
+                  ),
                   available: canBuildSettlement,
                   active: isManualBuildActive && interactionMode === 'build_settlement',
                   onSelect: () => toggleBuildMode('build_settlement'),
@@ -761,6 +770,9 @@ export function HandAndActions({
                   id: 'city',
                   label: t('action.buildCity'),
                   costText: t('costs.city'),
+                  costNode: (
+                    <ResourceBundlePills bundle={BUILDING_COSTS.city} locale={locale} />
+                  ),
                   available: canBuildCity,
                   active: isManualBuildActive && interactionMode === 'build_city',
                   onSelect: () => toggleBuildMode('build_city'),
@@ -769,6 +781,12 @@ export function HandAndActions({
                   id: 'dev_card',
                   label: t('hud.devCardsShort'),
                   costText: t('costs.devCard'),
+                  costNode: (
+                    <ResourceBundlePills
+                      bundle={BUILDING_COSTS.dev_card}
+                      locale={locale}
+                    />
+                  ),
                   available: canBuyDevCard,
                   active: false,
                   onSelect: () => {

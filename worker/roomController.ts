@@ -838,12 +838,17 @@ export class RoomController {
     if (gs.currentPlayerIndex !== seatIndex) {
       return this.reject(connId, 'Only the active player can propose a trade');
     }
-    if (
-      getTotalResourceCount(give) <= 0 ||
-      getTotalResourceCount(want) <= 0 ||
-      hasOverlappingResource(give, want)
-    ) {
+    const giveTotal = getTotalResourceCount(give);
+    const wantTotal = getTotalResourceCount(want);
+    if (giveTotal + wantTotal <= 0 || hasOverlappingResource(give, want)) {
       return this.reject(connId, 'Invalid trade bundle');
+    }
+    const isOneSided = giveTotal === 0 || wantTotal === 0;
+    const hasHumanResponder = this.state.seats.some(
+      (s) => s.seatIndex !== seatIndex && !this.isBotControlledSeat(s.seatIndex),
+    );
+    if (isOneSided && !hasHumanResponder) {
+      return this.reject(connId, 'One-sided transfers require another human player');
     }
     const proposer = gs.players[seatIndex];
     if (!canAfford(proposer.resources, give)) {

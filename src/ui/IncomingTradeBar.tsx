@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeftRight, Check, Clock } from 'lucide-react';
-import { canAfford } from '../engine/rules.ts';
+import { canAfford, getTotalResourceCount } from '../engine/rules.ts';
 import type { ResourceBundle } from '../engine/types.ts';
 import { translate, type I18nKey } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
@@ -77,6 +77,8 @@ export function IncomingTradeBar({
     translate(locale, key, params);
 
   const localCanAfford = canAfford(localPlayer.resources, proposerWants);
+  const responderGivesTotal = getTotalResourceCount(proposerWants);
+  const responderGetsTotal = getTotalResourceCount(proposerGives);
 
   return (
     <ArtisanPanel
@@ -112,13 +114,25 @@ export function IncomingTradeBar({
             <span className="font-body text-[0.611rem] font-bold text-crimson">
               {t('trade.youGive')}:
             </span>
-            <ResourceBundlePills bundle={proposerWants} locale={locale} />
+            {responderGivesTotal > 0 ? (
+              <ResourceBundlePills bundle={proposerWants} locale={locale} />
+            ) : (
+              <span className="font-body text-[0.611rem] italic text-ink-soft">
+                {t('trade.nothing')}
+              </span>
+            )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="font-body text-[0.611rem] font-bold text-forest">
               {t('trade.youWant')}:
             </span>
-            <ResourceBundlePills bundle={proposerGives} locale={locale} />
+            {responderGetsTotal > 0 ? (
+              <ResourceBundlePills bundle={proposerGives} locale={locale} />
+            ) : (
+              <span className="font-body text-[0.611rem] italic text-ink-soft">
+                {t('trade.nothing')}
+              </span>
+            )}
           </div>
         </div>
 

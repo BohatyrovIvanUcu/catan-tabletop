@@ -254,6 +254,69 @@ describe('RoomController', () => {
     expect(ctrl.getPersistedState().activeTrade).toBeNull();
   });
 
+  it('supports one-sided human-to-human transfers (gifts / credit requests) while bots reject them', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+    ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Іван' });
+    ctrl.handleMessage('c2', { type: 'HELLO', nickname: 'Саша' });
+    ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', playerCount: 3 });
+    ctrl.handleMessage('c1', { type: 'START_GAME' });
+
+    const gs = ctrl.getPersistedState().gameState!;
+    gs.phase = 'MAIN';
+    gs.currentPlayerIndex = 0;
+    gs.players[0].resources = { lumber: 0, brick: 0, wool: 2, grain: 0, ore: 0 };
+    gs.players[1].resources = { lumber: 1, brick: 0, wool: 0, grain: 0, ore: 0 };
+    gs.players[2].resources = { lumber: 2, brick: 2, wool: 2, grain: 2, ore: 2 };
+
+    // 1) Seat 0 sends 2 wool for nothing (e.g. dodging 7); bot seat 2 rejects, human seat 1 is PENDING
+    ctrl.handleMessage('c1', {
+      type: 'PROPOSE_TRADE',
+      give: { ...zeroBundle(), wool: 2 },
+      want: zeroBundle(),
+    });
+    const giftOffer = ctrl.getPersistedState().activeTrade!;
+    expect(giftOffer.responses[1]).toEqual({ kind: 'PENDING' });
+    expect(giftOffer.responses[2]).toEqual({ kind: 'REJECT' });
+
+    // Seat 1 accepts and seat 0 executes
+    ctrl.handleMessage('c2', { type: 'RESPOND_TRADE', offerId: giftOffer.offerId, accept: true });
+    ctrl.handleMessage('c1', {
+      type: 'EXECUTE_TRADE_OFFER',
+      offerId: giftOffer.offerId,
+      partnerId: 1,
+    });
+    expect(ctrl.getPersistedState().gameState!.players[0].resources.wool).toBe(0);
+    expect(ctrl.getPersistedState().gameState!.players[1].resources.wool).toBe(2);
+
+    // 2) Seat 0 requests 1 lumber for nothing (on credit); bot seat 2 rejects, human seat 1 accepts
+    ctrl.handleMessage('c1', {
+      type: 'PROPOSE_TRADE',
+      give: zeroBundle(),
+      want: { ...zeroBundle(), lumber: 1 },
+    });
+    const creditOffer = ctrl.getPersistedState().activeTrade!;
+    expect(creditOffer.responses[1]).toEqual({ kind: 'PENDING' });
+    expect(creditOffer.responses[2]).toEqual({ kind: 'REJECT' });
+
+    ctrl.handleMessage('c2', { type: 'RESPOND_TRADE', offerId: creditOffer.offerId, accept: true });
+    ctrl.handleMessage('c1', {
+      type: 'EXECUTE_TRADE_OFFER',
+      offerId: creditOffer.offerId,
+      partnerId: 1,
+    });
+    expect(ctrl.getPersistedState().gameState!.players[0].resources.lumber).toBe(1);
+    expect(ctrl.getPersistedState().gameState!.players[1].resources.lumber).toBe(0);
+
+    // 3) Empty-on-both-sides still rejected
+    const emptyRes = ctrl.handleMessage('c1', {
+      type: 'PROPOSE_TRADE',
+      give: zeroBundle(),
+      want: zeroBundle(),
+    });
+    expect(findMessage(emptyRes, 'c1', 'ACTION_REJECTED')).toBeDefined();
+  });
+
   it('publishes bot trade strictly by public card count (zero leak), executes first-to-accept, and expires at 15s (Review Focus #4)', () => {
     const clock = makeClock();
     const ctrl = new RoomController('K7M4XP', null, clock);

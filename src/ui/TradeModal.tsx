@@ -30,6 +30,7 @@ function createZeroBundle(): ResourceBundle {
 export function TradeModal(): React.JSX.Element | null {
   const gameState = useGameStore((s) => s.gameState);
   const gameMode = useGameStore((s) => s.gameMode);
+  const mpRoom = useGameStore((s) => s.mpRoom);
   const localPlayerId = useGameStore((s) => s.localPlayerId);
   const locale = useGameStore((s) => s.locale);
   const tradeModalOpen = useGameStore((s) => s.tradeModalOpen);
@@ -84,8 +85,18 @@ export function TradeModal(): React.JSX.Element | null {
 
   const giveTotal = getTotalResourceCount(giveBundle);
   const wantTotal = getTotalResourceCount(wantBundle);
+  const allowOneSided =
+    gameMode === 'online' &&
+    (mpRoom
+      ? mpRoom.seats.some(
+          (s) => s.seatIndex !== localPlayerId && s.kind === 'human' && !s.botTakeover,
+        )
+      : true);
+  const isOneSidedGive = allowOneSided && giveTotal > 0 && wantTotal === 0;
+  const isOneSidedWant = allowOneSided && giveTotal === 0 && wantTotal > 0;
   const canProposeBots =
-    giveTotal > 0 && wantTotal > 0 && canAfford(human.resources, giveBundle);
+    (allowOneSided ? giveTotal + wantTotal > 0 : giveTotal > 0 && wantTotal > 0) &&
+    canAfford(human.resources, giveBundle);
 
   const updateGive = (res: ResourceType, delta: number) => {
     setGiveBundle((prev) => {
@@ -421,7 +432,15 @@ export function TradeModal(): React.JSX.Element | null {
 
             <div className="flex items-center justify-between gap-3">
               <span className="font-body text-label-sm text-ink-soft">
-                {!canProposeBots ? t('trade.noValidOffer') : ''}
+                {!canProposeBots
+                  ? allowOneSided
+                    ? t('trade.noValidOfferOnline')
+                    : t('trade.noValidOffer')
+                  : isOneSidedGive
+                    ? t('trade.oneSidedGiveHint')
+                    : isOneSidedWant
+                      ? t('trade.oneSidedWantHint')
+                      : ''}
               </span>
               <div className="flex items-center gap-2">
                 {gameMode === 'online' &&
@@ -441,7 +460,13 @@ export function TradeModal(): React.JSX.Element | null {
                   onClick={() => proposeHumanTrade(giveBundle, wantBundle)}
                   className="artisan-btn-crimson cursor-pointer rounded-sm px-4 py-2 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  {gameMode === 'online' ? t('trade.proposeTable') : t('trade.proposeBots')}
+                  {isOneSidedGive
+                    ? t('trade.proposeTransfer')
+                    : isOneSidedWant
+                      ? t('trade.proposeRequest')
+                      : gameMode === 'online'
+                        ? t('trade.proposeTable')
+                        : t('trade.proposeBots')}
                 </button>
               </div>
             </div>

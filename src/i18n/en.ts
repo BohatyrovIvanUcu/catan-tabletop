@@ -172,6 +172,12 @@ export const en: I18nDictionary = {
   'trade.incomingTitle': 'Trade',
   'trade.incomingPrompt': '{player} offers a table trade',
   'trade.noValidOffer': 'Select different resources to trade',
+  'trade.noValidOfferOnline': 'Select resources to trade or transfer',
+  'trade.nothing': 'Nothing',
+  'trade.oneSidedGiveHint': 'One-sided transfer (no return)',
+  'trade.oneSidedWantHint': 'Resource request without exchange (on credit)',
+  'trade.proposeTransfer': 'Propose Transfer',
+  'trade.proposeRequest': 'Request Resources',
 
   // Context modals
   'discard.title': 'Discard Excess Cards',
@@ -209,6 +215,7 @@ export const en: I18nDictionary = {
   'log.discardedCards': '{player} discarded {count} card(s).',
   'log.tradedBank': '{player} traded {give} for {want} with the bank.',
   'log.tradedPlayers': '{player} traded with {target}: gave {give}, received {want}.',
+  'log.transferredPlayers': '{player} transferred {resources} to {target}.',
   'log.claimedAward': '{player} claimed {award} (+2 VP).',
   'log.lostAward': '{player} lost {award}.',
   'log.turnEnded': '{player} ended their turn.',
