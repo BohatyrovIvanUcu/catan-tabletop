@@ -299,6 +299,7 @@ export const en: I18nDictionary = {
   'mp.err.ROOM_FULL': 'This room is already full.',
   'mp.err.MATCH_ALREADY_STARTED': 'The match in this room has already started.',
   'mp.err.KICKED': 'The host removed you from the room.',
+  'mp.err.RATE_LIMITED': 'Too many requests — please slow down.',
   'mp.err.CONNECTION_FAILED': 'Could not connect to the multiplayer server.',
   'trade.tabPlayers': 'Players',
   'trade.proposeTable': 'Offer to Table',

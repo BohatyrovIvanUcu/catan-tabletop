@@ -13,6 +13,7 @@ function makeTestState(): GameState {
   const config: GameConfig = {
     mapPreset: 'classic',
     seed: 101,
+    rngSeed: 987654321,
     players: [
       { name: 'Ivan', color: 'red', isHuman: true, difficulty: 'medium' },
       { name: 'Sasha', color: 'blue', isHuman: true, difficulty: 'medium' },
@@ -43,8 +44,17 @@ describe('sanitizeGameStateForViewer', () => {
     const view = sanitizeGameStateForViewer(state, 0);
 
     expect(view.rngState).toBe(0);
+    expect(view.config.seed).toBe(0);
+    expect(view.config.rngSeed).toBeUndefined();
+    const startedEvent = view.eventHistory.find((e) => e.type === 'GAME_STARTED');
+    expect(startedEvent && startedEvent.type === 'GAME_STARTED' ? startedEvent.seed : -1).toBe(0);
     expect(view.devDeck).toEqual([]);
     expect(view.devDeckCount).toBe(state.devDeck.length);
+
+    // Rebuilding from the client-visible config cannot recover the real devDeck or rngState
+    const rebuilt = createInitialState({ ...view.config });
+    expect(rebuilt.devDeck).not.toEqual(state.devDeck);
+    expect(rebuilt.rngState).not.toBe(state.rngState);
 
     expect(view.players[0].resources).toEqual(state.players[0].resources);
     expect(view.players[1].resources).toEqual({

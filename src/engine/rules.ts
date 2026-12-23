@@ -295,7 +295,7 @@ export function createInitialState(config: GameConfig): GameState {
   }
 
   const board = generateBoard(config.mapPreset, config.seed);
-  const { deck, nextRngState } = createShuffledDevDeck(config.seed);
+  const { deck, nextRngState } = createShuffledDevDeck(config.rngSeed ?? config.seed);
 
   let rngState = nextRngState;
   let turnOrder: number[] = config.players.map((_, id) => id);

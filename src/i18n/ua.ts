@@ -299,6 +299,7 @@ export const ua: I18nDictionary = {
   'mp.err.ROOM_FULL': 'У кімнаті вже немає вільних місць.',
   'mp.err.MATCH_ALREADY_STARTED': 'Партія в цій кімнаті вже розпочалась.',
   'mp.err.KICKED': 'Хост видалив вас із кімнати.',
+  'mp.err.RATE_LIMITED': 'Забагато запитів — зачекайте секунду.',
   'mp.err.CONNECTION_FAILED': 'Не вдалося підключитися до сервера мультиплеєра.',
   'trade.tabPlayers': 'Гравці',
   'trade.proposeTable': 'Запропонувати столу',

@@ -41,6 +41,15 @@ export const BOT_INITIAL_DELAY_MS = 4500;
 export const BOT_TRADE_TIMEOUT_MS = 15_000;
 export const IDLE_GC_MS = 2 * 60 * 60 * 1000;
 export const FINISHED_GC_MS = 24 * 60 * 60 * 1000;
+export const WS_RATE_LIMIT_BURST = 25;
+export const WS_RATE_LIMIT_REFILL_PER_SEC = 8;
+export const WS_RATE_LIMIT_MAX_STRIKES = 15;
+
+interface RateLimitBucket {
+  tokens: number;
+  lastRefillAt: number;
+  strikes: number;
+}
 
 const COLOR_ORDER: readonly PlayerColor[] = ['red', 'blue', 'orange', 'white'] as const;
 
@@ -145,6 +154,11 @@ function defaultUuid(): string {
 }
 
 function defaultSeed(): number {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    return buf[0] >>> 0;
+  }
   return (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
 }
 
@@ -155,6 +169,7 @@ export class RoomController {
   private readonly seed: () => number;
   private readonly connToSeat = new Map<string, number>();
   private readonly seatToConn = new Map<number, string>();
+  private readonly rateLimits = new Map<string, RateLimitBucket>();
 
   constructor(
     roomCode: string,
@@ -394,7 +409,75 @@ export class RoomController {
     return Math.min(...candidates);
   }
 
+  consumeRateLimit(connId: string): 'ok' | 'throttled' | 'disconnect' {
+    const now = this.now();
+    let bucket = this.rateLimits.get(connId);
+    if (!bucket) {
+      bucket = { tokens: WS_RATE_LIMIT_BURST, lastRefillAt: now, strikes: 0 };
+      this.rateLimits.set(connId, bucket);
+    }
+
+    const elapsedSec = Math.max(0, (now - bucket.lastRefillAt) / 1000);
+    if (elapsedSec > 0) {
+      bucket.tokens = Math.min(
+        WS_RATE_LIMIT_BURST,
+        bucket.tokens + elapsedSec * WS_RATE_LIMIT_REFILL_PER_SEC,
+      );
+      bucket.lastRefillAt = now;
+    }
+
+    if (bucket.tokens >= 1) {
+      bucket.tokens -= 1;
+      bucket.strikes = 0;
+      return 'ok';
+    }
+
+    bucket.strikes += 1;
+    return bucket.strikes >= WS_RATE_LIMIT_MAX_STRIKES ? 'disconnect' : 'throttled';
+  }
+
+  private buildRateLimitEffects(
+    connId: string,
+    status: 'throttled' | 'disconnect',
+  ): RoomEffect[] {
+    const errorEffect: RoomEffect = {
+      kind: 'SEND',
+      connId,
+      message: {
+        type: 'ERROR',
+        code: 'RATE_LIMITED',
+        message: 'Too many requests, please slow down',
+      },
+    };
+    if (status === 'disconnect') {
+      const disconnectEffects = this.handleDisconnect(connId);
+      return [
+        errorEffect,
+        { kind: 'CLOSE', connId, code: 1008, reason: 'Rate limit exceeded' },
+        ...disconnectEffects,
+      ];
+    }
+    return [errorEffect];
+  }
+
+  private mixFreshEntropyForAction(
+    gs: GameState,
+    action: Extract<ClientMessage, { type: 'GAME_ACTION' }>['action'],
+  ): GameState {
+    if (action.type !== 'ROLL_DICE' && action.type !== 'STEAL_CARD') {
+      return gs;
+    }
+    const mixed =
+      (Math.imul(gs.rngState ^ 0x9e3779b9, 0x85ebca6b) ^ this.seed()) >>> 0;
+    return { ...gs, rngState: mixed };
+  }
+
   handleMessage(connId: string, msg: ClientMessage): RoomEffect[] {
+    const rateStatus = this.consumeRateLimit(connId);
+    if (rateStatus !== 'ok') {
+      return this.buildRateLimitEffects(connId, rateStatus);
+    }
+
     if (msg.type === 'PING') {
       return [{ kind: 'SEND', connId, message: { type: 'PONG', ts: msg.ts } }];
     }
@@ -744,6 +827,7 @@ export class RoomController {
       players,
       mapPreset: this.state.settings.mapPreset,
       seed: this.seed(),
+      rngSeed: this.seed(),
       rollForTurnOrder: true,
     };
 
@@ -802,7 +886,7 @@ export class RoomController {
 
     let result: { state: GameState; events: GameEvent[] };
     try {
-      result = applyAction(gs, action);
+      result = applyAction(this.mixFreshEntropyForAction(gs, action), action);
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'Illegal action';
       return this.reject(connId, reason, clientSeq);
@@ -1071,6 +1155,7 @@ export class RoomController {
     const seat = this.state.seats[seatIndex];
     if (!seat) return [];
 
+    this.rateLimits.delete(connId);
     this.connToSeat.delete(connId);
     if (this.seatToConn.get(seatIndex) === connId) {
       this.seatToConn.delete(seatIndex);
@@ -1116,6 +1201,7 @@ export class RoomController {
   }
 
   handleDisconnect(connId: string): RoomEffect[] {
+    this.rateLimits.delete(connId);
     const seatIndex = this.connToSeat.get(connId);
     if (seatIndex === undefined) {
       return [];
@@ -1360,7 +1446,10 @@ export class RoomController {
     }
 
     const action = chooseBotAction(view, activePlayer.difficulty, rng, aiCtx);
-    const { state: nextState, events } = applyAction(gs, action);
+    const { state: nextState, events } = applyAction(
+      this.mixFreshEntropyForAction(gs, action),
+      action,
+    );
     this.state.gameState = nextState;
     if (nextState.phase === 'GAME_OVER') {
       this.state.status = 'finished';

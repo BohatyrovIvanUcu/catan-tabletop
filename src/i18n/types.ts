@@ -301,6 +301,7 @@ export type I18nKey =
   | 'mp.err.ROOM_FULL'
   | 'mp.err.MATCH_ALREADY_STARTED'
   | 'mp.err.KICKED'
+  | 'mp.err.RATE_LIMITED'
   | 'mp.err.CONNECTION_FAILED'
   | 'trade.tabPlayers'
   | 'trade.proposeTable'

@@ -11,6 +11,8 @@ export interface Env {
   ASSETS: Fetcher;
 }
 
+export const MAX_WS_MESSAGE_LENGTH = 4096;
+
 interface SocketAttachment {
   connId: string;
   seatIndex: number | null;
@@ -229,6 +231,43 @@ export class CatanRoom extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  private async handleInvalidFrame(
+    ws: WebSocket,
+    connId: string,
+    reason: string,
+  ): Promise<void> {
+    if (!this.controller) return;
+    const rateStatus = this.controller.consumeRateLimit(connId);
+    if (rateStatus === 'disconnect') {
+      await this.executeEffects([
+        {
+          kind: 'SEND',
+          connId,
+          message: {
+            type: 'ERROR',
+            code: 'RATE_LIMITED',
+            message: 'Too many requests, please slow down',
+          },
+        },
+        { kind: 'CLOSE', connId, code: 1008, reason: 'Rate limit exceeded' },
+        ...this.controller.handleDisconnect(connId),
+      ]);
+      return;
+    }
+    try {
+      ws.send(
+        JSON.stringify({
+          type: 'ERROR',
+          code: rateStatus === 'throttled' ? 'RATE_LIMITED' : 'BAD_MESSAGE',
+          message:
+            rateStatus === 'throttled' ? 'Too many requests, please slow down' : reason,
+        }),
+      );
+    } catch {
+      // Ignore closed socket
+    }
+  }
+
   override async webSocketMessage(
     ws: WebSocket,
     message: string | ArrayBuffer,
@@ -246,25 +285,18 @@ export class CatanRoom extends DurableObject<Env> {
     this.socketsByConn.set(att.connId, ws);
 
     if (typeof message !== 'string') {
-      ws.send(
-        JSON.stringify({
-          type: 'ERROR',
-          code: 'BAD_MESSAGE',
-          message: 'Binary frames are not supported',
-        }),
-      );
+      await this.handleInvalidFrame(ws, att.connId, 'Binary frames are not supported');
+      return;
+    }
+
+    if (message.length > MAX_WS_MESSAGE_LENGTH) {
+      await this.handleInvalidFrame(ws, att.connId, 'Message exceeds maximum allowed size');
       return;
     }
 
     const parsed = parseClientMessage(message);
     if (!parsed) {
-      ws.send(
-        JSON.stringify({
-          type: 'ERROR',
-          code: 'BAD_MESSAGE',
-          message: 'Invalid protocol message',
-        }),
-      );
+      await this.handleInvalidFrame(ws, att.connId, 'Invalid protocol message');
       return;
     }
 

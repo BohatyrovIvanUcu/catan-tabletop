@@ -48,7 +48,9 @@ export function sanitizeGameStateForViewer(
   return {
     ...state,
     config: {
-      ...state.config,
+      mapPreset: state.config.mapPreset,
+      seed: 0,
+      rollForTurnOrder: state.config.rollForTurnOrder,
       players: state.config.players.map((p) => ({ ...p })),
     },
     board: {

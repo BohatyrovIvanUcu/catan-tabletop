@@ -7,6 +7,8 @@ import {
   BOT_TRADE_TIMEOUT_MS,
   IDLE_GC_MS,
   RoomController,
+  WS_RATE_LIMIT_BURST,
+  WS_RATE_LIMIT_MAX_STRIKES,
   type RoomEffect,
 } from '../roomController.ts';
 
@@ -615,5 +617,74 @@ describe('RoomController', () => {
     expect(restored.restoreConnection('new-conn', 0, w1.playerToken)).toBe(true);
     expect(restored.getSeatForConn('old-conn')).toBeNull();
     expect(restored.getSeatForConn('new-conn')).toBe(0);
+  });
+
+  it('strips config.seed / rngSeed / GAME_STARTED.seed from client state and decouples rngSeed from board seed', () => {
+    const clock = makeClock();
+    let seq = 1000;
+    const ctrl = new RoomController('K7M4XP', null, {
+      ...clock,
+      seed: () => ++seq,
+    });
+    ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Іван' });
+    ctrl.handleMessage('c1', { type: 'START_GAME' });
+
+    const persisted = ctrl.getPersistedState().gameState!;
+    expect(persisted.config.seed).toBe(1001);
+    expect(persisted.config.rngSeed).toBe(1002);
+
+    const msg = ctrl.buildRoomStateMessageForSeat(0, persisted.eventHistory);
+    expect(msg.type).toBe('ROOM_STATE');
+    if (msg.type === 'ROOM_STATE') {
+      expect(msg.gameState?.config.seed).toBe(0);
+      expect(msg.gameState?.config.rngSeed).toBeUndefined();
+      expect(msg.gameState?.rngState).toBe(0);
+      expect(msg.gameState?.devDeck).toEqual([]);
+      const started = msg.events.find((e) => e.type === 'GAME_STARTED');
+      expect(started && started.type === 'GAME_STARTED' ? started.seed : -1).toBe(0);
+    }
+  });
+
+  it('allows normal rapid bursts and refills over time, while throttling and disconnecting sustained WebSocket floods', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+
+    // First message is HELLO (1 token)
+    const helloEffects = ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Іван' });
+    expect(findWelcome(helloEffects, 'c1').seatIndex).toBe(0);
+
+    // Burst up to remaining capacity succeeds with zero throttling
+    for (let i = 1; i < WS_RATE_LIMIT_BURST; i++) {
+      const fx = ctrl.handleMessage('c1', { type: 'PING', ts: i });
+      expect(findMessage(fx, 'c1', 'PONG')).toBeDefined();
+    }
+
+    // Immediate next message is softly throttled (RATE_LIMITED, no PERSIST/BROADCAST/CLOSE)
+    const throttled = ctrl.handleMessage('c1', { type: 'PING', ts: 999 });
+    const err = findMessage(throttled, 'c1', 'ERROR');
+    expect(err && err.type === 'ERROR' ? err.code : null).toBe('RATE_LIMITED');
+    expect(throttled.some((e) => e.kind === 'PERSIST' || e.kind === 'CLOSE')).toBe(false);
+
+    // Waiting 500ms refills 4 tokens -> normal play immediately resumes and resets strikes
+    clock.advance(500);
+    const resumed = ctrl.handleMessage('c1', { type: 'PING', ts: 1000 });
+    expect(findMessage(resumed, 'c1', 'PONG')).toBeDefined();
+
+    // Exhaust remaining tokens, then flood WS_RATE_LIMIT_MAX_STRIKES times -> disconnects with 1008
+    for (let i = 0; i < 3; i++) {
+      ctrl.handleMessage('c1', { type: 'PING', ts: 1001 + i });
+    }
+    let lastEffects: RoomEffect[] = [];
+    for (let i = 0; i < WS_RATE_LIMIT_MAX_STRIKES; i++) {
+      lastEffects = ctrl.handleMessage('c1', { type: 'PING', ts: 2000 + i });
+    }
+    const closeEffect = lastEffects.find((e) => e.kind === 'CLOSE');
+    expect(closeEffect).toEqual({
+      kind: 'CLOSE',
+      connId: 'c1',
+      code: 1008,
+      reason: 'Rate limit exceeded',
+    });
+    expect(ctrl.getSeatForConn('c1')).toBeNull();
   });
 });

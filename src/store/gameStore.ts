@@ -1455,7 +1455,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
             turnOrderIntroOpen: false,
           });
         } else {
-          set({ mpError: msg.message });
+          set({
+            mpError: msg.code === 'RATE_LIMITED' ? key : msg.message,
+          });
         }
         break;
       }

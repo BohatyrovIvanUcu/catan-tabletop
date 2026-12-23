@@ -74,6 +74,7 @@ export type MpErrorCode =
   | 'KICKED'
   | 'BAD_MESSAGE'
   | 'UNAUTHORIZED'
+  | 'RATE_LIMITED'
   | 'SERVER_ERROR';
 
 export type ClientMessage =

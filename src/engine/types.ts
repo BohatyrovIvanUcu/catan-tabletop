@@ -60,6 +60,8 @@ export interface GameConfig {
   players: PlayerConfig[];
   mapPreset: MapPreset;
   seed: number;
+  /** Optional independent seed for hidden dev deck & RNG (defaults to `seed` for deterministic offline/tests). */
+  rngSeed?: number;
   /** When true, players roll 2d6 for seat order (highest first, ties re-roll). Defaults to seat order 0..n-1. */
   rollForTurnOrder?: boolean;
 }

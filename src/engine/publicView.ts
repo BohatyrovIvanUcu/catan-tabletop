@@ -21,6 +21,14 @@ function clonePlayer(player: PlayerState): PlayerState {
 
 export function sanitizeEvent(event: GameEvent, viewerId: number): GameEvent {
   switch (event.type) {
+    case 'GAME_STARTED':
+      return {
+        type: 'GAME_STARTED',
+        mapPreset: event.mapPreset,
+        seed: 0,
+        playerCount: event.playerCount,
+      };
+
     case 'CARD_STOLEN': {
       if (event.thiefId === viewerId || event.victimId === viewerId) {
         return { ...event };
