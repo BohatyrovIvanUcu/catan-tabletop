@@ -14,6 +14,7 @@ import { HandAndActions } from './ui/HandAndActions.tsx';
 import { IncomingTradeBar } from './ui/IncomingTradeBar.tsx';
 import { MainMenu } from './ui/MainMenu.tsx';
 import { OnlineLobby } from './ui/OnlineLobby.tsx';
+import { RulesModal } from './ui/rules/RulesModal.tsx';
 import { TopBar } from './ui/TopBar.tsx';
 import { TradeModal } from './ui/TradeModal.tsx';
 import { TurnOrderIntro } from './ui/TurnOrderIntro.tsx';
@@ -33,6 +34,7 @@ export function App(): React.JSX.Element {
     'year_of_plenty' | 'monopoly' | null
   >(null);
   const [pauseMenuOpen, setPauseMenuOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [initialRoomCode, setInitialRoomCode] = useState<string | null>(() =>
     typeof window !== 'undefined' ? readRoomCodeFromSearch(window.location.search) : null,
@@ -101,6 +103,8 @@ export function App(): React.JSX.Element {
 
       if (event.key !== 'Escape') return;
 
+      if (rulesOpen) return;
+
       if (activeDevModal !== null) {
         setActiveDevModal(null);
         return;
@@ -134,6 +138,7 @@ export function App(): React.JSX.Element {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
+    rulesOpen,
     activeDevModal,
     tradeModalOpen,
     gameState,
@@ -164,13 +169,15 @@ export function App(): React.JSX.Element {
           onToggleFullscreen={handleToggleFullscreen}
           initialRoomCode={initialRoomCode}
           onConsumeInitialRoomCode={handleConsumeInitialRoomCode}
+          onOpenRules={() => setRulesOpen(true)}
         />
       ) : screen === 'lobby' ? (
-        <OnlineLobby />
+        <OnlineLobby onOpenRules={() => setRulesOpen(true)} />
       ) : (
         <>
           <TopBar
             onOpenPauseMenu={() => setPauseMenuOpen(true)}
+            onOpenRules={() => setRulesOpen(true)}
           />
           <EventFeedAndCostCard />
           <HandAndActions
@@ -184,12 +191,17 @@ export function App(): React.JSX.Element {
             onCloseDevModal={() => setActiveDevModal(null)}
             pauseMenuOpen={pauseMenuOpen}
             onClosePauseMenu={() => setPauseMenuOpen(false)}
+            onOpenRules={() => {
+              setPauseMenuOpen(false);
+              setRulesOpen(true);
+            }}
             isFullscreen={isFullscreen}
             onToggleFullscreen={handleToggleFullscreen}
           />
           <TurnOrderIntro />
         </>
       )}
+      <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />
     </main>
   );
 }

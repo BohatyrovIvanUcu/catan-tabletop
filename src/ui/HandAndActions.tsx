@@ -482,8 +482,6 @@ export function HandAndActions({
             activeDevHint = t('hud.devCardOnlyYourTurn');
           } else if (gameState.devCardPlayedThisTurn) {
             activeDevHint = t('hud.devCardAlreadyPlayed');
-          } else if (activeDevGroup.type === 'knight' && gameState.phase !== 'PRE_ROLL') {
-            activeDevHint = t('hud.devCardKnightOnlyPreRoll');
           } else if (activeDevGroup.type !== 'knight' && gameState.phase === 'PRE_ROLL') {
             activeDevHint = t('hud.devCardOnlyAfterRoll');
           }

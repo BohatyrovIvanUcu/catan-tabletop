@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  BookOpen,
   Check,
   Gauge,
   Globe,
@@ -118,6 +119,7 @@ interface MainMenuProps {
   onToggleFullscreen?: () => void;
   initialRoomCode?: string | null;
   onConsumeInitialRoomCode?: () => void;
+  onOpenRules?: () => void;
 }
 
 export function MainMenu({
@@ -125,6 +127,7 @@ export function MainMenu({
   onToggleFullscreen,
   initialRoomCode = null,
   onConsumeInitialRoomCode,
+  onOpenRules,
 }: MainMenuProps = {}): React.JSX.Element {
   const locale = useGameStore((s) => s.locale);
   const hasSavedMatch = useGameStore((s) => s.hasSavedMatch);
@@ -520,16 +523,29 @@ export function MainMenu({
               </div>
             )}
 
-            {/* Footer Controls: Settings + (Tauri-only) Exit Game */}
-            <div className="mt-3 flex items-center justify-between gap-2 border-t border-gold/40 pt-2.5">
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(true)}
-                className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 font-headline text-title-md font-bold text-ink"
-              >
-                <Settings className="h-3.5 w-3.5 text-ink-soft" />
-                <span>{t('controls.settings')}</span>
-              </button>
+            {/* Footer Controls: Rules + Settings + (Tauri-only) Exit Game */}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gold/40 pt-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 font-headline text-title-md font-bold text-ink"
+                >
+                  <Settings className="h-3.5 w-3.5 text-ink-soft" />
+                  <span>{t('controls.settings')}</span>
+                </button>
+
+                {onOpenRules && (
+                  <button
+                    type="button"
+                    onClick={onOpenRules}
+                    className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 font-headline text-title-md font-bold text-ink"
+                  >
+                    <BookOpen className="h-3.5 w-3.5 text-crimson" />
+                    <span>{t('menu.rulesShort')}</span>
+                  </button>
+                )}
+              </div>
 
               {isTauri && (
                 <button

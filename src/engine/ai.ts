@@ -1062,14 +1062,13 @@ function chooseMainAction(
     return { type: 'BUILD_ROAD', edgeId: winningRoadEdge };
   }
 
-  // Check playable dev cards (Knight is PRE_ROLL-only, so exclude it in MAIN)
+  // Check playable dev cards (Knight can be played in PRE_ROLL or MAIN)
   const playableCards = new Set(
     !view.devCardPlayedThisTurn
       ? view.self.devCards
           .filter(
             (c) =>
               c.type !== 'victory_point' &&
-              c.type !== 'knight' &&
               c.boughtTurn < view.turnNumber,
           )
           .map((c) => c.type)
@@ -1089,6 +1088,30 @@ function chooseMainAction(
   }
 
   // 3. Play impactful dev cards
+  if (playableCards.has('knight')) {
+    const nextKnights = view.self.playedKnights + 1;
+    const takesArmy =
+      view.largestArmyHolder !== view.viewerId &&
+      nextKnights >= 3 &&
+      nextKnights > view.largestArmySize;
+    if (takesArmy && (currentVP + 2 >= VP_TO_WIN || difficulty !== 'easy')) {
+      return { type: 'PLAY_DEV_CARD', card: 'knight' };
+    }
+    const robberBlocksOwn = view.board.vertices.some(
+      (v) =>
+        v.building?.playerId === view.viewerId &&
+        v.hexIds.includes(view.robberHexId),
+    );
+    const hasStealTarget = view.board.hexes.some(
+      (h) => h.id !== view.robberHexId && getStealCandidatesOnView(view, h.id).length > 0,
+    );
+    if (robberBlocksOwn || (difficulty === 'hard' && hasStealTarget && view.self.playedKnights >= 2)) {
+      if (difficulty !== 'easy' || rng.next() < 0.35) {
+        return { type: 'PLAY_DEV_CARD', card: 'knight' };
+      }
+    }
+  }
+
   if (playableCards.has('monopoly')) {
     const beliefs = estimateOpponentResources(view);
     let bestMonoRes: ResourceType = 'ore';

@@ -15,6 +15,8 @@ export const ua: I18nDictionary = {
   'menu.mapPreset': 'Тип карти',
   'menu.playerColor': 'Колір фішок',
   'menu.language': 'Мова',
+  'menu.rules': 'Правила гри',
+  'menu.rulesShort': 'Правила',
   'menu.pauseTitle': 'Пауза',
   'menu.savedGameFound': 'Знайдено незавершену партію',
   'menu.exitGame': 'Вийти з гри',
@@ -63,7 +65,7 @@ export const ua: I18nDictionary = {
 
   // Development cards
   'devCard.knight.name': 'Лицар',
-  'devCard.knight.desc': 'Грається до кидка кубиків: перемістіть Розбійника та заберіть 1 випадкову карту в сусіднього суперника.',
+  'devCard.knight.desc': 'Грається у будь-який момент вашого ходу (до або після кидка кубиків): перемістіть Розбійника та заберіть 1 випадкову карту в сусіднього суперника.',
   'devCard.victoryPoint.name': 'Переможний бал',
   'devCard.victoryPoint.desc': '+1 приховане переможне очко (враховується автоматично при досягненні 10 очок).',
   'devCard.roadBuilding.name': 'Будівництво доріг',
@@ -148,7 +150,6 @@ export const ua: I18nDictionary = {
   'hud.devCardsShort': 'Розвиток',
   'hud.devCardBoughtThisTurn': 'Куплено цього ходу — доступно з наступного',
   'hud.devCardAlreadyPlayed': 'У цьому ході вже зіграно карту розвитку',
-  'hud.devCardKnightOnlyPreRoll': 'Лицаря можна зіграти лише до кидка кубиків',
   'hud.devCardOnlyAfterRoll': 'Доступно після кидка кубиків',
   'hud.devCardOnlyYourTurn': 'Доступно у ваш хід',
   'hud.activeTurn': 'Зараз ходить',
@@ -241,6 +242,7 @@ export const ua: I18nDictionary = {
   'controls.languageTooltip': 'Змінити мову (UA / EN)',
   'controls.fullscreenEnter': 'Повний екран (F11)',
   'controls.fullscreenExit': 'Вийти з повного екрана (F11)',
+  'controls.rulesTooltip': 'Правила гри',
   'controls.menuTooltip': 'Меню та пауза',
 
   // Victory screen

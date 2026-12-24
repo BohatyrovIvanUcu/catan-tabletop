@@ -50,6 +50,7 @@ interface GameOverlaysProps {
   onCloseDevModal: () => void;
   pauseMenuOpen: boolean;
   onClosePauseMenu: () => void;
+  onOpenRules: () => void;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
 }
@@ -63,6 +64,7 @@ export function GameOverlays({
   onCloseDevModal,
   pauseMenuOpen,
   onClosePauseMenu,
+  onOpenRules,
   isFullscreen,
   onToggleFullscreen,
 }: GameOverlaysProps): React.JSX.Element | null {
@@ -823,6 +825,18 @@ export function GameOverlays({
                   className="artisan-btn-crimson w-full cursor-pointer rounded-sm px-4 py-2.5 font-headline text-title-md font-bold"
                 >
                   {t('menu.resumeGame')}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onOpenRules}
+                  className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-between rounded-sm px-4 py-2.5 font-headline text-title-md font-bold"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <BookOpen className="h-4 w-4 text-crimson" />
+                    <span>{t('menu.rules')}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-ink-soft" />
                 </button>
 
                 {/* Building Costs expandable section inside menu */}

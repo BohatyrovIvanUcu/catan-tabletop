@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  BookOpen,
   Bot,
   Layers,
   Menu,
@@ -28,6 +29,7 @@ import { getPlayerDisplayName } from './MainMenu.tsx';
 
 interface TopBarProps {
   onOpenPauseMenu: () => void;
+  onOpenRules: () => void;
 }
 
 function getPhaseText(
@@ -111,6 +113,7 @@ function getPhaseText(
 
 export function TopBar({
   onOpenPauseMenu,
+  onOpenRules,
 }: TopBarProps): React.JSX.Element | null {
   const gameState = useGameStore((s) => s.gameState);
   const gameMode = useGameStore((s) => s.gameMode);
@@ -380,16 +383,27 @@ export function TopBar({
         </div>
       </div>
 
-      {/* Top-Right: Clean Single Menu & Settings Trigger */}
-      <button
-        type="button"
-        onClick={onOpenPauseMenu}
-        aria-label={t('controls.menuTooltip')}
-        title={t('controls.menuTooltip')}
-        className="bg-forest-tapestry bevel-gold pointer-events-auto flex h-[2.35rem] w-[2.35rem] shrink-0 cursor-pointer items-center justify-center justify-self-end rounded-md border-2 border-gold text-vellum transition-colors hover:border-gold-bright hover:text-gold-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
-      >
-        <Menu className="h-5 w-5" />
-      </button>
+      {/* Top-Right: Rules Guide + Menu & Settings Trigger */}
+      <div className="pointer-events-auto flex items-center gap-1.5 justify-self-end">
+        <button
+          type="button"
+          onClick={onOpenRules}
+          aria-label={t('controls.rulesTooltip')}
+          title={t('controls.rulesTooltip')}
+          className="bg-forest-tapestry bevel-gold flex h-[2.35rem] w-[2.35rem] shrink-0 cursor-pointer items-center justify-center rounded-md border-2 border-gold text-vellum transition-colors hover:border-gold-bright hover:text-gold-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
+        >
+          <BookOpen className="h-4.5 w-4.5" />
+        </button>
+        <button
+          type="button"
+          onClick={onOpenPauseMenu}
+          aria-label={t('controls.menuTooltip')}
+          title={t('controls.menuTooltip')}
+          className="bg-forest-tapestry bevel-gold flex h-[2.35rem] w-[2.35rem] shrink-0 cursor-pointer items-center justify-center rounded-md border-2 border-gold text-vellum transition-colors hover:border-gold-bright hover:text-gold-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+      </div>
     </header>
   );
 }

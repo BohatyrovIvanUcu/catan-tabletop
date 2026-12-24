@@ -331,6 +331,70 @@ body,
     transform: scale(1.08);
     background: #8C231D;
   }
+
+  /* --- Native Illustrated Rulebook Modal Dialog & Accessible Tabs --- */
+
+  dialog.artisan-rules-dialog {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    margin: auto;
+    max-width: none;
+    max-height: none;
+    color: var(--color-ink);
+    overflow: visible;
+  }
+
+  dialog.artisan-rules-dialog[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  dialog.artisan-rules-dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog.artisan-rules-dialog::backdrop {
+    background: rgba(24, 15, 9, 0.72);
+    backdrop-filter: blur(3px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  .rules-tab {
+    position: relative;
+  }
+
+  .rules-tab[aria-selected='true']::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    border-block-end: 3px solid #E8BE6B;
+  }
+
+  @media (min-width: 768px) {
+    .rules-tab[aria-selected='true']::after {
+      inset: 0 auto 0 0;
+      border-block-end: 0;
+      border-inline-start: 4px solid #E8BE6B;
+    }
+  }
+
+  .rules-tab:focus-visible {
+    outline: 2px solid #E8BE6B;
+    outline-offset: -2px;
+  }
+
+  .rules-callout {
+    border-inline-start: 4px solid #B84E2A;
+    background: linear-gradient(90deg, rgba(184, 78, 42, 0.14) 0%, rgba(239, 224, 196, 0.55) 100%);
+  }
+
+  .rules-phase-box {
+    border: 1.5px solid #587D44;
+    background: linear-gradient(180deg, rgba(88, 125, 68, 0.14) 0%, rgba(250, 241, 222, 0.65) 100%);
+  }
 }
 
 /* --- Animations --- */
@@ -408,4 +472,21 @@ body,
 
 .animate-steal-ping {
   animation: stealCardPing 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .active-turn-ring,
+  .animate-soft-in,
+  .animate-radial-pop,
+  .animate-steal-ping {
+    animation: none !important;
+  }
+
+  .artisan-btn-crimson,
+  .artisan-btn-vellum,
+  .artisan-btn-forest,
+  .artisan-range::-webkit-slider-thumb,
+  .artisan-range::-moz-range-thumb {
+    transition: none !important;
+  }
 }

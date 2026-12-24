@@ -17,6 +17,8 @@ export type I18nKey =
   | 'menu.mapPreset'
   | 'menu.playerColor'
   | 'menu.language'
+  | 'menu.rules'
+  | 'menu.rulesShort'
   | 'menu.pauseTitle'
   | 'menu.savedGameFound'
   | 'menu.exitGame'
@@ -150,7 +152,6 @@ export type I18nKey =
   | 'hud.devCardsShort'
   | 'hud.devCardBoughtThisTurn'
   | 'hud.devCardAlreadyPlayed'
-  | 'hud.devCardKnightOnlyPreRoll'
   | 'hud.devCardOnlyAfterRoll'
   | 'hud.devCardOnlyYourTurn'
   | 'hud.activeTurn'
@@ -243,6 +244,7 @@ export type I18nKey =
   | 'controls.languageTooltip'
   | 'controls.fullscreenEnter'
   | 'controls.fullscreenExit'
+  | 'controls.rulesTooltip'
   | 'controls.menuTooltip'
 
   // Victory screen

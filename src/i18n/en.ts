@@ -15,6 +15,8 @@ export const en: I18nDictionary = {
   'menu.mapPreset': 'Map Layout',
   'menu.playerColor': 'Piece Color',
   'menu.language': 'Language',
+  'menu.rules': 'Game Rules',
+  'menu.rulesShort': 'Rules',
   'menu.pauseTitle': 'Paused',
   'menu.savedGameFound': 'Unfinished match found',
   'menu.exitGame': 'Exit Game',
@@ -63,7 +65,7 @@ export const en: I18nDictionary = {
 
   // Development cards
   'devCard.knight.name': 'Knight',
-  'devCard.knight.desc': 'Played before rolling dice: move the Robber and steal 1 random card from an adjacent opponent.',
+  'devCard.knight.desc': 'Play at any point on your turn (before or after rolling): move the Robber and steal 1 random card from an adjacent opponent.',
   'devCard.victoryPoint.name': 'Victory Point',
   'devCard.victoryPoint.desc': '+1 hidden Victory Point (automatically counts toward winning at 10 VP).',
   'devCard.roadBuilding.name': 'Road Building',
@@ -148,7 +150,6 @@ export const en: I18nDictionary = {
   'hud.devCardsShort': 'Dev Cards',
   'hud.devCardBoughtThisTurn': 'Bought this turn — playable next turn',
   'hud.devCardAlreadyPlayed': 'Already played a development card this turn',
-  'hud.devCardKnightOnlyPreRoll': 'Knight can only be played before rolling dice',
   'hud.devCardOnlyAfterRoll': 'Playable after rolling dice',
   'hud.devCardOnlyYourTurn': 'Playable on your turn',
   'hud.activeTurn': 'Active turn',
@@ -241,6 +242,7 @@ export const en: I18nDictionary = {
   'controls.languageTooltip': 'Switch language (UA / EN)',
   'controls.fullscreenEnter': 'Fullscreen (F11)',
   'controls.fullscreenExit': 'Exit Fullscreen (F11)',
+  'controls.rulesTooltip': 'Game rules',
   'controls.menuTooltip': 'Menu & pause',
 
   // Victory screen

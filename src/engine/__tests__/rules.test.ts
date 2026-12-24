@@ -467,21 +467,49 @@ describe('Catan rules engine', () => {
     expect(totalCards(state.players[2].resources)).toBe(p2Before - 1);
     expect(state.phase).toBe('MAIN');
 
-    // Verify Knight CANNOT be played in MAIN (only before rolling dice in PRE_ROLL)
+    // Verify Knight CAN be played in MAIN and returns to MAIN after moving robber
     state.players[0].devCards.push({ type: 'knight', boughtTurn: 0 });
+    state.players[0].devCards.push({ type: 'year_of_plenty', boughtTurn: 0 });
     expect(
       getLegalActions(state).some((a) => a.type === 'PLAY_DEV_CARD' && a.card === 'knight'),
-    ).toBe(false);
-    expect(() => applyAction(state, { type: 'PLAY_DEV_CARD', card: 'knight' })).toThrow();
+    ).toBe(true);
 
-    // Also test skipping STEAL when no opponent with >=1 card is on destination hex (in PRE_ROLL)
     const emptyHex = state.board.hexes.find(
       (h) => h.id !== state.robberHexId && h.vertexIds.every((vid) => state.board.vertices[vid].building === null),
     )!;
-    state.phase = 'PRE_ROLL';
     state = applyAction(state, { type: 'PLAY_DEV_CARD', card: 'knight' }).state;
     expect(state.phase).toBe('MOVE_ROBBER');
+    expect(state.devCardPlayedThisTurn).toBe(true);
     state = applyAction(state, { type: 'MOVE_ROBBER', hexId: emptyHex.id }).state;
+    expect(state.phase).toBe('MAIN');
+
+    // Cannot play a second dev card on the same turn after playing Knight in MAIN
+    expect(() =>
+      applyAction(state, {
+        type: 'PLAY_DEV_CARD',
+        card: 'year_of_plenty',
+        resource1: 'ore',
+        resource2: 'ore',
+      }),
+    ).toThrow();
+
+    // Still cannot play a Knight bought on the same turn
+    state.devCardPlayedThisTurn = false;
+    state.players[0].devCards.push({ type: 'knight', boughtTurn: state.turnNumber });
+    expect(() => applyAction(state, { type: 'PLAY_DEV_CARD', card: 'knight' })).toThrow();
+
+    // Also test Knight played in PRE_ROLL returns to PRE_ROLL
+    const anotherEmptyHex = state.board.hexes.find(
+      (h) =>
+        h.id !== state.robberHexId &&
+        h.id !== emptyHex.id &&
+        h.vertexIds.every((vid) => state.board.vertices[vid].building === null),
+    )!;
+    state.phase = 'PRE_ROLL';
+    state.players[0].devCards.push({ type: 'knight', boughtTurn: 0 });
+    state = applyAction(state, { type: 'PLAY_DEV_CARD', card: 'knight' }).state;
+    expect(state.phase).toBe('MOVE_ROBBER');
+    state = applyAction(state, { type: 'MOVE_ROBBER', hexId: anotherEmptyHex.id }).state;
     expect(state.phase).toBe('PRE_ROLL');
   });
 

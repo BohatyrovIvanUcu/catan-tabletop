@@ -475,6 +475,9 @@ export function getLegalActions(state: GameState): GameAction[] {
             .filter((c) => c.type !== 'victory_point' && c.boughtTurn < state.turnNumber)
             .map((c) => c.type),
         );
+        if (playable.has('knight')) {
+          actions.push({ type: 'PLAY_DEV_CARD', card: 'knight' });
+        }
         if (playable.has('road_building')) {
           actions.push({ type: 'PLAY_DEV_CARD', card: 'road_building' });
         }
@@ -1097,10 +1100,12 @@ export function applyAction(
     }
 
     case 'PLAY_DEV_CARD': {
+      const returnPhase: 'PRE_ROLL' | 'MAIN' =
+        next.phase === 'PRE_ROLL' ? 'PRE_ROLL' : 'MAIN';
       if (action.card === 'knight') {
-        if (next.phase !== 'PRE_ROLL') {
+        if (next.phase !== 'PRE_ROLL' && next.phase !== 'MAIN') {
           throw new Error(
-            `Cannot play knight in phase ${next.phase}; knight may only be played before rolling dice`,
+            `Cannot play knight in phase ${next.phase}; knight may only be played on your turn before or after rolling dice`,
           );
         }
       } else if (next.phase !== 'MAIN') {
@@ -1135,7 +1140,7 @@ export function applyAction(
 
         const won = checkActivePlayerVictory(next, events);
         if (!won) {
-          next.robberReturnPhase = 'PRE_ROLL';
+          next.robberReturnPhase = returnPhase;
           next.phase = 'MOVE_ROBBER';
         }
       } else if (action.card === 'road_building') {

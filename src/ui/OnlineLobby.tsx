@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  BookOpen,
   Bot,
   Check,
   Copy,
@@ -26,7 +27,11 @@ import {
 } from './ArtisanPrimitives.tsx';
 import { PLAYER_COLOR_ORDER } from './MainMenu.tsx';
 
-export function OnlineLobby(): React.JSX.Element | null {
+interface OnlineLobbyProps {
+  onOpenRules?: () => void;
+}
+
+export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.Element | null {
   const mpRoom = useGameStore((s) => s.mpRoom);
   const localPlayerId = useGameStore((s) => s.localPlayerId);
   const mpStatus = useGameStore((s) => s.mpStatus);
@@ -414,7 +419,7 @@ export function OnlineLobby(): React.JSX.Element | null {
               {t('lobby.autoFillBotsHint')}
             </p>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={leaveOnlineRoom}
@@ -423,6 +428,19 @@ export function OnlineLobby(): React.JSX.Element | null {
               <LogOut className="h-3.5 w-3.5" />
               <span>{t('lobby.leaveRoom')}</span>
             </button>
+
+            {onOpenRules && (
+              <button
+                type="button"
+                onClick={onOpenRules}
+                aria-label={t('controls.rulesTooltip')}
+                title={t('controls.rulesTooltip')}
+                className="artisan-btn-vellum inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-sm px-3 py-2 font-headline text-title-md font-bold text-ink"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-crimson" />
+                <span>{t('menu.rulesShort')}</span>
+              </button>
+            )}
 
             {isHost ? (
               <button
