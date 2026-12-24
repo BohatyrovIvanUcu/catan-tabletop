@@ -12,12 +12,22 @@ import type {
   VertexNode,
 } from '../engine/types.ts';
 import { useGameStore } from '../store/gameStore.ts';
+import {
+  HARBOR_BOAT_PIVOT_GLTF,
+  WINDMILL_AXIS_GLTF,
+  WINDMILL_PIVOT_GLTF,
+  computeHarborBoatMotion,
+  computeSheepPose,
+  computeWindmillAngle,
+} from './boardAnimationMath.ts';
 import { cloneModelWithMaterials, clonePlayerPiece } from './materials.ts';
+import { createSeaTimeUniform, enhanceSeaFrameModel } from './seaShaders.ts';
 import {
   getHarborBannerTexture,
   getHarborSignTexture,
   getNumberTokenTexture,
 } from './textures.ts';
+import { useBoardAnimationsEnabled } from './useBoardAnimations.ts';
 
 const TERRAIN_MODEL_PATH: Record<TerrainType, string> = {
   lumber: '/models/hex_forest.glb',
@@ -49,24 +59,162 @@ const MENU_PREVIEW_PLAYERS: ReadonlyArray<{
   { id: 3, color: 'white', remainingPieces: { settlement: 5, city: 4, road: 15 } },
 ];
 
+const WINDMILL_AXIS_VEC = new THREE.Vector3(
+  WINDMILL_AXIS_GLTF[0],
+  WINDMILL_AXIS_GLTF[1],
+  WINDMILL_AXIS_GLTF[2],
+).normalize();
+
+const PastureFlock = React.memo(function PastureFlock({
+  hexId,
+  animationsEnabled,
+}: {
+  hexId: number;
+  animationsEnabled: boolean;
+}): React.JSX.Element {
+  const { scene } = useGLTF('/models/sheep.glb');
+  const sheepModels = useMemo(
+    () => [
+      cloneModelWithMaterials(scene, { castShadow: true, receiveShadow: true }),
+      cloneModelWithMaterials(scene, { castShadow: true, receiveShadow: true }),
+      cloneModelWithMaterials(scene, { castShadow: true, receiveShadow: true }),
+    ],
+    [scene],
+  );
+  const refs = useRef<Array<THREE.Group | null>>([null, null, null]);
+  const elapsedRef = useRef(0);
+
+  useLayoutEffect(() => {
+    for (let i = 0; i < 3; i++) {
+      const grp = refs.current[i];
+      if (!grp) continue;
+      const pose = computeSheepPose(hexId, i as 0 | 1 | 2, elapsedRef.current);
+      grp.position.set(pose.x, pose.y, pose.z);
+      grp.rotation.set(0, pose.yaw, -pose.pitch);
+      grp.scale.setScalar(pose.scale);
+    }
+  }, [hexId]);
+
+  useFrame((_, delta) => {
+    if (!animationsEnabled) return;
+    elapsedRef.current += Math.min(delta, 0.05);
+    const t = elapsedRef.current;
+    for (let i = 0; i < 3; i++) {
+      const grp = refs.current[i];
+      if (!grp) continue;
+      const pose = computeSheepPose(hexId, i as 0 | 1 | 2, t);
+      grp.position.set(pose.x, pose.y, pose.z);
+      grp.rotation.set(0, pose.yaw, -pose.pitch);
+      grp.scale.setScalar(pose.scale);
+    }
+  });
+
+  return (
+    <group name="pasture-flock">
+      {sheepModels.map((model, idx) => (
+        <group
+          key={idx}
+          ref={(el) => {
+            refs.current[idx] = el;
+          }}
+        >
+          <primitive object={model} />
+        </group>
+      ))}
+    </group>
+  );
+});
+
+const CoastalSeaMesh = React.memo(function CoastalSeaMesh({
+  animationsEnabled,
+}: {
+  animationsEnabled: boolean;
+}): React.JSX.Element {
+  const { scene: seaScene } = useGLTF('/models/sea_frame.glb');
+  const seaModel = useMemo(
+    () => cloneModelWithMaterials(seaScene, { castShadow: true, receiveShadow: true }),
+    [seaScene],
+  );
+  const timeUniform = useMemo(() => createSeaTimeUniform(), []);
+
+  useEffect(() => {
+    const dispose = enhanceSeaFrameModel(seaModel, timeUniform);
+    return dispose;
+  }, [seaModel, timeUniform]);
+
+  useFrame((_, delta) => {
+    if (!animationsEnabled) return;
+    timeUniform.value += Math.min(delta, 0.05);
+  });
+
+  return <primitive object={seaModel} />;
+});
+
 interface HexTileMeshProps {
   hex: HexTile;
   isHighlighted: boolean;
+  animationsEnabled: boolean;
 }
 
 const HexTileMesh = React.memo(function HexTileMesh({
   hex,
   isHighlighted,
+  animationsEnabled,
 }: HexTileMeshProps): React.JSX.Element {
   const { scene } = useGLTF(TERRAIN_MODEL_PATH[hex.terrain]);
-  const model = useMemo(
-    () => cloneModelWithMaterials(scene, { castShadow: true, receiveShadow: true }),
-    [scene],
-  );
+  const { model, rotorPivot } = useMemo(() => {
+    const cloned = cloneModelWithMaterials(scene, { castShadow: true, receiveShadow: true });
+    let pivot: THREE.Group | null = null;
+
+    if (hex.terrain === 'grain') {
+      const rotorParts: THREE.Object3D[] = [];
+      cloned.traverse((node) => {
+        if (node.name === 'windmill_spars' || node.name === 'windmill_sails') {
+          rotorParts.push(node);
+        }
+      });
+      if (rotorParts.length > 0) {
+        pivot = new THREE.Group();
+        pivot.name = 'windmill_rotor_pivot';
+        pivot.position.set(
+          WINDMILL_PIVOT_GLTF[0],
+          WINDMILL_PIVOT_GLTF[1],
+          WINDMILL_PIVOT_GLTF[2],
+        );
+        for (const part of rotorParts) {
+          part.position.sub(pivot.position);
+          pivot.add(part);
+        }
+        cloned.add(pivot);
+      }
+    } else if (hex.terrain === 'wool') {
+      cloned.traverse((node) => {
+        if (node.name === 'flock_wool' || node.name === 'flock_dark') {
+          node.visible = false;
+        }
+      });
+    }
+
+    return { model: cloned, rotorPivot: pivot };
+  }, [scene, hex.terrain]);
+
+  const elapsedRef = useRef(0);
+
+  useFrame((_, delta) => {
+    if (!animationsEnabled || !rotorPivot) return;
+    elapsedRef.current += Math.min(delta, 0.05);
+    rotorPivot.quaternion.setFromAxisAngle(
+      WINDMILL_AXIS_VEC,
+      computeWindmillAngle(hex.id, elapsedRef.current),
+    );
+  });
 
   return (
     <group position={[hex.x, 0, hex.z]} rotation={[0, 0, 0]}>
       <primitive object={model} />
+      {hex.terrain === 'wool' && (
+        <PastureFlock hexId={hex.id} animationsEnabled={animationsEnabled} />
+      )}
       {isHighlighted && (
         <mesh position={[0, TILE_HEIGHT + 0.008, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 6]}>
           <ringGeometry args={[0.81, 0.92, 6]} />
@@ -131,16 +279,55 @@ const NumberTokenMesh = React.memo(function NumberTokenMesh({
 
 interface HarborPierMeshProps {
   harbor: HarborSpec;
+  animationsEnabled: boolean;
 }
 
 const HarborPierMesh = React.memo(function HarborPierMesh({
   harbor,
+  animationsEnabled,
 }: HarborPierMeshProps): React.JSX.Element {
   const { scene } = useGLTF('/models/harbor_pier.glb');
-  const model = useMemo(
-    () => cloneModelWithMaterials(scene, { castShadow: true, receiveShadow: true }),
-    [scene],
-  );
+  const { model, boatPivot } = useMemo(() => {
+    const cloned = cloneModelWithMaterials(scene, { castShadow: true, receiveShadow: true });
+    const boatParts: THREE.Object3D[] = [];
+    cloned.traverse((node) => {
+      if (
+        node.name === 'boat_hull' ||
+        node.name === 'boat_mast' ||
+        node.name === 'harbor_sail'
+      ) {
+        boatParts.push(node);
+      }
+    });
+
+    let pivot: THREE.Group | null = null;
+    if (boatParts.length > 0) {
+      pivot = new THREE.Group();
+      pivot.name = 'harbor_boat_pivot';
+      pivot.position.set(
+        HARBOR_BOAT_PIVOT_GLTF[0],
+        HARBOR_BOAT_PIVOT_GLTF[1],
+        HARBOR_BOAT_PIVOT_GLTF[2],
+      );
+      for (const part of boatParts) {
+        part.position.sub(pivot.position);
+        pivot.add(part);
+      }
+      cloned.add(pivot);
+    }
+
+    return { model: cloned, boatPivot: pivot };
+  }, [scene]);
+
+  const elapsedRef = useRef(0);
+  useFrame((_, delta) => {
+    if (!animationsEnabled || !boatPivot) return;
+    elapsedRef.current += Math.min(delta, 0.05);
+    const motion = computeHarborBoatMotion(harbor.id, elapsedRef.current);
+    boatPivot.position.y = HARBOR_BOAT_PIVOT_GLTF[1] + motion.dy;
+    boatPivot.rotation.set(motion.pitchX, motion.yawY, motion.rollZ);
+  });
+
   const signTex = useMemo(() => getHarborSignTexture(harbor.type), [harbor.type]);
   const bannerTex = useMemo(() => getHarborBannerTexture(harbor.type), [harbor.type]);
   const rotationY = Math.PI / 2 - harbor.angleRad;
@@ -564,17 +751,13 @@ export function BoardScene(): React.JSX.Element {
   const menuPreviewBoard = useGameStore((s) => s.menuPreviewBoard);
   const diceAnimation = useGameStore((s) => s.diceAnimation);
   const lastPlacedEntity = useGameStore((s) => s.lastPlacedEntity);
+  const animationsEnabled = useBoardAnimationsEnabled();
 
   const { scene: tableScene } = useGLTF('/models/table_surface.glb');
-  const { scene: seaScene } = useGLTF('/models/sea_frame.glb');
 
   const tableModel = useMemo(
     () => cloneModelWithMaterials(tableScene, { castShadow: false, receiveShadow: true }),
     [tableScene],
-  );
-  const seaModel = useMemo(
-    () => cloneModelWithMaterials(seaScene, { castShadow: true, receiveShadow: true }),
-    [seaScene],
   );
 
   const [highlightedSum, setHighlightedSum] = useState<number | null>(null);
@@ -639,13 +822,14 @@ export function BoardScene(): React.JSX.Element {
       <primitive object={tableModel} />
 
       {/* Coastal hexagonal sea frame (water at y = 0.09) */}
-      <primitive object={seaModel} />
+      <CoastalSeaMesh animationsEnabled={animationsEnabled} />
 
       {/* 19 pointy-top terrain diorama hexes */}
       {activeBoard.hexes.map((hex) => (
         <HexTileMesh
           key={hex.id}
           hex={hex}
+          animationsEnabled={animationsEnabled}
           isHighlighted={
             highlightedSum !== null &&
             hex.number === highlightedSum &&
@@ -669,7 +853,11 @@ export function BoardScene(): React.JSX.Element {
 
       {/* 9 coastal harbor piers with upright rate badges */}
       {activeBoard.harbors.map((harbor) => (
-        <HarborPierMesh key={`harbor-${harbor.id}`} harbor={harbor} />
+        <HarborPierMesh
+          key={`harbor-${harbor.id}`}
+          harbor={harbor}
+          animationsEnabled={animationsEnabled}
+        />
       ))}
 
       {/* Placed roads */}

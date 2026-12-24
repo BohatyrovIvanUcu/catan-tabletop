@@ -99,6 +99,15 @@ export interface StealNotice {
   isHumanThief: boolean;
 }
 
+export interface MonopolyNotice {
+  id: number;
+  playerId: number;
+  resource: ResourceType;
+  totalStolen: number;
+  localLostCount: number;
+  isLocalPlayer: boolean;
+}
+
 export interface GameStoreState {
   screen: ScreenMode;
   gameMode: GameMode;
@@ -107,6 +116,7 @@ export interface GameStoreState {
   cameraPreset: CameraPreset;
   botSpeed: BotSpeed;
   uiScale: UiScale;
+  boardAnimations: boolean;
   muted: boolean;
   sfxVolume: number;
   musicVolume: number;
@@ -123,6 +133,7 @@ export interface GameStoreState {
   incomingBotTrade: IncomingBotTrade | null;
   lastPlacedEntity: LastPlacedEntity | null;
   stealNotice: StealNotice | null;
+  monopolyNotice: MonopolyNotice | null;
   turnOrderIntroOpen: boolean;
   nickname: string;
   mpStatus: MpConnectionStatus;
@@ -148,6 +159,7 @@ export interface GameStoreActions {
   setCameraPreset: (preset: CameraPreset) => void;
   setBotSpeed: (speed: BotSpeed) => void;
   setUiScale: (scale: UiScale) => void;
+  setBoardAnimations: (enabled: boolean) => void;
   toggleMute: () => void;
   setSfxVolume: (volume: number) => void;
   setMusicVolume: (volume: number) => void;
@@ -193,6 +205,7 @@ export function selectIsLocalTurn(state: GameStoreState): boolean {
 
 const LOCALE_STORAGE_KEY = 'catan.locale.v1';
 const UI_SCALE_STORAGE_KEY = 'catan.uiScale.v2';
+const BOARD_ANIMATIONS_STORAGE_KEY = 'catan.boardAnimations.v1';
 const EVENT_FEED_LIMIT = 30;
 const BOT_DELAY_1X_MS = 2600;
 const BOT_DELAY_2X_MS = 1300;
@@ -200,6 +213,7 @@ const DICE_SETTLE_1X_MS = 540;
 const DICE_SETTLE_2X_MS = 300;
 const FLOATING_GAIN_TTL_MS = 1600;
 const STEAL_NOTICE_TTL_MS = 3000;
+const MONOPOLY_NOTICE_TTL_MS = 3600;
 
 let activeSaveStore: SaveStore = saveStore;
 let activeSoundEngine: SoundEngine = soundEngine;
@@ -226,12 +240,14 @@ function getOrCreateMpClient(): MultiplayerClient {
 let botTimerId: ReturnType<typeof setTimeout> | null = null;
 let diceTimerId: ReturnType<typeof setTimeout> | null = null;
 let stealNoticeTimerId: ReturnType<typeof setTimeout> | null = null;
+let monopolyNoticeTimerId: ReturnType<typeof setTimeout> | null = null;
 const floatingGainTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
 let rollCounter = 0;
 let gainCounter = 0;
 let placedEntityCounter = 0;
 let stealNoticeCounter = 0;
+let monopolyNoticeCounter = 0;
 
 let turnTradeContext: BotTurnTradeContext = createBotTurnTradeContext();
 let lastTurnKey: string | null = null;
@@ -303,6 +319,37 @@ function persistUiScale(scale: UiScale): void {
   }
 }
 
+function readPersistedBoardAnimations(): boolean {
+  try {
+    if (
+      typeof globalThis !== 'undefined' &&
+      'localStorage' in globalThis &&
+      globalThis.localStorage
+    ) {
+      const saved = globalThis.localStorage.getItem(BOARD_ANIMATIONS_STORAGE_KEY);
+      if (saved === 'true') return true;
+      if (saved === 'false') return false;
+    }
+  } catch {
+    // Ignore restricted localStorage access
+  }
+  return true;
+}
+
+function persistBoardAnimations(enabled: boolean): void {
+  try {
+    if (
+      typeof globalThis !== 'undefined' &&
+      'localStorage' in globalThis &&
+      globalThis.localStorage
+    ) {
+      globalThis.localStorage.setItem(BOARD_ANIMATIONS_STORAGE_KEY, enabled ? 'true' : 'false');
+    }
+  } catch {
+    // Ignore restricted localStorage access
+  }
+}
+
 function clearBotTimer(): void {
   if (botTimerId !== null) {
     clearTimeout(botTimerId);
@@ -319,6 +366,10 @@ function clearTransientTimers(): void {
   if (stealNoticeTimerId !== null) {
     clearTimeout(stealNoticeTimerId);
     stealNoticeTimerId = null;
+  }
+  if (monopolyNoticeTimerId !== null) {
+    clearTimeout(monopolyNoticeTimerId);
+    monopolyNoticeTimerId = null;
   }
   for (const timer of floatingGainTimers.values()) {
     clearTimeout(timer);
@@ -431,6 +482,11 @@ function playEventSounds(events: GameEvent[]): void {
       case 'CARD_STOLEN':
         activeSoundEngine.play('cardSteal');
         break;
+      case 'DEV_CARD_PLAYED':
+        if (ev.card === 'monopoly') {
+          activeSoundEngine.play((ev.stolenFromTotal ?? 0) > 0 ? 'cardSteal' : 'cardRustle');
+        }
+        break;
       case 'AWARD_CHANGED':
         activeSoundEngine.play('awardGain');
         break;
@@ -517,6 +573,7 @@ function applyTransitionEffects(
   | 'eventFeed'
   | 'lastPlacedEntity'
   | 'stealNotice'
+  | 'monopolyNotice'
 > {
   playEventSounds(events);
 
@@ -524,6 +581,7 @@ function applyTransitionEffects(
   let nextFloatingGains = prevStore.floatingGains;
   let nextLastPlaced = prevStore.lastPlacedEntity;
   let nextStealNotice = prevStore.stealNotice;
+  let nextMonopolyNotice = prevStore.monopolyNotice;
 
   const addedGainIds: number[] = [];
 
@@ -592,6 +650,31 @@ function applyTransitionEffects(
             : curr,
         );
       }, STEAL_NOTICE_TTL_MS);
+    } else if (ev.type === 'DEV_CARD_PLAYED' && ev.card === 'monopoly' && ev.resource) {
+      const noticeId = ++monopolyNoticeCounter;
+      const isLocalPlayer = ev.playerId === viewerId;
+      const prevOwned = prevStore.gameState?.players[viewerId]?.resources[ev.resource] ?? 0;
+      const nextOwned = nextState.players[viewerId]?.resources[ev.resource] ?? 0;
+      const localLostCount = isLocalPlayer ? 0 : Math.max(0, prevOwned - nextOwned);
+      nextMonopolyNotice = {
+        id: noticeId,
+        playerId: ev.playerId,
+        resource: ev.resource,
+        totalStolen: ev.stolenFromTotal ?? 0,
+        localLostCount,
+        isLocalPlayer,
+      };
+      if (monopolyNoticeTimerId !== null) {
+        clearTimeout(monopolyNoticeTimerId);
+      }
+      monopolyNoticeTimerId = setTimeout(() => {
+        monopolyNoticeTimerId = null;
+        useGameStore.setState((curr) =>
+          curr.monopolyNotice && curr.monopolyNotice.id === noticeId
+            ? { monopolyNotice: null }
+            : curr,
+        );
+      }, MONOPOLY_NOTICE_TTL_MS);
     }
   }
 
@@ -612,6 +695,7 @@ function applyTransitionEffects(
     eventFeed: computeEventFeed(nextState, viewerId),
     lastPlacedEntity: nextLastPlaced,
     stealNotice: nextStealNotice,
+    monopolyNotice: nextMonopolyNotice,
   };
 }
 
@@ -652,6 +736,7 @@ function createInitialStoreState(): GameStoreState {
     cameraPreset: 'table45',
     botSpeed: 1,
     uiScale: readPersistedUiScale(),
+    boardAnimations: readPersistedBoardAnimations(),
     muted: activeSoundEngine.isMuted(),
     sfxVolume: activeSoundEngine.getSfxVolume(),
     musicVolume: activeSoundEngine.getMusicVolume(),
@@ -668,6 +753,7 @@ function createInitialStoreState(): GameStoreState {
     incomingBotTrade: null,
     lastPlacedEntity: null,
     stealNotice: null,
+    monopolyNotice: null,
     turnOrderIntroOpen: false,
     nickname: loadSavedNickname(),
     mpStatus: 'disconnected',
@@ -684,6 +770,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   async initApp(): Promise<void> {
     const locale = readPersistedLocale();
     const uiScale = readPersistedUiScale();
+    const boardAnimations = readPersistedBoardAnimations();
     const muted = activeSoundEngine.isMuted();
     const sfxVolume = activeSoundEngine.getSfxVolume();
     const musicVolume = activeSoundEngine.getMusicVolume();
@@ -696,6 +783,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     set({
       locale,
       uiScale,
+      boardAnimations,
       muted,
       sfxVolume,
       musicVolume,
@@ -734,6 +822,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       incomingBotTrade: null,
       lastPlacedEntity: null,
       stealNotice: null,
+      monopolyNotice: null,
       hasSavedMatch: true,
       turnOrderIntroOpen: (initialState.turnOrderRolls?.length ?? 0) > 0,
     });
@@ -784,6 +873,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       incomingBotTrade: null,
       lastPlacedEntity: null,
       stealNotice: null,
+      monopolyNotice: null,
       hasSavedMatch: true,
       turnOrderIntroOpen: false,
     });
@@ -811,6 +901,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       botResponses: {},
       incomingBotTrade: null,
       stealNotice: null,
+      monopolyNotice: null,
       turnOrderIntroOpen: false,
     });
   },
@@ -1074,6 +1165,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
   setUiScale(scale: UiScale): void {
     persistUiScale(scale);
     set({ uiScale: scale });
+  },
+
+  setBoardAnimations(enabled: boolean): void {
+    persistBoardAnimations(enabled);
+    set({ boardAnimations: enabled });
   },
 
   toggleMute(): void {
@@ -1342,6 +1438,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       incomingBotTrade: null,
       lastPlacedEntity: null,
       stealNotice: null,
+      monopolyNotice: null,
       turnOrderIntroOpen: false,
     });
   },
@@ -1392,6 +1489,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
             eventFeed: [],
             tradeModalOpen: false,
             stealNotice: null,
+            monopolyNotice: null,
             turnOrderIntroOpen: false,
           });
           break;
@@ -1451,6 +1549,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
             savedMpSession: null,
             gameState: null,
             mpError: key,
+            monopolyNotice: null,
             tradeModalOpen: false,
             turnOrderIntroOpen: false,
           });
@@ -1478,6 +1577,7 @@ export function resetGameStore(deps: GameStoreDeps = {}): void {
   gainCounter = 0;
   placedEntityCounter = 0;
   stealNoticeCounter = 0;
+  monopolyNoticeCounter = 0;
 
   activeSaveStore = deps.saveStore ?? saveStore;
   activeSoundEngine = deps.soundEngine ?? soundEngine;

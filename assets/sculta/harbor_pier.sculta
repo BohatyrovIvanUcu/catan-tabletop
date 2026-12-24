@@ -67,8 +67,11 @@ _quay_pilings = [
 _mast = cyl(0.013, 0.39, segs=12, z0=0.13) | move(0.35, -0.56, 0)
 _boom = cyl(0.008, 0.20, segs=10) | rot(90, 0, -18) | move(0.38, -0.48, 0.20)
 
-harbor_pilings = union([_left_stringers, _right_stringers] + _quay_pilings + [_mast, _boom])
+harbor_pilings = union([_left_stringers, _right_stringers] + _quay_pilings)
   | mat("harbor_pilings", color=(0.34, 0.24, 0.16), metallic=0.02, roughness=0.80)
+
+boat_mast = union([_mast, _boom])
+  | mat("boat_mast", color=(0.34, 0.24, 0.16), metallic=0.02, roughness=0.80)
 
 # Sculpted curved sailboat hull moored alongside quay
 _hull_outer = loft([
@@ -81,8 +84,11 @@ _hull_inner = loft([
 ], segs=16)
 _hull = (_hull_outer | cut(_hull_inner)) | rot(0, 0, -18) | move(0.35, -0.56, 0)
 
-harbor_wood = union([_left_deck, _right_deck] + _quay_planks + [_quay_curb_l, _quay_curb_r, _quay_curb_front, _hull])
+harbor_wood = union([_left_deck, _right_deck] + _quay_planks + [_quay_curb_l, _quay_curb_r, _quay_curb_front])
   | mat("harbor_wood", color=(0.64, 0.45, 0.26), metallic=0.02, roughness=0.66)
+
+boat_hull = _hull
+  | mat("boat_hull", color=(0.64, 0.45, 0.26), metallic=0.02, roughness=0.66)
 
 # Flat circular harbor sign pedestal on the central quay (top center: x=0, y_sculta=-0.48, z_sculta=0.195)
 _pedestal_base = cyl(0.126, 0.032, segs=32, z0=0.138) | move(0, -0.48, 0)

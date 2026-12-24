@@ -20,7 +20,7 @@ import type {
   DevCardType,
   ResourceType,
 } from '../engine/types.ts';
-import { BUILDING_COSTS, RESOURCE_TYPES } from '../engine/types.ts';
+import { BUILDING_COSTS, PIECE_LIMITS, RESOURCE_TYPES } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
 import {
@@ -194,6 +194,7 @@ export function HandAndActions({
   const interactionMode = useGameStore((s) => s.interactionMode);
   const tradeModalOpen = useGameStore((s) => s.tradeModalOpen);
   const stealNotice = useGameStore((s) => s.stealNotice);
+  const monopolyNotice = useGameStore((s) => s.monopolyNotice);
   const dispatchHumanAction = useGameStore((s) => s.dispatchHumanAction);
   const setInteractionMode = useGameStore((s) => s.setInteractionMode);
   const setTradeModalOpen = useGameStore((s) => s.setTradeModalOpen);
@@ -252,6 +253,10 @@ export function HandAndActions({
   const canRollDice = legalActions.some((a) => a.type === 'ROLL_DICE');
   const canEndTurn = legalActions.some((a) => a.type === 'END_TURN');
   const canTrade = isHumanTurn && gameState.phase === 'MAIN';
+  const roadLimitReached = human.remainingPieces.road <= 0;
+  const settlementLimitReached = human.remainingPieces.settlement <= 0;
+  const cityLimitReached = human.remainingPieces.city <= 0;
+  const devDeckEmpty = (gameState.devDeckCount ?? gameState.devDeck.length) <= 0;
 
   const canPlayCardType = (cardType: DevCardType): boolean => {
     if (cardType === 'victory_point') return false;
@@ -496,7 +501,10 @@ export function HandAndActions({
                   const count = human.resources[res];
                   const meta = RESOURCE_CARD_META[res];
                   const isStealHighlighted = Boolean(
-                    stealNotice?.isHumanThief && stealNotice.resource === res,
+                    (stealNotice?.isHumanThief && stealNotice.resource === res) ||
+                      (monopolyNotice?.isLocalPlayer &&
+                        monopolyNotice.totalStolen > 0 &&
+                        monopolyNotice.resource === res),
                   );
                   return (
                     <div
@@ -746,6 +754,13 @@ export function HandAndActions({
                   costNode: (
                     <ResourceBundlePills bundle={BUILDING_COSTS.road} locale={locale} />
                   ),
+                  limitBadge: roadLimitReached ? t('build.limitBadge') : undefined,
+                  limitHint: roadLimitReached
+                    ? t('build.limitReachedHint', {
+                        built: PIECE_LIMITS.road,
+                        max: PIECE_LIMITS.road,
+                      })
+                    : undefined,
                   available: canBuildRoad,
                   active: isManualBuildActive && interactionMode === 'build_road',
                   onSelect: () => toggleBuildMode('build_road'),
@@ -760,6 +775,13 @@ export function HandAndActions({
                       locale={locale}
                     />
                   ),
+                  limitBadge: settlementLimitReached ? t('build.limitBadge') : undefined,
+                  limitHint: settlementLimitReached
+                    ? t('build.limitReachedHint', {
+                        built: PIECE_LIMITS.settlement,
+                        max: PIECE_LIMITS.settlement,
+                      })
+                    : undefined,
                   available: canBuildSettlement,
                   active: isManualBuildActive && interactionMode === 'build_settlement',
                   onSelect: () => toggleBuildMode('build_settlement'),
@@ -771,6 +793,13 @@ export function HandAndActions({
                   costNode: (
                     <ResourceBundlePills bundle={BUILDING_COSTS.city} locale={locale} />
                   ),
+                  limitBadge: cityLimitReached ? t('build.limitBadge') : undefined,
+                  limitHint: cityLimitReached
+                    ? t('build.limitReachedHint', {
+                        built: PIECE_LIMITS.city,
+                        max: PIECE_LIMITS.city,
+                      })
+                    : undefined,
                   available: canBuildCity,
                   active: isManualBuildActive && interactionMode === 'build_city',
                   onSelect: () => toggleBuildMode('build_city'),
@@ -785,6 +814,8 @@ export function HandAndActions({
                       locale={locale}
                     />
                   ),
+                  limitBadge: devDeckEmpty ? t('build.deckEmptyBadge') : undefined,
+                  limitHint: devDeckEmpty ? t('build.deckEmptyHint') : undefined,
                   available: canBuyDevCard,
                   active: false,
                   onSelect: () => {

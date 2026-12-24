@@ -747,6 +747,106 @@ describe('useGameStore', () => {
     expect(useGameStore.getState().stealNotice).toBeNull();
   });
 
+  it('shows monopolyNotice for local and opponent Monopoly plays and auto-clears after 3600ms', () => {
+    const base = advanceThroughSetup(makeConfig({ seed: 809 }));
+    const localMonoState: GameState = {
+      ...base,
+      phase: 'MAIN',
+      currentPlayerIndex: 0,
+      turnNumber: 3,
+      devCardPlayedThisTurn: false,
+      players: base.players.map((p) => {
+        if (p.id === 0) {
+          return {
+            ...p,
+            resources: { lumber: 1, brick: 0, wool: 0, grain: 0, ore: 0 },
+            devCards: [{ type: 'monopoly', boughtTurn: 1 }],
+          };
+        }
+        if (p.id === 1) {
+          return { ...p, resources: { lumber: 2, brick: 0, wool: 0, grain: 0, ore: 0 } };
+        }
+        if (p.id === 2) {
+          return { ...p, resources: { lumber: 1, brick: 0, wool: 0, grain: 0, ore: 0 } };
+        }
+        return { ...p, resources: { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 } };
+      }),
+    };
+
+    useGameStore.setState({ screen: 'playing', gameState: localMonoState, localPlayerId: 0 });
+    useGameStore.getState().dispatchHumanAction({
+      type: 'PLAY_DEV_CARD',
+      card: 'monopoly',
+      resource: 'lumber',
+    });
+
+    expect(useGameStore.getState().monopolyNotice).toMatchObject({
+      playerId: 0,
+      resource: 'lumber',
+      totalStolen: 3,
+      localLostCount: 0,
+      isLocalPlayer: true,
+    });
+    expect(spySound.played).toContain('cardSteal');
+
+    vi.advanceTimersByTime(3600);
+    expect(useGameStore.getState().monopolyNotice).toBeNull();
+
+    // Opponent caster case via ROOM_STATE event delivery
+    const afterOpponentMono: GameState = {
+      ...localMonoState,
+      currentPlayerIndex: 1,
+      players: localMonoState.players.map((p) => {
+        if (p.id === 0) {
+          return { ...p, resources: { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 } };
+        }
+        if (p.id === 1) {
+          return { ...p, resources: { lumber: 3, brick: 0, wool: 0, grain: 0, ore: 0 } };
+        }
+        return p;
+      }),
+    };
+    useGameStore.setState({ screen: 'playing', gameState: localMonoState, localPlayerId: 0 });
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: {
+        roomCode: 'ABCDEF',
+        status: 'playing',
+        hostSeatIndex: 0,
+        settings: {
+          playerCount: 4,
+          mapPreset: 'classic',
+          botDifficulty: 'medium',
+          botSpeed: 1,
+        },
+        seats: [],
+      },
+      gameState: afterOpponentMono,
+      events: [
+        {
+          type: 'DEV_CARD_PLAYED',
+          playerId: 1,
+          card: 'monopoly',
+          resource: 'lumber',
+          stolenFromTotal: 2,
+        },
+      ],
+      activeTrade: null,
+      seq: 1,
+    });
+
+    expect(useGameStore.getState().monopolyNotice).toMatchObject({
+      playerId: 1,
+      resource: 'lumber',
+      totalStolen: 2,
+      localLostCount: 1,
+      isLocalPlayer: false,
+    });
+
+    vi.advanceTimersByTime(3600);
+    expect(useGameStore.getState().monopolyNotice).toBeNull();
+  });
+
   it('pauses bot timers while turnOrderIntroOpen is true and resumes once dismissed', () => {
     // Pick a seed where a bot (not human 0) wins the opening turn-order roll
     let botFirstSeed = 1;

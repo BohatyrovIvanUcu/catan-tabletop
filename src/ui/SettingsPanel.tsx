@@ -6,6 +6,7 @@ import {
   Maximize2,
   Minimize2,
   Scaling,
+  Waves,
 } from 'lucide-react';
 import { translate, type I18nKey } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
@@ -25,9 +26,11 @@ export function SettingsPanel({
   const cameraPreset = useGameStore((s) => s.cameraPreset);
   const botSpeed = useGameStore((s) => s.botSpeed);
   const uiScale = useGameStore((s) => s.uiScale);
+  const boardAnimations = useGameStore((s) => s.boardAnimations);
   const setCameraPreset = useGameStore((s) => s.setCameraPreset);
   const setBotSpeed = useGameStore((s) => s.setBotSpeed);
   const setUiScale = useGameStore((s) => s.setUiScale);
+  const setBoardAnimations = useGameStore((s) => s.setBoardAnimations);
   const setLocale = useGameStore((s) => s.setLocale);
 
   const t = (key: I18nKey) => translate(locale, key);
@@ -82,6 +85,23 @@ export function SettingsPanel({
           options={[
             { value: 1 as const, label: t('controls.speed1x') },
             { value: 2 as const, label: t('controls.speed2x') },
+          ]}
+        />
+      </div>
+
+      {/* Living board 3D animations */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-2 font-body text-label-sm font-bold text-ink">
+          <Waves className="h-3.5 w-3.5 shrink-0 text-ink-soft" />
+          <span>{t('controls.boardAnimations')}</span>
+        </span>
+        <BrassSegmentedControl
+          ariaLabel={t('controls.boardAnimations')}
+          value={boardAnimations ? 'on' : 'off'}
+          onChange={(v) => setBoardAnimations(v === 'on')}
+          options={[
+            { value: 'on', label: t('controls.on') },
+            { value: 'off', label: t('controls.off') },
           ]}
         />
       </div>

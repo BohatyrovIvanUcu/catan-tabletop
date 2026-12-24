@@ -54,9 +54,12 @@ windmill_roof = cone(0.092, 0.008, 0.100, segs=12, z0=0.404)
 windmill_timber = [
   box(0.046, 0.028, 0.076, z0=0.178) | move(0, -0.094, 0),
   cyl(0.018, 0.060, segs=8, axis=y) | move(0, -0.100, 0.365),
+] | rot(0, 0, _wm_yaw) | move(_wm_x, _wm_y, 0) | mat("fields_timber", color=(0.45, 0.29, 0.17), roughness=0.86)
+
+windmill_spars = [
   box(0.30, 0.012, 0.014) | rot(0, 22, 0) | move(0, -0.120, 0.365),
   box(0.014, 0.012, 0.30) | rot(0, 22, 0) | move(0, -0.120, 0.365),
-] | rot(0, 0, _wm_yaw) | move(_wm_x, _wm_y, 0) | mat("fields_timber", color=(0.45, 0.29, 0.17), roughness=0.86)
+] | rot(0, 0, _wm_yaw) | move(_wm_x, _wm_y, 0) | mat("fields_spars", color=(0.45, 0.29, 0.17), roughness=0.86)
 
 windmill_sails = [
   box(0.108, 0.007, 0.042) | move(0.092, 0, 0.022),

@@ -1,0 +1,20 @@
+# Standalone animated pasture sheep centered at (0, 0, 0), resting at z0 = 0, facing +X
+# Matches the sculpted cream sheep from hex_pasture.sculta
+
+sheep_wool = union([
+  icosphere(0.048, subdiv=1) | scale(1.25, 0.95, 0.95) | move(0, 0, 0.062),
+  icosphere(0.034, subdiv=1) | move(-0.024, 0.018, 0.072),
+  icosphere(0.034, subdiv=1) | move(0.022, -0.018, 0.070),
+  icosphere(0.028, subdiv=1) | move(-0.038, 0, 0.066),
+]) | mat("sheep_wool", color=(0.96, 0.94, 0.89), roughness=0.90)
+
+sheep_dark = union([
+  # Head + 2 floppy ears + 4 legs
+  sphere(0.024, segs=10, rings=6) | scale(1.2, 0.9, 0.9) | move(0.060, 0, 0.070),
+  box(0.012, 0.024, 0.008) | rot(25, 0, 0) | move(0.052, 0.024, 0.074),
+  box(0.012, 0.024, 0.008) | rot(-25, 0, 0) | move(0.052, -0.024, 0.074),
+  cyl(0.008, 0.042, segs=6, z0=0) | move(0.026, 0.018, 0),
+  cyl(0.008, 0.042, segs=6, z0=0) | move(0.026, -0.018, 0),
+  cyl(0.008, 0.042, segs=6, z0=0) | move(-0.026, 0.018, 0),
+  cyl(0.008, 0.042, segs=6, z0=0) | move(-0.026, -0.018, 0),
+]) | mat("sheep_charcoal", color=(0.20, 0.19, 0.18), roughness=0.82)

@@ -38,7 +38,7 @@ import {
   RESOURCE_SQUARE_COLORS,
 } from './ArtisanPrimitives.tsx';
 import { RESOURCE_CARD_META, ResourceBundlePills } from './HandAndActions.tsx';
-import { ResourceBadgeIcon, ResourceCardFace } from './ResourceCardArt.tsx';
+import { DevCardFace, ResourceBadgeIcon, ResourceCardFace } from './ResourceCardArt.tsx';
 import {
   createMatchSeed,
   getPlayerDisplayName,
@@ -74,6 +74,7 @@ export function GameOverlays({
   const mpRoom = useGameStore((s) => s.mpRoom);
   const locale = useGameStore((s) => s.locale);
   const stealNotice = useGameStore((s) => s.stealNotice);
+  const monopolyNotice = useGameStore((s) => s.monopolyNotice);
   const dispatchHumanAction = useGameStore((s) => s.dispatchHumanAction);
   const startNewGame = useGameStore((s) => s.startNewGame);
   const returnToMenu = useGameStore((s) => s.returnToMenu);
@@ -338,62 +339,146 @@ export function GameOverlays({
 
   return (
     <>
-      {/* Animated Steal Card Toast Banner */}
-      {stealNotice !== null && (() => {
-        const otherPlayerId = stealNotice.isHumanThief
-          ? stealNotice.victimId
-          : stealNotice.thiefId;
-        const otherPlayer = gameState.players[otherPlayerId];
-        const otherName = otherPlayer
-          ? getPlayerDisplayName(otherPlayer, locale, localPlayerId, gameMode)
-          : '';
-        const resLabel = t(`resource.${stealNotice.resource}`);
+      {/* Animated Toast Banners (Steal & Monopoly) */}
+      {(stealNotice !== null || monopolyNotice !== null) && (
+        <div className="pointer-events-none fixed left-1/2 top-24 z-30 flex -translate-x-1/2 flex-col items-center gap-2">
+          {stealNotice !== null && (() => {
+            const otherPlayerId = stealNotice.isHumanThief
+              ? stealNotice.victimId
+              : stealNotice.thiefId;
+            const otherPlayer = gameState.players[otherPlayerId];
+            const otherName = otherPlayer
+              ? getPlayerDisplayName(otherPlayer, locale, localPlayerId, gameMode)
+              : '';
+            const resLabel = t(`resource.${stealNotice.resource}`);
 
-        return (
-          <div
-            key={stealNotice.id}
-            role="status"
-            aria-live="polite"
-            className="pointer-events-none fixed left-1/2 top-24 z-30 -translate-x-1/2"
-          >
-            <ArtisanPanel
-              activeRing={stealNotice.isHumanThief}
-              outerClassName="animate-steal-ping"
-              innerClassName="flex items-center gap-3 px-3.5 py-2.5"
-            >
-              <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-sm border-2 border-gold shadow-md">
-                <ResourceCardFace resource={stealNotice.resource} className="h-full w-full" />
+            return (
+              <div
+                key={`steal-${stealNotice.id}`}
+                role="status"
+                aria-live="polite"
+              >
+                <ArtisanPanel
+                  activeRing={stealNotice.isHumanThief}
+                  outerClassName="animate-steal-ping"
+                  innerClassName="flex items-center gap-3 px-3.5 py-2.5"
+                >
+                  <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-sm border-2 border-gold shadow-md">
+                    <ResourceCardFace resource={stealNotice.resource} className="h-full w-full" />
+                  </div>
+                  <div className="min-w-0 pr-1">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`rounded-sm border px-1.5 py-0.5 font-mono text-label-sm font-bold tabular-nums ${
+                          stealNotice.isHumanThief
+                            ? 'border-gold/60 bg-forest text-gold-bright'
+                            : 'border-gold-bright/70 bg-crimson text-vellum'
+                        }`}
+                      >
+                        {stealNotice.isHumanThief ? '+1' : '−1'}
+                      </span>
+                      <span className="font-headline text-title-md font-bold text-ink">
+                        {resLabel}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center gap-1.5 font-body text-[0.611rem] font-bold text-ink-soft">
+                      {otherPlayer && (
+                        <HeraldicShield color={otherPlayer.color} className="h-3.5 w-3" />
+                      )}
+                      <span>
+                        {stealNotice.isHumanThief
+                          ? t('steal.gainedBanner', { player: otherName })
+                          : t('steal.lostBanner', { player: otherName })}
+                      </span>
+                    </div>
+                  </div>
+                </ArtisanPanel>
               </div>
-              <div className="min-w-0 pr-1">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={`rounded-sm border px-1.5 py-0.5 font-mono text-label-sm font-bold tabular-nums ${
-                      stealNotice.isHumanThief
-                        ? 'border-gold/60 bg-forest text-gold-bright'
-                        : 'border-gold-bright/70 bg-crimson text-vellum'
-                    }`}
-                  >
-                    {stealNotice.isHumanThief ? '+1' : '−1'}
-                  </span>
-                  <span className="font-headline text-title-md font-bold text-ink">
-                    {resLabel}
-                  </span>
-                </div>
-                <div className="mt-1 flex items-center gap-1.5 font-body text-[0.611rem] font-bold text-ink-soft">
-                  {otherPlayer && (
-                    <HeraldicShield color={otherPlayer.color} className="h-3.5 w-3" />
-                  )}
-                  <span>
-                    {stealNotice.isHumanThief
-                      ? t('steal.gainedBanner', { player: otherName })
-                      : t('steal.lostBanner', { player: otherName })}
-                  </span>
-                </div>
+            );
+          })()}
+
+          {monopolyNotice !== null && (() => {
+            const caster = gameState.players[monopolyNotice.playerId];
+            const casterName = caster
+              ? getPlayerDisplayName(caster, locale, localPlayerId, gameMode)
+              : '';
+            const resLabel = t(`resource.${monopolyNotice.resource}`);
+            const isLocal = monopolyNotice.isLocalPlayer;
+            const lost = monopolyNotice.localLostCount;
+            const total = monopolyNotice.totalStolen;
+
+            const deltaText = isLocal
+              ? `+${total}`
+              : lost > 0
+                ? `−${lost}`
+                : `${total}`;
+            const deltaClass = isLocal
+              ? 'border-gold/60 bg-forest text-gold-bright'
+              : lost > 0
+                ? 'border-gold-bright/70 bg-crimson text-vellum'
+                : 'border-gold/55 bg-vellum-deep text-ink';
+
+            const subText = isLocal
+              ? total > 0
+                ? t('monopoly.gainedTotal', { count: total })
+                : t('monopoly.noneAvailable')
+              : lost > 0
+                ? t('monopoly.youLost', { count: lost, total })
+                : t('monopoly.youSafe', { total });
+
+            return (
+              <div
+                key={`monopoly-${monopolyNotice.id}`}
+                role="status"
+                aria-live="polite"
+              >
+                <ArtisanPanel
+                  activeRing={isLocal && total > 0}
+                  outerClassName="animate-steal-ping"
+                  innerClassName="flex items-center gap-3.5 px-3.5 py-2.5"
+                >
+                  <div className="relative flex h-14 w-[4.4rem] shrink-0 items-center">
+                    <div className="h-14 w-11 -rotate-6 overflow-hidden rounded-sm border-2 border-gold/85 shadow-md">
+                      <DevCardFace type="monopoly" className="h-full w-full" />
+                    </div>
+                    <div className="-ml-4 h-14 w-11 rotate-3 overflow-hidden rounded-sm border-2 border-gold shadow-lg">
+                      <ResourceCardFace
+                        resource={monopolyNotice.resource}
+                        className="h-full w-full"
+                      />
+                    </div>
+                  </div>
+                  <div className="min-w-0 pr-1">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`rounded-sm border px-1.5 py-0.5 font-mono text-label-sm font-bold tabular-nums ${deltaClass}`}
+                      >
+                        {deltaText}
+                      </span>
+                      <span className="font-headline text-title-md font-bold text-ink">
+                        {resLabel}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center gap-1.5 font-body text-[0.611rem] font-bold text-ink-soft">
+                      {caster && (
+                        <HeraldicShield color={caster.color} className="h-3.5 w-3" />
+                      )}
+                      <span>
+                        {isLocal
+                          ? t('monopoly.playedByYou')
+                          : t('monopoly.playedByOther', { player: casterName })}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 font-body text-[0.583rem] font-semibold text-ink-soft/90">
+                      {subText}
+                    </div>
+                  </div>
+                </ArtisanPanel>
               </div>
-            </ArtisanPanel>
-          </div>
-        );
-      })()}
+            );
+          })()}
+        </div>
+      )}
 
       {/* DISCARD Modal */}
       {humanPendingDiscard && (

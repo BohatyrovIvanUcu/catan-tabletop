@@ -11,6 +11,8 @@ export interface RadialBuildItem {
   label: string;
   costText: string;
   costNode?: React.ReactNode;
+  limitBadge?: string;
+  limitHint?: string;
   available: boolean;
   active: boolean;
   onSelect: () => void;
@@ -187,8 +189,12 @@ export function BuildRadialMenu({
               <span className="font-headline text-[0.75rem] font-bold text-ink">
                 {hoveredItem.label}:
               </span>
-              {hoveredItem.costNode ?? (
-                <span className="font-semibold text-ink-soft">{hoveredItem.costText}</span>
+              {hoveredItem.limitHint && !hoveredItem.active ? (
+                <span className="font-bold text-crimson">{hoveredItem.limitHint}</span>
+              ) : (
+                hoveredItem.costNode ?? (
+                  <span className="font-semibold text-ink-soft">{hoveredItem.costText}</span>
+                )
               )}
             </ArtisanPanel>
           )}
@@ -231,6 +237,9 @@ export function BuildRadialMenu({
               if (item.active) {
                 fill = '#263F32';
                 stroke = '#E8BE6B';
+              } else if (item.limitBadge) {
+                fill = '#DDD0B8';
+                stroke = 'rgba(140, 35, 29, 0.35)';
               } else if (item.available && isHovered) {
                 fill = '#EFE0C4';
                 stroke = sec.id === 'dev_card' ? '#8C231D' : '#E8BE6B';
@@ -312,28 +321,34 @@ export function BuildRadialMenu({
                 <span className="mt-1 w-full truncate font-headline text-[0.722rem] font-bold leading-tight tracking-tight">
                   {item.label}
                 </span>
-                <div className="mt-1 flex items-center justify-center gap-[0.1rem]">
-                  {costDots.map((res, idx) => {
-                    const theme = RESOURCE_VISUAL_THEMES[res];
-                    return (
-                      <span
-                        key={`${res}-${idx}`}
-                        className={`inline-flex h-[0.86rem] w-[0.86rem] shrink-0 items-center justify-center overflow-hidden rounded-[2px] border shadow-2xs ${
-                          item.active
-                            ? 'border-gold-bright/90'
-                            : item.available
-                              ? 'border-ink/75'
-                              : 'border-ink/35 opacity-60'
-                        }`}
-                        style={{
-                          background: `linear-gradient(135deg, ${theme.bgFrom}, ${theme.bgTo})`,
-                        }}
-                      >
-                        <ResourceEmblemSvg resource={res} className="h-[92%] w-[92%]" />
-                      </span>
-                    );
-                  })}
-                </div>
+                {item.limitBadge && !item.active ? (
+                  <span className="mt-1 rounded-sm border border-crimson/55 bg-crimson/14 px-1.5 py-[1px] font-body text-[0.556rem] font-extrabold leading-tight tracking-[0.03em] text-crimson uppercase">
+                    {item.limitBadge}
+                  </span>
+                ) : (
+                  <div className="mt-1 flex items-center justify-center gap-[0.1rem]">
+                    {costDots.map((res, idx) => {
+                      const theme = RESOURCE_VISUAL_THEMES[res];
+                      return (
+                        <span
+                          key={`${res}-${idx}`}
+                          className={`inline-flex h-[0.86rem] w-[0.86rem] shrink-0 items-center justify-center overflow-hidden rounded-[2px] border shadow-2xs ${
+                            item.active
+                              ? 'border-gold-bright/90'
+                              : item.available
+                                ? 'border-ink/75'
+                                : 'border-ink/35 opacity-60'
+                          }`}
+                          style={{
+                            background: `linear-gradient(135deg, ${theme.bgFrom}, ${theme.bgTo})`,
+                          }}
+                        >
+                          <ResourceEmblemSvg resource={res} className="h-[92%] w-[92%]" />
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             );
           })}

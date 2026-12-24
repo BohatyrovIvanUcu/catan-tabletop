@@ -136,16 +136,9 @@ _foam_bays = [
   lobe(0.46, 0.24, 0.096, ang, bx + nx * 0.06, by + ny * 0.06)
   for (bx, by, nx, ny, ang) in _harbor_bays
 ]
-_wave_arcs = [
-  lobe(0.24, 0.035, 0.095, ang, bx + nx * 0.44, by + ny * 0.44)
-  for (bx, by, nx, ny, ang) in _free_bays
-] + [
-  lobe(0.20, 0.030, 0.095, ang, mx + nx * 0.34, my + ny * 0.34)
-  for (i, mx, my, nx, ny, ang) in _c_edges
-]
 _foam_islets = [cyl(r + 0.085, 0.096, segs=14, z0=0, at=(ix, iy, 0)) for (ix, iy, r) in _islets]
 
-sea_foam = union(_foam_base + _foam_c + _foam_h + _foam_bays + _wave_arcs + _foam_islets)
+sea_foam = union(_foam_base + _foam_c + _foam_h + _foam_bays + _foam_islets)
   | intersect(_rim_clip)
   | cut(_hex_cut, at=_centers)
   | mat("sea_foam", color=(0.93, 0.96, 0.98), metallic=0.0, roughness=0.62)

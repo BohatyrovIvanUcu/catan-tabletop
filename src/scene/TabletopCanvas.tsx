@@ -24,6 +24,7 @@ const ALL_MODEL_PATHS = [
   '/models/robber.glb',
   '/models/die.glb',
   '/models/player_tray.glb',
+  '/models/sheep.glb',
 ] as const;
 
 for (const modelPath of ALL_MODEL_PATHS) {
