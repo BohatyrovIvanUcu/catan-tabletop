@@ -1134,4 +1134,62 @@ describe('online multiplayer store mode', () => {
       seatIndex: 1,
     });
   });
+
+  it('keeps savedMpSession when leaving a finished online match and clears it when leaving lobby', () => {
+    useGameStore.getState().applyServerMessage({
+      type: 'WELCOME',
+      roomCode: 'K7M4XP',
+      seatIndex: 1,
+      playerToken: 'tok-finished-1',
+    });
+
+    const authoritative = createInitialState({
+      mapPreset: 'classic',
+      seed: 109,
+      players: [
+        { name: 'Іван', color: 'red', isHuman: true, difficulty: 'medium' },
+        { name: 'Саша', color: 'blue', isHuman: true, difficulty: 'medium' },
+        { name: 'Bot 1', color: 'orange', isHuman: false, difficulty: 'medium' },
+      ],
+    });
+    authoritative.phase = 'GAME_OVER';
+    authoritative.winnerId = 0;
+
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: makeRoomSnapshot('finished'),
+      gameState: sanitizeGameStateForViewer(authoritative, 1),
+      activeTrade: null,
+      events: [],
+      seq: 2,
+    });
+
+    useGameStore.getState().leaveOnlineRoom();
+    expect(useGameStore.getState().screen).toBe('menu');
+    expect(useGameStore.getState().savedMpSession).toMatchObject({
+      roomCode: 'K7M4XP',
+      playerToken: 'tok-finished-1',
+      seatIndex: 1,
+    });
+
+    // Leaving from lobby clears savedMpSession
+    useGameStore.getState().applyServerMessage({
+      type: 'WELCOME',
+      roomCode: 'K7M4XP',
+      seatIndex: 1,
+      playerToken: 'tok-lobby-1',
+    });
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: makeRoomSnapshot('lobby'),
+      gameState: null,
+      activeTrade: null,
+      events: [],
+      seq: 3,
+    });
+
+    useGameStore.getState().leaveOnlineRoom();
+    expect(useGameStore.getState().screen).toBe('menu');
+    expect(useGameStore.getState().savedMpSession).toBeNull();
+  });
 });

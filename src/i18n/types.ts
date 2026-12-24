@@ -343,6 +343,7 @@ export type I18nKey =
   | 'mp.disableBotTakeover'
   | 'mp.leaveMatchNote'
   | 'mp.returnToLobby'
+  | 'mp.waitingHostRematch'
   | 'mp.err.ROOM_NOT_FOUND'
   | 'mp.err.ROOM_FULL'
   | 'mp.err.MATCH_ALREADY_STARTED'

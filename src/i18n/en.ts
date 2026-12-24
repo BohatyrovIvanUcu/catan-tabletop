@@ -339,6 +339,7 @@ export const en: I18nDictionary = {
   'mp.disableBotTakeover': 'Return to player',
   'mp.leaveMatchNote': 'Leaving mid-match lets an AI bot play your seat until you rejoin.',
   'mp.returnToLobby': 'Return to Lobby (Rematch)',
+  'mp.waitingHostRematch': 'Waiting for host to return to lobby…',
   'mp.err.ROOM_NOT_FOUND': 'No room found with that code.',
   'mp.err.ROOM_FULL': 'This room is already full.',
   'mp.err.MATCH_ALREADY_STARTED': 'The match in this room has already started.',

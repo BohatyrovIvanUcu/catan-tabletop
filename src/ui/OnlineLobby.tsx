@@ -96,6 +96,14 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
 
   const isHost = mpRoom.hostSeatIndex === localPlayerId;
   const visibleSeats = mpRoom.seats.slice(0, mpRoom.settings.playerCount);
+  const botNumbers = new Map<number, number>();
+  let botCounter = 0;
+  for (const s of visibleSeats) {
+    if (s.kind === 'bot') {
+      botCounter += 1;
+      botNumbers.set(s.seatIndex, botCounter);
+    }
+  }
   const hasEmptySeats = visibleSeats.some((s) => s.kind === 'empty');
   const humanColorsTakenByOthers = new Set(
     visibleSeats
@@ -197,7 +205,9 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
                       {seat.kind === 'human'
                         ? seat.nickname
                         : seat.kind === 'bot'
-                          ? t('hud.botName', { index: seat.seatIndex + 1 })
+                          ? t('hud.botName', {
+                              index: botNumbers.get(seat.seatIndex) ?? seat.seatIndex + 1,
+                            })
                           : t('lobby.emptySeat')}
                     </span>
                     {isSelf && (

@@ -386,7 +386,7 @@ export function GameOverlays({
                     <span>{t('victory.mainMenu')}</span>
                   </button>
                   {gameMode === 'online' ? (
-                    isOnlineHost && (
+                    isOnlineHost ? (
                       <button
                         type="button"
                         onClick={returnOnlineToLobby}
@@ -395,6 +395,10 @@ export function GameOverlays({
                         <RotateCcw className="h-4 w-4" />
                         <span>{t('mp.returnToLobby')}</span>
                       </button>
+                    ) : (
+                      <span className="inline-flex items-center rounded-sm border border-gold/55 bg-vellum-deep/80 px-3 py-2 font-body text-label-sm font-bold text-ink-soft">
+                        {t('mp.waitingHostRematch')}
+                      </span>
                     )
                   ) : (
                     <button

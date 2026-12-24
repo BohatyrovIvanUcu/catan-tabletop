@@ -339,6 +339,7 @@ export const ua: I18nDictionary = {
   'mp.disableBotTakeover': 'Повернути гравцю',
   'mp.leaveMatchNote': 'Якщо вийти посеред партії, ваше місце тимчасово займе бот.',
   'mp.returnToLobby': 'Повернутися в лобі (реванш)',
+  'mp.waitingHostRematch': 'Очікуємо реваншу від хоста…',
   'mp.err.ROOM_NOT_FOUND': 'Кімнату з таким кодом не знайдено.',
   'mp.err.ROOM_FULL': 'У кімнаті вже немає вільних місць.',
   'mp.err.MATCH_ALREADY_STARTED': 'Партія в цій кімнаті вже розпочалась.',

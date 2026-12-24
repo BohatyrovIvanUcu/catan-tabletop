@@ -687,4 +687,94 @@ describe('RoomController', () => {
     });
     expect(ctrl.getSeatForConn('c1')).toBeNull();
   });
+
+  it('numbers bot seats sequentially across TOGGLE_SEAT_BOT, START_GAME, and RETURN_TO_LOBBY', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+    ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'John' });
+    ctrl.handleMessage('c2', { type: 'HELLO', nickname: 'Іван' });
+
+    // Toggle seats 2 and 3 to bots -> should be "Bot 1" and "Bot 2", NOT "Bot 2"/"Bot 3" or "Bot 3"/"Bot 4"
+    ctrl.handleMessage('c1', { type: 'TOGGLE_SEAT_BOT', seatIndex: 2, mode: 'bot' });
+    ctrl.handleMessage('c1', { type: 'TOGGLE_SEAT_BOT', seatIndex: 3, mode: 'bot' });
+    let snap = ctrl.buildPublicRoomSnapshot();
+    expect(snap.seats[2].nickname).toBe('Bot 1');
+    expect(snap.seats[3].nickname).toBe('Bot 2');
+
+    // Clear seat 2 -> remaining bot in seat 3 renumbers to "Bot 1"
+    ctrl.handleMessage('c1', { type: 'TOGGLE_SEAT_BOT', seatIndex: 2, mode: 'empty' });
+    snap = ctrl.buildPublicRoomSnapshot();
+    expect(snap.seats[2].kind).toBe('empty');
+    expect(snap.seats[3].nickname).toBe('Bot 1');
+
+    // Re-add seat 2 as bot and start game -> matches lobby numbering
+    ctrl.handleMessage('c1', { type: 'TOGGLE_SEAT_BOT', seatIndex: 2, mode: 'bot' });
+    ctrl.handleMessage('c1', { type: 'START_GAME' });
+    const gs = ctrl.getPersistedState().gameState!;
+    expect(gs.players[2].name).toBe('Bot 1');
+    expect(gs.players[3].name).toBe('Bot 2');
+
+    // Finish and return to lobby -> bot names remain sequential
+    gs.phase = 'GAME_OVER';
+    gs.winnerId = 0;
+    ctrl.getPersistedState().status = 'finished';
+    ctrl.handleMessage('c1', { type: 'RETURN_TO_LOBBY' });
+    snap = ctrl.buildPublicRoomSnapshot();
+    expect(snap.seats[2].nickname).toBe('Bot 1');
+    expect(snap.seats[3].nickname).toBe('Bot 2');
+  });
+
+  it('vacates disconnected human seats on RETURN_TO_LOBBY and prevents duplicate lobby seats without token', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+    ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'John' });
+    ctrl.handleMessage('c2', { type: 'HELLO', nickname: 'Іван' });
+    ctrl.handleMessage('c1', { type: 'START_GAME' });
+
+    const gs = ctrl.getPersistedState().gameState!;
+    gs.phase = 'GAME_OVER';
+    gs.winnerId = 0;
+    ctrl.getPersistedState().status = 'finished';
+
+    // Guest leaves after match finished; host returns room to lobby
+    ctrl.handleMessage('c2', { type: 'LEAVE_ROOM' });
+    ctrl.handleMessage('c1', { type: 'RETURN_TO_LOBBY' });
+
+    let snap = ctrl.buildPublicRoomSnapshot();
+    expect(snap.seats[0].kind).toBe('human');
+    expect(snap.seats[1].kind).toBe('empty');
+    expect(ctrl.getPersistedState().seats[1].playerToken).toBeNull();
+
+    // Guest rejoins lobby without a token -> occupies only 1 human seat
+    ctrl.handleMessage('c2-rejoin', { type: 'HELLO', nickname: 'Іван' });
+    snap = ctrl.buildPublicRoomSnapshot();
+    const ivanSeats = snap.seats.filter((s) => s.kind === 'human' && s.nickname === 'Іван');
+    expect(ivanSeats).toHaveLength(1);
+    expect(ivanSeats[0].seatIndex).toBe(1);
+    expect(ivanSeats[0].connected).toBe(true);
+    expect(snap.seats[2].nickname).toBe('Bot 1');
+    expect(snap.seats[3].nickname).toBe('Bot 2');
+  });
+
+  it('reclaims disconnected human seat by matching nickname (case-insensitive) in lobby without token', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('K7M4XP', null, clock);
+    ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'John' });
+    ctrl.handleMessage('c2', { type: 'HELLO', nickname: 'Іван' });
+
+    // Guest disconnects in lobby (no LEAVE_ROOM)
+    ctrl.handleDisconnect('c2');
+    expect(ctrl.buildPublicRoomSnapshot().seats[1].connected).toBe(false);
+
+    // Guest rejoins without token and different casing -> reclaims seat 1 instead of duplicating
+    const rejoinEffects = ctrl.handleMessage('c2-new', { type: 'HELLO', nickname: 'іван' });
+    const w = findWelcome(rejoinEffects, 'c2-new');
+    expect(w.seatIndex).toBe(1);
+
+    const snap = ctrl.buildPublicRoomSnapshot();
+    const humanSeats = snap.seats.filter((s) => s.kind === 'human');
+    expect(humanSeats).toHaveLength(2);
+    expect(snap.seats[1].connected).toBe(true);
+    expect(snap.seats[2].kind).toBe('empty');
+  });
 });

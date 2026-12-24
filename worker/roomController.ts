@@ -287,6 +287,16 @@ export class RoomController {
     return seat.kind === 'bot' || seat.botTakeover;
   }
 
+  private syncBotNicknames(): void {
+    let botIndex = 1;
+    for (const seat of this.state.seats) {
+      if (seat.kind === 'bot') {
+        seat.nickname = `Bot ${botIndex}`;
+        botIndex += 1;
+      }
+    }
+  }
+
   private hasConnectedHuman(): boolean {
     return this.state.seats.some((s) => s.kind === 'human' && s.connected);
   }
@@ -612,7 +622,19 @@ export class RoomController {
     }
 
     const hadHumans = this.state.seats.some((s) => s.kind === 'human');
-    let target = this.state.seats.find((s) => s.kind === 'empty');
+    const normalizedNick = sanitizeNickname(rawNickname, '');
+    let target =
+      normalizedNick.length > 0
+        ? this.state.seats.find(
+            (s) =>
+              s.kind === 'human' &&
+              !s.connected &&
+              s.nickname.toLowerCase() === normalizedNick.toLowerCase(),
+          )
+        : undefined;
+    if (!target) {
+      target = this.state.seats.find((s) => s.kind === 'empty');
+    }
     if (!target) {
       target = this.state.seats.find((s) => s.kind === 'bot');
     }
@@ -637,6 +659,7 @@ export class RoomController {
     target.playerToken = newToken;
     target.connected = true;
     target.botTakeover = false;
+    this.syncBotNicknames();
 
     if (!hadHumans) {
       this.state.hostSeatIndex = target.seatIndex;
@@ -693,6 +716,7 @@ export class RoomController {
         });
       }
       this.state.settings.playerCount = msg.playerCount;
+      this.syncBotNicknames();
     }
 
     if (msg.mapPreset !== undefined) {
@@ -747,7 +771,8 @@ export class RoomController {
       return this.reject(connId, 'Cannot toggle a human seat');
     }
     target.kind = mode;
-    target.nickname = mode === 'bot' ? `Bot ${targetSeatIndex}` : '';
+    target.nickname = '';
+    this.syncBotNicknames();
     this.touch();
     return [{ kind: 'PERSIST' }, { kind: 'BROADCAST_STATE', events: [] }];
   }
@@ -1145,7 +1170,13 @@ export class RoomController {
     this.state.botTurnReadyAt = null;
     for (const seat of this.state.seats) {
       seat.botTakeover = false;
+      if (seat.kind === 'human' && !seat.connected) {
+        seat.kind = 'empty';
+        seat.nickname = '';
+        seat.playerToken = null;
+      }
     }
+    this.syncBotNicknames();
     this.migrateHostIfNeeded();
     this.touch();
     return [{ kind: 'PERSIST' }, { kind: 'BROADCAST_STATE', events: [] }];

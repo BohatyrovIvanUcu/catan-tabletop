@@ -1408,7 +1408,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   leaveOnlineRoom(): void {
-    const keepSessionForRejoin = get().mpRoom?.status === 'playing';
+    const roomStatus = get().mpRoom?.status;
+    const keepSessionForRejoin =
+      roomStatus === 'playing' || roomStatus === 'finished';
     const retainedSession = keepSessionForRejoin
       ? (get().savedMpSession ?? loadMpSession())
       : null;
