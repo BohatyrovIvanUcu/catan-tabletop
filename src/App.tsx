@@ -24,6 +24,7 @@ export function App(): React.JSX.Element {
   const locale = useGameStore((s) => s.locale);
   const uiScale = useGameStore((s) => s.uiScale);
   const gameState = useGameStore((s) => s.gameState);
+  const localPlayerId = useGameStore((s) => s.localPlayerId);
   const interactionMode = useGameStore((s) => s.interactionMode);
   const tradeModalOpen = useGameStore((s) => s.tradeModalOpen);
   const initApp = useGameStore((s) => s.initApp);
@@ -34,11 +35,20 @@ export function App(): React.JSX.Element {
     'year_of_plenty' | 'monopoly' | null
   >(null);
   const [pauseMenuOpen, setPauseMenuOpen] = useState(false);
+  const [discardCollapsed, setDiscardCollapsed] = useState(false);
+  const [victoryCollapsed, setVictoryCollapsed] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [initialRoomCode, setInitialRoomCode] = useState<string | null>(() =>
     typeof window !== 'undefined' ? readRoomCodeFromSearch(window.location.search) : null,
   );
+
+  const humanPendingDiscard = Boolean(
+    gameState &&
+      gameState.phase === 'DISCARD' &&
+      gameState.pendingDiscardPlayerIds.includes(localPlayerId),
+  );
+  const isGameOver = gameState?.phase === 'GAME_OVER';
 
   const handleConsumeInitialRoomCode = useCallback(() => {
     setInitialRoomCode(null);
@@ -90,8 +100,22 @@ export function App(): React.JSX.Element {
     if (screen !== 'playing') {
       setActiveDevModal(null);
       setPauseMenuOpen(false);
+      setDiscardCollapsed(false);
+      setVictoryCollapsed(false);
     }
   }, [screen]);
+
+  useEffect(() => {
+    if (!humanPendingDiscard) {
+      setDiscardCollapsed(false);
+    }
+  }, [humanPendingDiscard]);
+
+  useEffect(() => {
+    if (!isGameOver) {
+      setVictoryCollapsed(false);
+    }
+  }, [isGameOver]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -105,6 +129,11 @@ export function App(): React.JSX.Element {
 
       if (rulesOpen) return;
 
+      if (pauseMenuOpen) {
+        setPauseMenuOpen(false);
+        return;
+      }
+
       if (activeDevModal !== null) {
         setActiveDevModal(null);
         return;
@@ -115,6 +144,16 @@ export function App(): React.JSX.Element {
         return;
       }
 
+      if (humanPendingDiscard && !discardCollapsed) {
+        setDiscardCollapsed(true);
+        return;
+      }
+
+      if (isGameOver && !victoryCollapsed) {
+        setVictoryCollapsed(true);
+        return;
+      }
+
       if (
         gameState?.phase === 'MAIN' &&
         (interactionMode === 'build_road' ||
@@ -122,11 +161,6 @@ export function App(): React.JSX.Element {
           interactionMode === 'build_city')
       ) {
         setInteractionMode('idle');
-        return;
-      }
-
-      if (pauseMenuOpen) {
-        setPauseMenuOpen(false);
         return;
       }
 
@@ -141,6 +175,10 @@ export function App(): React.JSX.Element {
     rulesOpen,
     activeDevModal,
     tradeModalOpen,
+    humanPendingDiscard,
+    discardCollapsed,
+    isGameOver,
+    victoryCollapsed,
     gameState,
     interactionMode,
     pauseMenuOpen,
@@ -191,6 +229,10 @@ export function App(): React.JSX.Element {
             onCloseDevModal={() => setActiveDevModal(null)}
             pauseMenuOpen={pauseMenuOpen}
             onClosePauseMenu={() => setPauseMenuOpen(false)}
+            discardCollapsed={discardCollapsed}
+            onSetDiscardCollapsed={setDiscardCollapsed}
+            victoryCollapsed={victoryCollapsed}
+            onSetVictoryCollapsed={setVictoryCollapsed}
             onOpenRules={() => {
               setPauseMenuOpen(false);
               setRulesOpen(true);

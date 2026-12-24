@@ -185,6 +185,9 @@ export const en: I18nDictionary = {
   'discard.prompt': 'You hold more than 7 cards. Select {count} card(s) to discard.',
   'discard.progress': 'Selected: {selected} / {required}',
   'discard.confirm': 'Discard Cards',
+  'discard.collapse': 'Minimize',
+  'discard.collapseTooltip': 'Minimize to inspect the board',
+  'discard.expand': 'Expand',
   'steal.title': 'Steal Resource',
   'steal.prompt': 'Choose an opponent to draw 1 random card from:',
   'steal.cardsInHand': '{count} cards in hand',
@@ -297,6 +300,8 @@ export const en: I18nDictionary = {
   'victory.statTotalVp': 'Total VP',
   'victory.playAgain': 'Play Again',
   'victory.mainMenu': 'Main Menu',
+  'victory.viewBoard': 'Inspect Board',
+  'victory.showSummary': 'Summary',
 
   // Multiplayer menu, lobby & online HUD
   'menu.modeOffline': 'Offline',

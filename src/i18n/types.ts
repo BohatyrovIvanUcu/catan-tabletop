@@ -187,6 +187,9 @@ export type I18nKey =
   | 'discard.prompt'
   | 'discard.progress'
   | 'discard.confirm'
+  | 'discard.collapse'
+  | 'discard.collapseTooltip'
+  | 'discard.expand'
   | 'steal.title'
   | 'steal.prompt'
   | 'steal.cardsInHand'
@@ -301,6 +304,8 @@ export type I18nKey =
   | 'victory.statTotalVp'
   | 'victory.playAgain'
   | 'victory.mainMenu'
+  | 'victory.viewBoard'
+  | 'victory.showSummary'
 
   // Multiplayer menu, lobby & online HUD
   | 'menu.modeOffline'

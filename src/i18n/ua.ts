@@ -185,6 +185,9 @@ export const ua: I18nDictionary = {
   'discard.prompt': 'У вас понад 7 карт. Оберіть {count} карт(и) для скидання.',
   'discard.progress': 'Обрано: {selected} / {required}',
   'discard.confirm': 'Скинути карти',
+  'discard.collapse': 'Згорнути',
+  'discard.collapseTooltip': 'Згорнути вікно, щоб оглянути карту',
+  'discard.expand': 'Розгорнути',
   'steal.title': 'Крадіжка ресурсу',
   'steal.prompt': 'Оберіть суперника, у якого витягнути 1 випадкову карту:',
   'steal.cardsInHand': '{count} карт у руці',
@@ -297,6 +300,8 @@ export const ua: I18nDictionary = {
   'victory.statTotalVp': 'Усього ПО',
   'victory.playAgain': 'Зіграти ще раз',
   'victory.mainMenu': 'До головного меню',
+  'victory.viewBoard': 'Оглянути поле',
+  'victory.showSummary': 'Підсумки',
 
   // Multiplayer menu, lobby & online HUD
   'menu.modeOffline': 'Офлайн',

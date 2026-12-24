@@ -7,7 +7,10 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
+  Eye,
   Home,
+  Maximize2,
+  Minimize2,
   Minus,
   Plus,
   RotateCcw,
@@ -50,6 +53,10 @@ interface GameOverlaysProps {
   onCloseDevModal: () => void;
   pauseMenuOpen: boolean;
   onClosePauseMenu: () => void;
+  discardCollapsed: boolean;
+  onSetDiscardCollapsed: (collapsed: boolean) => void;
+  victoryCollapsed: boolean;
+  onSetVictoryCollapsed: (collapsed: boolean) => void;
   onOpenRules: () => void;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
@@ -64,6 +71,10 @@ export function GameOverlays({
   onCloseDevModal,
   pauseMenuOpen,
   onClosePauseMenu,
+  discardCollapsed,
+  onSetDiscardCollapsed,
+  victoryCollapsed,
+  onSetVictoryCollapsed,
   onOpenRules,
   isFullscreen,
   onToggleFullscreen,
@@ -145,187 +156,39 @@ export function GameOverlays({
     });
   };
 
-  // 1. Victory Summary (GAME_OVER)
-  if (gameState.phase === 'GAME_OVER') {
-    const winnerId = gameState.winnerId ?? gameState.currentPlayerIndex;
-    const winner = gameState.players[winnerId];
-    const winnerStyle = PLAYER_COLOR_STYLES[winner.color];
-    const winnerTotalVp = getTotalVP(gameState, winner.id);
-
-    const playerStats = gameState.players.map((p) => {
-      let settlements = 0;
-      let cities = 0;
-      for (const v of gameState.board.vertices) {
-        if (v.building?.playerId === p.id) {
-          if (v.building.kind === 'city') cities += 1;
-          else settlements += 1;
-        }
-      }
-      const vpCards = p.devCards.filter((c) => c.type === 'victory_point').length;
-      return {
-        player: p,
-        settlements,
-        cities,
-        roadLength: gameState.longestRoadLengths[p.id] ?? 0,
-        knights: p.playedKnights,
-        vpCards,
-        hasLongestRoad: gameState.longestRoadHolder === p.id,
-        hasLargestArmy: gameState.largestArmyHolder === p.id,
-        totalVp: getTotalVP(gameState, p.id),
-      };
-    });
-
-    return (
-      <div className="fixed inset-0 z-40 flex items-center justify-center bg-walnut/65 p-4 backdrop-blur-[2px]">
-        <ArtisanPanel
-          as="section"
-          aria-label={t('victory.title')}
-          outerClassName="animate-soft-in w-full max-w-2xl"
-          innerClassName="artisan-scroll max-h-[90vh] overflow-y-auto p-6 sm:p-7"
-        >
-          <div className="flex flex-col items-center text-center">
-            <div
-              className="flex h-14 w-14 items-center justify-center rounded-sm border-2 border-gold bg-forest shadow-md"
-              style={{
-                boxShadow: `inset 0 0 0 2px ${winnerStyle.softBg}, 0 6px 14px rgba(18,12,8,0.34)`,
-              }}
-            >
-              <Trophy className="h-7 w-7 text-gold-bright" />
-            </div>
-            <h2 className="mt-3 font-headline text-headline-lg font-bold text-ink">
-              {t('victory.title')}
-            </h2>
-            <p className="mt-1 font-body text-body-md font-bold text-ink-soft">
-              {t('victory.winnerBanner', {
-                player: getPlayerDisplayName(winner, locale, localPlayerId, gameMode),
-                count: winnerTotalVp,
-              })}
-            </p>
-            <div className="mt-2 rounded-sm border border-gold/60 bg-forest px-3 py-1 font-mono text-label-sm font-bold text-gold-bright tabular-nums">
-              {t('victory.statTurns')}: {gameState.turnNumber}
-            </div>
-          </div>
-
-          <GoldDivider className="my-4" />
-
-          <div>
-            <h3 className="mb-2 font-headline text-[0.75rem] font-bold tracking-[0.06em] text-crimson uppercase">
-              {t('victory.statsTitle')}
-            </h3>
-            <div className="artisan-scroll overflow-x-auto rounded-sm border border-gold/60 bg-vellum-deep/65">
-              <table className="w-full text-left font-body text-label-sm">
-                <thead>
-                  <tr className="border-b border-gold/50 bg-forest text-vellum">
-                    <th className="px-3 py-2 font-headline font-bold" />
-                    <th className="px-2 py-2 text-center font-bold">
-                      {t('victory.statSettlements')}
-                    </th>
-                    <th className="px-2 py-2 text-center font-bold">
-                      {t('victory.statCities')}
-                    </th>
-                    <th className="px-2 py-2 text-center font-bold">
-                      {t('victory.statRoads')}
-                    </th>
-                    <th className="px-2 py-2 text-center font-bold">
-                      {t('victory.statKnights')}
-                    </th>
-                    <th className="px-2 py-2 text-center font-bold">
-                      {t('victory.statVpCards')}
-                    </th>
-                    <th className="px-2 py-2 text-center font-bold">
-                      {t('victory.statLongestRoad')}
-                    </th>
-                    <th className="px-2 py-2 text-center font-bold">
-                      {t('victory.statLargestArmy')}
-                    </th>
-                    <th className="px-3 py-2 text-right font-bold text-gold-bright">
-                      {t('victory.statTotalVp')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gold/35">
-                  {playerStats.map((row) => {
-                    const isWinner = row.player.id === winner.id;
-                    return (
-                      <tr
-                        key={row.player.id}
-                        className={isWinner ? 'bg-gold/20 font-bold' : ''}
-                      >
-                        <td className="px-3 py-2.5">
-                          <div className="flex items-center gap-2">
-                            <HeraldicShield color={row.player.color} className="h-4.5 w-4" />
-                            <span className="font-headline text-title-md font-bold text-ink">
-                              {getPlayerDisplayName(row.player, locale, localPlayerId, gameMode)}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-2 py-2.5 text-center font-mono tabular-nums">
-                          {row.settlements}
-                        </td>
-                        <td className="px-2 py-2.5 text-center font-mono tabular-nums">
-                          {row.cities}
-                        </td>
-                        <td className="px-2 py-2.5 text-center font-mono tabular-nums">
-                          {row.roadLength}
-                        </td>
-                        <td className="px-2 py-2.5 text-center font-mono tabular-nums">
-                          {row.knights}
-                        </td>
-                        <td className="px-2 py-2.5 text-center font-mono tabular-nums">
-                          {row.vpCards}
-                        </td>
-                        <td className="px-2 py-2.5 text-center font-mono tabular-nums">
-                          {row.hasLongestRoad ? '+2' : '—'}
-                        </td>
-                        <td className="px-2 py-2.5 text-center font-mono tabular-nums">
-                          {row.hasLargestArmy ? '+2' : '—'}
-                        </td>
-                        <td className="px-3 py-2.5 text-right font-mono text-mono-num font-bold text-ink tabular-nums">
-                          {row.totalVp}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="mt-5 flex flex-wrap justify-end gap-3">
-            <button
-              type="button"
-              onClick={gameMode === 'online' ? leaveOnlineRoom : returnToMenu}
-              className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-2 rounded-sm px-4 py-2 font-headline text-title-md font-bold"
-            >
-              <Home className="h-4 w-4" />
-              <span>{t('victory.mainMenu')}</span>
-            </button>
-            {gameMode === 'online' ? (
-              isOnlineHost && (
-                <button
-                  type="button"
-                  onClick={returnOnlineToLobby}
-                  className="artisan-btn-crimson inline-flex cursor-pointer items-center gap-2 rounded-sm px-5 py-2 font-headline text-title-md font-bold"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  <span>{t('mp.returnToLobby')}</span>
-                </button>
-              )
-            ) : (
-              <button
-                type="button"
-                onClick={handleRestartSameConfig}
-                className="artisan-btn-crimson inline-flex cursor-pointer items-center gap-2 rounded-sm px-5 py-2 font-headline text-title-md font-bold"
-              >
-                <RotateCcw className="h-4 w-4" />
-                <span>{t('victory.playAgain')}</span>
-              </button>
-            )}
-          </div>
-        </ArtisanPanel>
-      </div>
-    );
-  }
+  // 1. Victory Summary data (GAME_OVER)
+  const isGameOver = gameState.phase === 'GAME_OVER';
+  const victoryData = isGameOver
+    ? (() => {
+        const winnerId = gameState.winnerId ?? gameState.currentPlayerIndex;
+        const winner = gameState.players[winnerId];
+        const winnerStyle = PLAYER_COLOR_STYLES[winner.color];
+        const winnerTotalVp = getTotalVP(gameState, winner.id);
+        const playerStats = gameState.players.map((p) => {
+          let settlements = 0;
+          let cities = 0;
+          for (const v of gameState.board.vertices) {
+            if (v.building?.playerId === p.id) {
+              if (v.building.kind === 'city') cities += 1;
+              else settlements += 1;
+            }
+          }
+          const vpCards = p.devCards.filter((c) => c.type === 'victory_point').length;
+          return {
+            player: p,
+            settlements,
+            cities,
+            roadLength: gameState.longestRoadLengths[p.id] ?? 0,
+            knights: p.playedKnights,
+            vpCards,
+            hasLongestRoad: gameState.longestRoadHolder === p.id,
+            hasLargestArmy: gameState.largestArmyHolder === p.id,
+            totalVp: getTotalVP(gameState, p.id),
+          };
+        });
+        return { winner, winnerStyle, winnerTotalVp, playerStats };
+      })()
+    : null;
 
   // 2. Discard-on-7 Modal
   const requiredDiscard = Math.floor(getTotalResourceCount(human.resources) / 2);
@@ -339,8 +202,218 @@ export function GameOverlays({
 
   return (
     <>
+      {/* 1. Victory Summary (GAME_OVER) */}
+      {victoryData &&
+        (victoryCollapsed ? (
+          <div className="pointer-events-none fixed left-1/2 top-[5.4rem] z-30 flex -translate-x-1/2 justify-center px-3 sm:top-[5.75rem]">
+            <ArtisanPanel
+              as="aside"
+              aria-label={t('victory.title')}
+              outerClassName="animate-soft-in pointer-events-auto max-w-[calc(100vw-2rem)]"
+              innerClassName="flex flex-wrap items-center justify-center gap-2.5 px-3.5 py-2"
+            >
+              <div className="flex items-center gap-2">
+                <Trophy className="h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
+                <HeraldicShield color={victoryData.winner.color} className="h-4 w-3.5" />
+                <span className="font-headline text-title-md font-bold text-ink">
+                  {getPlayerDisplayName(
+                    victoryData.winner,
+                    locale,
+                    localPlayerId,
+                    gameMode,
+                  )}
+                </span>
+                <span className="rounded-sm border border-gold/60 bg-forest px-1.5 py-0.5 font-mono text-label-sm font-bold text-gold-bright tabular-nums">
+                  {t('hud.vpShort', { count: victoryData.winnerTotalVp })}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSetVictoryCollapsed(false)}
+                className="artisan-btn-crimson inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1 font-headline text-title-md font-bold"
+              >
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('victory.showSummary')}</span>
+              </button>
+            </ArtisanPanel>
+          </div>
+        ) : (
+          <div
+            className="fixed inset-0 z-40 flex items-center justify-center bg-walnut/65 p-4 backdrop-blur-[2px]"
+            onClick={() => onSetVictoryCollapsed(true)}
+          >
+            <ArtisanPanel
+              as="section"
+              aria-label={t('victory.title')}
+              onClick={(e) => e.stopPropagation()}
+              outerClassName="animate-soft-in w-full max-w-2xl"
+              innerClassName="artisan-scroll max-h-[90vh] overflow-y-auto p-6 sm:p-7"
+            >
+              <div className="flex flex-col items-center text-center">
+                <div
+                  className="flex h-14 w-14 items-center justify-center rounded-sm border-2 border-gold bg-forest shadow-md"
+                  style={{
+                    boxShadow: `inset 0 0 0 2px ${victoryData.winnerStyle.softBg}, 0 6px 14px rgba(18,12,8,0.34)`,
+                  }}
+                >
+                  <Trophy className="h-7 w-7 text-gold-bright" />
+                </div>
+                <h2 className="mt-3 font-headline text-headline-lg font-bold text-ink">
+                  {t('victory.title')}
+                </h2>
+                <p className="mt-1 font-body text-body-md font-bold text-ink-soft">
+                  {t('victory.winnerBanner', {
+                    player: getPlayerDisplayName(
+                      victoryData.winner,
+                      locale,
+                      localPlayerId,
+                      gameMode,
+                    ),
+                    count: victoryData.winnerTotalVp,
+                  })}
+                </p>
+                <div className="mt-2 rounded-sm border border-gold/60 bg-forest px-3 py-1 font-mono text-label-sm font-bold text-gold-bright tabular-nums">
+                  {t('victory.statTurns')}: {gameState.turnNumber}
+                </div>
+              </div>
+
+              <GoldDivider className="my-4" />
+
+              <div>
+                <h3 className="mb-2 font-headline text-[0.75rem] font-bold tracking-[0.06em] text-crimson uppercase">
+                  {t('victory.statsTitle')}
+                </h3>
+                <div className="artisan-scroll overflow-x-auto rounded-sm border border-gold/60 bg-vellum-deep/65">
+                  <table className="w-full text-left font-body text-label-sm">
+                    <thead>
+                      <tr className="border-b border-gold/50 bg-forest text-vellum">
+                        <th className="px-3 py-2 font-headline font-bold" />
+                        <th className="px-2 py-2 text-center font-bold">
+                          {t('victory.statSettlements')}
+                        </th>
+                        <th className="px-2 py-2 text-center font-bold">
+                          {t('victory.statCities')}
+                        </th>
+                        <th className="px-2 py-2 text-center font-bold">
+                          {t('victory.statRoads')}
+                        </th>
+                        <th className="px-2 py-2 text-center font-bold">
+                          {t('victory.statKnights')}
+                        </th>
+                        <th className="px-2 py-2 text-center font-bold">
+                          {t('victory.statVpCards')}
+                        </th>
+                        <th className="px-2 py-2 text-center font-bold">
+                          {t('victory.statLongestRoad')}
+                        </th>
+                        <th className="px-2 py-2 text-center font-bold">
+                          {t('victory.statLargestArmy')}
+                        </th>
+                        <th className="px-3 py-2 text-right font-bold text-gold-bright">
+                          {t('victory.statTotalVp')}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gold/35">
+                      {victoryData.playerStats.map((row) => {
+                        const isWinner = row.player.id === victoryData.winner.id;
+                        return (
+                          <tr
+                            key={row.player.id}
+                            className={isWinner ? 'bg-gold/20 font-bold' : ''}
+                          >
+                            <td className="px-3 py-2.5">
+                              <div className="flex items-center gap-2">
+                                <HeraldicShield color={row.player.color} className="h-4.5 w-4" />
+                                <span className="font-headline text-title-md font-bold text-ink">
+                                  {getPlayerDisplayName(
+                                    row.player,
+                                    locale,
+                                    localPlayerId,
+                                    gameMode,
+                                  )}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-2 py-2.5 text-center font-mono tabular-nums">
+                              {row.settlements}
+                            </td>
+                            <td className="px-2 py-2.5 text-center font-mono tabular-nums">
+                              {row.cities}
+                            </td>
+                            <td className="px-2 py-2.5 text-center font-mono tabular-nums">
+                              {row.roadLength}
+                            </td>
+                            <td className="px-2 py-2.5 text-center font-mono tabular-nums">
+                              {row.knights}
+                            </td>
+                            <td className="px-2 py-2.5 text-center font-mono tabular-nums">
+                              {row.vpCards}
+                            </td>
+                            <td className="px-2 py-2.5 text-center font-mono tabular-nums">
+                              {row.hasLongestRoad ? '+2' : '—'}
+                            </td>
+                            <td className="px-2 py-2.5 text-center font-mono tabular-nums">
+                              {row.hasLargestArmy ? '+2' : '—'}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono text-mono-num font-bold text-ink tabular-nums">
+                              {row.totalVp}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => onSetVictoryCollapsed(true)}
+                  className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-2 rounded-sm px-4 py-2 font-headline text-title-md font-bold"
+                >
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                  <span>{t('victory.viewBoard')}</span>
+                </button>
+                <div className="flex flex-wrap justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={gameMode === 'online' ? leaveOnlineRoom : returnToMenu}
+                    className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-2 rounded-sm px-4 py-2 font-headline text-title-md font-bold"
+                  >
+                    <Home className="h-4 w-4" />
+                    <span>{t('victory.mainMenu')}</span>
+                  </button>
+                  {gameMode === 'online' ? (
+                    isOnlineHost && (
+                      <button
+                        type="button"
+                        onClick={returnOnlineToLobby}
+                        className="artisan-btn-crimson inline-flex cursor-pointer items-center gap-2 rounded-sm px-5 py-2 font-headline text-title-md font-bold"
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                        <span>{t('mp.returnToLobby')}</span>
+                      </button>
+                    )
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleRestartSameConfig}
+                      className="artisan-btn-crimson inline-flex cursor-pointer items-center gap-2 rounded-sm px-5 py-2 font-headline text-title-md font-bold"
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      <span>{t('victory.playAgain')}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </ArtisanPanel>
+          </div>
+        ))}
+
       {/* Animated Toast Banners (Steal & Monopoly) */}
-      {(stealNotice !== null || monopolyNotice !== null) && (
+      {!isGameOver && (stealNotice !== null || monopolyNotice !== null) && (
         <div className="pointer-events-none fixed left-1/2 top-24 z-30 flex -translate-x-1/2 flex-col items-center gap-2">
           {stealNotice !== null && (() => {
             const otherPlayerId = stealNotice.isHumanThief
@@ -481,114 +554,157 @@ export function GameOverlays({
       )}
 
       {/* DISCARD Modal */}
-      {humanPendingDiscard && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-walnut/65 p-4 backdrop-blur-[2px]">
-          <ArtisanPanel
-            as="section"
-            aria-label={t('discard.title')}
-            outerClassName="animate-soft-in w-full max-w-md"
-            innerClassName="artisan-scroll max-h-[88vh] overflow-y-auto p-5 sm:p-6"
-          >
-            <h2 className="font-headline text-headline-md font-bold text-ink">
-              {t('discard.title')}
-            </h2>
-            <p className="mt-1 font-body text-label-sm text-ink-soft">
-              {t('discard.prompt', { count: requiredDiscard })}
-            </p>
-
-            <GoldDivider className="my-3.5" />
-
-            <div className="space-y-2">
-              {RESOURCE_TYPES.filter((res) => human.resources[res] > 0).map((res) => {
-                const meta = RESOURCE_CARD_META[res];
-                const sq = RESOURCE_SQUARE_COLORS[res];
-                const maxOwned = human.resources[res];
-                const current = discardBundle[res];
-                return (
-                  <div
-                    key={res}
-                    className="flex items-center justify-between rounded-sm border border-gold/55 bg-vellum-deep/75 px-3 py-2"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-ink/75 p-0.5"
-                        style={{ backgroundColor: sq.bg }}
-                      >
-                        <ResourceBadgeIcon resource={res} className="h-7 w-7 rounded-[2px]" />
-                      </span>
-                      <div>
-                        <div className="font-headline text-title-md font-bold text-ink">
-                          {t(meta.labelKey)}
-                        </div>
-                        <div className="font-mono text-[0.611rem] font-bold text-ink-soft tabular-nums">
-                          {maxOwned}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={current <= 0}
-                        onClick={() =>
-                          setDiscardBundle((prev) => ({
-                            ...prev,
-                            [res]: Math.max(0, prev[res] - 1),
-                          }))
-                        }
-                        className="artisan-btn-vellum flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <Minus className="h-3.5 w-3.5" />
-                      </button>
-                      <span className="w-6 text-center font-mono text-mono-num font-bold tabular-nums">
-                        {current}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={
-                          current >= maxOwned || selectedDiscard >= requiredDiscard
-                        }
-                        onClick={() =>
-                          setDiscardBundle((prev) => ({
-                            ...prev,
-                            [res]: Math.min(maxOwned, prev[res] + 1),
-                          }))
-                        }
-                        className="artisan-btn-vellum flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="mt-4 flex items-center justify-between gap-2">
-              <span className="font-mono text-label-sm font-bold text-ink-soft tabular-nums">
-                {t('discard.progress', {
-                  selected: selectedDiscard,
-                  required: requiredDiscard,
-                })}
+      {humanPendingDiscard &&
+        (discardCollapsed ? (
+          <div className="pointer-events-none fixed left-1/2 top-[5.4rem] z-30 flex -translate-x-1/2 justify-center px-3 sm:top-[5.75rem]">
+            <ArtisanPanel
+              as="aside"
+              activeRing
+              aria-label={t('discard.title')}
+              outerClassName="animate-soft-in pointer-events-auto max-w-[calc(100vw-2rem)]"
+              innerClassName="flex flex-wrap items-center justify-center gap-2.5 px-3.5 py-2"
+            >
+              <span className="font-headline text-title-md font-bold text-ink">
+                {t('discard.title')}
+              </span>
+              <span className="rounded-sm border border-gold/60 bg-forest px-2 py-0.5 font-mono text-label-sm font-bold text-gold-bright tabular-nums">
+                {selectedDiscard} / {requiredDiscard}
               </span>
               <button
                 type="button"
-                disabled={selectedDiscard !== requiredDiscard}
-                onClick={() =>
-                  dispatchHumanAction({
-                    type: 'DISCARD_RESOURCES',
-                    playerId: human.id,
-                    resources: discardBundle,
-                  })
-                }
-                className="artisan-btn-crimson cursor-pointer rounded-sm px-4 py-2 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                onClick={() => onSetDiscardCollapsed(false)}
+                className="artisan-btn-crimson inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1 font-headline text-title-md font-bold"
               >
-                {t('discard.confirm')}
+                <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('discard.expand')}</span>
               </button>
-            </div>
-          </ArtisanPanel>
-        </div>
-      )}
+            </ArtisanPanel>
+          </div>
+        ) : (
+          <div
+            className="fixed inset-0 z-40 flex items-center justify-center bg-walnut/65 p-4 backdrop-blur-[2px]"
+            onClick={() => onSetDiscardCollapsed(true)}
+          >
+            <ArtisanPanel
+              as="section"
+              aria-label={t('discard.title')}
+              onClick={(e) => e.stopPropagation()}
+              outerClassName="animate-soft-in w-full max-w-md"
+              innerClassName="artisan-scroll max-h-[88vh] overflow-y-auto p-5 sm:p-6"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="font-headline text-headline-md font-bold text-ink">
+                    {t('discard.title')}
+                  </h2>
+                  <p className="mt-1 font-body text-label-sm text-ink-soft">
+                    {t('discard.prompt', { count: requiredDiscard })}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onSetDiscardCollapsed(true)}
+                  title={t('discard.collapseTooltip')}
+                  className="artisan-btn-vellum inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-sm px-2.5 py-1.5 font-body text-label-sm font-bold text-ink"
+                >
+                  <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t('discard.collapse')}</span>
+                </button>
+              </div>
+
+              <GoldDivider className="my-3.5" />
+
+              <div className="space-y-2">
+                {RESOURCE_TYPES.filter((res) => human.resources[res] > 0).map((res) => {
+                  const meta = RESOURCE_CARD_META[res];
+                  const sq = RESOURCE_SQUARE_COLORS[res];
+                  const maxOwned = human.resources[res];
+                  const current = discardBundle[res];
+                  return (
+                    <div
+                      key={res}
+                      className="flex items-center justify-between rounded-sm border border-gold/55 bg-vellum-deep/75 px-3 py-2"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-ink/75 p-0.5"
+                          style={{ backgroundColor: sq.bg }}
+                        >
+                          <ResourceBadgeIcon resource={res} className="h-7 w-7 rounded-[2px]" />
+                        </span>
+                        <div>
+                          <div className="font-headline text-title-md font-bold text-ink">
+                            {t(meta.labelKey)}
+                          </div>
+                          <div className="font-mono text-[0.611rem] font-bold text-ink-soft tabular-nums">
+                            {maxOwned}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={current <= 0}
+                          onClick={() =>
+                            setDiscardBundle((prev) => ({
+                              ...prev,
+                              [res]: Math.max(0, prev[res] - 1),
+                            }))
+                          }
+                          className="artisan-btn-vellum flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="w-6 text-center font-mono text-mono-num font-bold tabular-nums">
+                          {current}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={
+                            current >= maxOwned || selectedDiscard >= requiredDiscard
+                          }
+                          onClick={() =>
+                            setDiscardBundle((prev) => ({
+                              ...prev,
+                              [res]: Math.min(maxOwned, prev[res] + 1),
+                            }))
+                          }
+                          className="artisan-btn-vellum flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 flex items-center justify-between gap-2">
+                <span className="font-mono text-label-sm font-bold text-ink-soft tabular-nums">
+                  {t('discard.progress', {
+                    selected: selectedDiscard,
+                    required: requiredDiscard,
+                  })}
+                </span>
+                <button
+                  type="button"
+                  disabled={selectedDiscard !== requiredDiscard}
+                  onClick={() =>
+                    dispatchHumanAction({
+                      type: 'DISCARD_RESOURCES',
+                      playerId: human.id,
+                      resources: discardBundle,
+                    })
+                  }
+                  className="artisan-btn-crimson cursor-pointer rounded-sm px-4 py-2 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  {t('discard.confirm')}
+                </button>
+              </div>
+            </ArtisanPanel>
+          </div>
+        ))}
 
       {/* STEAL Victim Modal */}
       {humanStealActive && stealVictims.length > 0 && (
