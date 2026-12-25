@@ -1,5 +1,6 @@
 import {
   RESOURCE_TYPES,
+  type BoardMode,
   type Difficulty,
   type GameAction,
   type GameEvent,
@@ -14,7 +15,8 @@ export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const ROOM_CODE_LENGTH = 6;
 const ROOM_CODE_REGEX = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
 
-const VALID_COLORS = new Set<string>(['red', 'blue', 'orange', 'white']);
+const VALID_COLORS = new Set<string>(['red', 'blue', 'orange', 'white', 'green', 'purple']);
+const VALID_BOARD_MODES = new Set<string>(['base', 'expansion_5_6']);
 const VALID_DIFFICULTIES = new Set<string>(['easy', 'medium', 'hard']);
 const VALID_MAP_PRESETS = new Set<string>(['classic', 'random_balanced']);
 const VALID_RESOURCES = new Set<string>(RESOURCE_TYPES);
@@ -29,7 +31,8 @@ const VALID_SERVER_TYPES = new Set<string>([
 export type RoomStatus = 'lobby' | 'playing' | 'finished';
 
 export interface LobbySettings {
-  playerCount: 3 | 4;
+  boardMode?: BoardMode;
+  playerCount: 3 | 4 | 5 | 6;
   mapPreset: MapPreset;
   botDifficulty: Difficulty;
   botSpeed: 1 | 2;
@@ -81,7 +84,8 @@ export type ClientMessage =
   | { type: 'HELLO'; nickname: string; playerToken?: string }
   | {
       type: 'UPDATE_LOBBY';
-      playerCount?: 3 | 4;
+      boardMode?: BoardMode;
+      playerCount?: 3 | 4 | 5 | 6;
       mapPreset?: MapPreset;
       botDifficulty?: Difficulty;
       botSpeed?: 1 | 2;
@@ -181,7 +185,7 @@ function parseGameAction(value: unknown): GameAction | null {
     case 'END_TURN':
       return { type: value.type };
     case 'DISCARD_RESOURCES':
-      return isNonNegativeInt(value.playerId, 3) && isValidResourceBundle(value.resources)
+      return isNonNegativeInt(value.playerId, 5) && isValidResourceBundle(value.resources)
         ? {
             type: 'DISCARD_RESOURCES',
             playerId: value.playerId,
@@ -193,7 +197,7 @@ function parseGameAction(value: unknown): GameAction | null {
         ? { type: 'MOVE_ROBBER', hexId: value.hexId }
         : null;
     case 'STEAL_CARD':
-      return isNonNegativeInt(value.victimId, 3)
+      return isNonNegativeInt(value.victimId, 5)
         ? { type: 'STEAL_CARD', victimId: value.victimId }
         : null;
     case 'PLAY_DEV_CARD': {
@@ -231,7 +235,7 @@ function parseGameAction(value: unknown): GameAction | null {
           }
         : null;
     case 'EXECUTE_TRADE':
-      return isNonNegativeInt(value.partnerId, 3) &&
+      return isNonNegativeInt(value.partnerId, 5) &&
         isValidResourceBundle(value.give) &&
         isValidResourceBundle(value.want)
         ? {
@@ -272,8 +276,21 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       const msg: Extract<ClientMessage, { type: 'UPDATE_LOBBY' }> = {
         type: 'UPDATE_LOBBY',
       };
+      if (parsed.boardMode !== undefined) {
+        if (typeof parsed.boardMode !== 'string' || !VALID_BOARD_MODES.has(parsed.boardMode)) {
+          return null;
+        }
+        msg.boardMode = parsed.boardMode as BoardMode;
+      }
       if (parsed.playerCount !== undefined) {
-        if (parsed.playerCount !== 3 && parsed.playerCount !== 4) return null;
+        if (
+          parsed.playerCount !== 3 &&
+          parsed.playerCount !== 4 &&
+          parsed.playerCount !== 5 &&
+          parsed.playerCount !== 6
+        ) {
+          return null;
+        }
         msg.playerCount = parsed.playerCount;
       }
       if (parsed.mapPreset !== undefined) {
@@ -301,11 +318,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (typeof parsed.color !== 'string' || !VALID_COLORS.has(parsed.color)) return null;
       return { type: 'SELECT_COLOR', color: parsed.color as PlayerColor };
     case 'TOGGLE_SEAT_BOT':
-      if (!isNonNegativeInt(parsed.seatIndex, 3)) return null;
+      if (!isNonNegativeInt(parsed.seatIndex, 5)) return null;
       if (parsed.mode !== 'bot' && parsed.mode !== 'empty') return null;
       return { type: 'TOGGLE_SEAT_BOT', seatIndex: parsed.seatIndex, mode: parsed.mode };
     case 'KICK_PLAYER':
-      if (!isNonNegativeInt(parsed.seatIndex, 3)) return null;
+      if (!isNonNegativeInt(parsed.seatIndex, 5)) return null;
       return { type: 'KICK_PLAYER', seatIndex: parsed.seatIndex };
     case 'START_GAME':
       return { type: 'START_GAME' };
@@ -341,7 +358,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (
         typeof parsed.offerId !== 'string' ||
         parsed.offerId.length === 0 ||
-        !isNonNegativeInt(parsed.partnerId, 3)
+        !isNonNegativeInt(parsed.partnerId, 5)
       ) {
         return null;
       }
@@ -354,7 +371,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
       if (typeof parsed.offerId !== 'string' || parsed.offerId.length === 0) return null;
       return { type: 'CANCEL_TRADE', offerId: parsed.offerId };
     case 'SET_BOT_TAKEOVER':
-      if (!isNonNegativeInt(parsed.seatIndex, 3) || typeof parsed.enabled !== 'boolean') {
+      if (!isNonNegativeInt(parsed.seatIndex, 5) || typeof parsed.enabled !== 'boolean') {
         return null;
       }
       return {
@@ -392,7 +409,7 @@ export function parseServerMessage(raw: string): ServerMessage | null {
     case 'WELCOME':
       if (
         typeof parsed.roomCode !== 'string' ||
-        !isNonNegativeInt(parsed.seatIndex, 3) ||
+        !isNonNegativeInt(parsed.seatIndex, 5) ||
         typeof parsed.playerToken !== 'string'
       ) {
         return null;

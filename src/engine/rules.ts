@@ -2,11 +2,13 @@ import { generateBoard } from './boardGen.ts';
 import { computeLongestRoadLength, recomputeLongestRoadAward } from './longestRoad.ts';
 import { createRng } from './rng.ts';
 import {
-  BANK_INITIAL_COUNT,
   BUILDING_COSTS,
   PIECE_LIMITS,
   RESOURCE_TYPES,
   VP_TO_WIN,
+  getBankInitialCount,
+  getBoardModeForPlayerCount,
+  type BoardMode,
   type DevCardType,
   type GameAction,
   type GameConfig,
@@ -18,28 +20,53 @@ import {
   type TurnOrderRoll,
 } from './types.ts';
 
+export function getBoardMode(state: Pick<GameState, 'config' | 'players'>): BoardMode {
+  return state.config.boardMode ?? getBoardModeForPlayerCount(state.players.length);
+}
+
+export function isPairedTurnMode(state: Pick<GameState, 'config' | 'players'>): boolean {
+  return getBoardMode(state) === 'expansion_5_6';
+}
+
+export function isSecondaryPlayerTurn(state: Pick<GameState, 'pairedTurnStage'>): boolean {
+  return state.pairedTurnStage === 'SECOND';
+}
+
 function createEmptyBundle(): ResourceBundle {
   return { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 };
 }
 
-function createInitialBank(): ResourceBundle {
+function createInitialBank(boardMode: BoardMode): ResourceBundle {
+  const initialCount = getBankInitialCount(boardMode);
   return {
-    lumber: BANK_INITIAL_COUNT,
-    brick: BANK_INITIAL_COUNT,
-    wool: BANK_INITIAL_COUNT,
-    grain: BANK_INITIAL_COUNT,
-    ore: BANK_INITIAL_COUNT,
+    lumber: initialCount,
+    brick: initialCount,
+    wool: initialCount,
+    grain: initialCount,
+    ore: initialCount,
   };
 }
 
-function createShuffledDevDeck(seed: number): { deck: DevCardType[]; nextRngState: number } {
-  const raw: DevCardType[] = [
-    ...Array<DevCardType>(14).fill('knight'),
-    ...Array<DevCardType>(5).fill('victory_point'),
-    ...Array<DevCardType>(2).fill('road_building'),
-    ...Array<DevCardType>(2).fill('year_of_plenty'),
-    ...Array<DevCardType>(2).fill('monopoly'),
-  ];
+function createShuffledDevDeck(
+  seed: number,
+  boardMode: BoardMode,
+): { deck: DevCardType[]; nextRngState: number } {
+  const isExpansion = boardMode === 'expansion_5_6';
+  const raw: DevCardType[] = isExpansion
+    ? [
+        ...Array<DevCardType>(20).fill('knight'),
+        ...Array<DevCardType>(5).fill('victory_point'),
+        ...Array<DevCardType>(3).fill('road_building'),
+        ...Array<DevCardType>(3).fill('year_of_plenty'),
+        ...Array<DevCardType>(3).fill('monopoly'),
+      ]
+    : [
+        ...Array<DevCardType>(14).fill('knight'),
+        ...Array<DevCardType>(5).fill('victory_point'),
+        ...Array<DevCardType>(2).fill('road_building'),
+        ...Array<DevCardType>(2).fill('year_of_plenty'),
+        ...Array<DevCardType>(2).fill('monopoly'),
+      ];
   const rng = createRng(seed ^ 0x9e3779b9);
   const deck = rng.shuffle(raw);
   return { deck, nextRngState: rng.getState() };
@@ -77,6 +104,8 @@ function cloneState(state: GameState): GameState {
       hexes: state.board.hexes,
       harbors: state.board.harbors,
       desertHexId: state.board.desertHexId,
+      desertHexIds: state.board.desertHexIds ? [...state.board.desertHexIds] : undefined,
+      boardMode: state.board.boardMode,
       vertices: state.board.vertices.map((v) => ({
         ...v,
         building: v.building ? { ...v.building } : null,
@@ -290,12 +319,17 @@ function generateDiscardCombinations(
 }
 
 export function createInitialState(config: GameConfig): GameState {
-  if (config.players.length !== 3 && config.players.length !== 4) {
-    throw new Error(`Catan requires 3 or 4 players, got ${config.players.length}`);
+  const boardMode = config.boardMode ?? getBoardModeForPlayerCount(config.players.length);
+  const playerCount = config.players.length;
+  if (boardMode === 'base' && playerCount !== 3 && playerCount !== 4) {
+    throw new Error(`Base Catan requires 3 or 4 players, got ${playerCount}`);
+  }
+  if (boardMode === 'expansion_5_6' && playerCount !== 5 && playerCount !== 6) {
+    throw new Error(`Catan 5-6 Extension requires 5 or 6 players, got ${playerCount}`);
   }
 
-  const board = generateBoard(config.mapPreset, config.seed);
-  const { deck, nextRngState } = createShuffledDevDeck(config.rngSeed ?? config.seed);
+  const board = generateBoard(config.mapPreset, config.seed, boardMode);
+  const { deck, nextRngState } = createShuffledDevDeck(config.rngSeed ?? config.seed, boardMode);
 
   let rngState = nextRngState;
   let turnOrder: number[] = config.players.map((_, id) => id);
@@ -308,6 +342,7 @@ export function createInitialState(config: GameConfig): GameState {
     rngState = rng.getState();
   }
 
+  const isExpansion = boardMode === 'expansion_5_6';
   const players: PlayerState[] = config.players.map((p, id) => ({
     id,
     name: p.name,
@@ -324,6 +359,7 @@ export function createInitialState(config: GameConfig): GameState {
   return {
     config: {
       ...config,
+      boardMode,
       players: config.players.map((p) => ({ ...p })),
     },
     board,
@@ -337,7 +373,7 @@ export function createInitialState(config: GameConfig): GameState {
     diceRoll: null,
     robberHexId: board.desertHexId,
     devDeck: deck,
-    bank: createInitialBank(),
+    bank: createInitialBank(boardMode),
     longestRoadHolder: null,
     longestRoadLength: 0,
     longestRoadLengths: Array<number>(players.length).fill(0),
@@ -350,12 +386,16 @@ export function createInitialState(config: GameConfig): GameState {
     rngState,
     turnOrder,
     turnOrderRolls,
+    pairedTurnStage: isExpansion ? 'FIRST' : undefined,
+    primaryPlayerIndex: isExpansion ? turnOrder[0] : undefined,
+    secondaryPlayerIndex: isExpansion ? turnOrder[3 % turnOrder.length] : undefined,
     eventHistory: [
       {
         type: 'GAME_STARTED',
         mapPreset: config.mapPreset,
         seed: config.seed,
         playerCount: players.length,
+        boardMode,
       },
     ],
   };
@@ -743,9 +783,15 @@ export function applyAction(
         next.currentPlayerIndex = getSetupPlayerIndex(next.setupStepIndex, getTurnOrder(next));
         next.phase = 'SETUP_SETTLEMENT';
       } else {
-        next.currentPlayerIndex = getTurnOrder(next)[0];
+        const order = getTurnOrder(next);
+        next.currentPlayerIndex = order[0];
         next.turnNumber = 1;
         next.phase = 'PRE_ROLL';
+        if (isPairedTurnMode(next)) {
+          next.primaryPlayerIndex = order[0];
+          next.secondaryPlayerIndex = order[3 % order.length];
+          next.pairedTurnStage = 'FIRST';
+        }
       }
       break;
     }
@@ -1252,6 +1298,9 @@ export function applyAction(
       if (next.phase !== 'MAIN') {
         throw new Error(`Cannot execute domestic trade in phase ${next.phase}`);
       }
+      if (isSecondaryPlayerTurn(next)) {
+        throw new Error("Domestic trading is not allowed during the second player's adapted turn");
+      }
       if (action.partnerId === player.id) {
         throw new Error('Cannot trade with yourself');
       }
@@ -1308,6 +1357,67 @@ export function applyAction(
       }
       const prevPlayerId = player.id;
       const order = getTurnOrder(next);
+
+      if (isPairedTurnMode(next)) {
+        const stage = next.pairedTurnStage ?? 'FIRST';
+        if (stage === 'FIRST') {
+          const primaryId = next.primaryPlayerIndex ?? prevPlayerId;
+          const secondaryId =
+            next.secondaryPlayerIndex ?? order[(order.indexOf(primaryId) + 3) % order.length];
+          next.primaryPlayerIndex = primaryId;
+          next.secondaryPlayerIndex = secondaryId;
+          next.pairedTurnStage = 'SECOND';
+          next.currentPlayerIndex = secondaryId;
+          next.devCardPlayedThisTurn = false;
+          next.roadBuildingRemaining = 0;
+          // Player 2 takes an adapted turn immediately in MAIN without rolling dice
+          next.phase = 'MAIN';
+
+          events.push({
+            type: 'TURN_ENDED',
+            playerId: prevPlayerId,
+            nextPlayerId: next.players[secondaryId].id,
+            turnNumber: next.turnNumber,
+            endedStage: 'FIRST',
+            nextStage: 'SECOND',
+            primaryPlayerId: primaryId,
+            secondaryPlayerId: secondaryId,
+          });
+
+          checkActivePlayerVictory(next, events);
+          break;
+        }
+
+        const prevPrimaryId = next.primaryPlayerIndex ?? order[0];
+        const prevPrimaryPos = order.indexOf(prevPrimaryId);
+        const nextPrimaryPos = ((prevPrimaryPos >= 0 ? prevPrimaryPos : 0) + 1) % order.length;
+        const nextPrimary = order[nextPrimaryPos];
+        const nextSecondary = order[(nextPrimaryPos + 3) % order.length];
+        next.primaryPlayerIndex = nextPrimary;
+        next.secondaryPlayerIndex = nextSecondary;
+        next.pairedTurnStage = 'FIRST';
+        next.currentPlayerIndex = nextPrimary;
+        next.turnNumber += 1;
+        next.diceRoll = null;
+        next.devCardPlayedThisTurn = false;
+        next.roadBuildingRemaining = 0;
+        next.phase = 'PRE_ROLL';
+
+        events.push({
+          type: 'TURN_ENDED',
+          playerId: prevPlayerId,
+          nextPlayerId: next.players[nextPrimary].id,
+          turnNumber: next.turnNumber,
+          endedStage: 'SECOND',
+          nextStage: 'FIRST',
+          primaryPlayerId: nextPrimary,
+          secondaryPlayerId: nextSecondary,
+        });
+
+        checkActivePlayerVictory(next, events);
+        break;
+      }
+
       const pos = order.indexOf(next.currentPlayerIndex);
       const nextIndex = order[(pos + 1) % order.length];
       next.currentPlayerIndex = nextIndex;

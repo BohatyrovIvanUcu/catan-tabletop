@@ -14,7 +14,13 @@ import {
   UserX,
   WifiOff,
 } from 'lucide-react';
-import type { Difficulty, MapPreset } from '../engine/types.ts';
+import {
+  getAllowedColorsForBoardMode,
+  getBoardModeForPlayerCount,
+  type BoardMode,
+  type Difficulty,
+  type MapPreset,
+} from '../engine/types.ts';
 import { translate, type I18nKey } from '../i18n/index.ts';
 import { buildInviteUrl } from '../multiplayer/config.ts';
 import { useGameStore } from '../store/gameStore.ts';
@@ -25,7 +31,6 @@ import {
   HeraldicShield,
   PLAYER_COLOR_STYLES,
 } from './ArtisanPrimitives.tsx';
-import { PLAYER_COLOR_ORDER } from './MainMenu.tsx';
 
 interface OnlineLobbyProps {
   onOpenRules?: () => void;
@@ -43,8 +48,17 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
   const kickLobbyPlayer = useGameStore((s) => s.kickLobbyPlayer);
   const startOnlineMatch = useGameStore((s) => s.startOnlineMatch);
   const leaveOnlineRoom = useGameStore((s) => s.leaveOnlineRoom);
+  const setMenuPreviewMode = useGameStore((s) => s.setMenuPreviewMode);
 
   const [copiedTarget, setCopiedTarget] = useState<'code' | 'link' | null>(null);
+
+  const previewBoardMode: BoardMode = mpRoom
+    ? (mpRoom.settings.boardMode ?? getBoardModeForPlayerCount(mpRoom.settings.playerCount))
+    : 'base';
+
+  useEffect(() => {
+    setMenuPreviewMode(previewBoardMode);
+  }, [previewBoardMode, setMenuPreviewMode]);
 
   useEffect(() => {
     if (!copiedTarget) return;
@@ -95,6 +109,11 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
   }
 
   const isHost = mpRoom.hostSeatIndex === localPlayerId;
+  const boardMode: BoardMode =
+    mpRoom.settings.boardMode ?? getBoardModeForPlayerCount(mpRoom.settings.playerCount);
+  const allowedColors = getAllowedColorsForBoardMode(boardMode);
+  const playerCountOptions: readonly (3 | 4 | 5 | 6)[] =
+    boardMode === 'expansion_5_6' ? ([5, 6] as const) : ([3, 4] as const);
   const visibleSeats = mpRoom.seats.slice(0, mpRoom.settings.playerCount);
   const botNumbers = new Map<number, number>();
   let botCounter = 0;
@@ -239,8 +258,8 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
 
                   {/* Right-Side Controls: Own Inline Color Picker OR Host Seat Controls */}
                   {isSelf ? (
-                    <div className="flex items-center gap-1">
-                      {PLAYER_COLOR_ORDER.map((c) => {
+                    <div className="flex flex-wrap items-center gap-1">
+                      {allowedColors.map((c) => {
                         const selected = seat.color === c;
                         const disabled = humanColorsTakenByOthers.has(c);
                         const label = t(PLAYER_COLOR_STYLES[c].labelKey);
@@ -314,14 +333,37 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
+                  <MapIcon className="h-3.5 w-3.5" />
+                  <span>{t('menu.gameMode')}</span>
+                </span>
+                <BrassSegmentedControl
+                  ariaLabel={t('menu.gameMode')}
+                  value={boardMode}
+                  onChange={(nextMode: BoardMode) =>
+                    updateLobbySettings({
+                      boardMode: nextMode,
+                      playerCount: nextMode === 'expansion_5_6' ? 6 : 4,
+                    })
+                  }
+                  options={[
+                    { value: 'base' as const, label: t('menu.modeBase') },
+                    { value: 'expansion_5_6' as const, label: t('menu.modeExpansion56') },
+                  ]}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
                   <Users className="h-3.5 w-3.5" />
                   <span>{t('menu.playerCount')}</span>
                 </span>
                 <BrassSegmentedControl
                   ariaLabel={t('menu.playerCount')}
                   value={mpRoom.settings.playerCount}
-                  onChange={(playerCount: 3 | 4) => updateLobbySettings({ playerCount })}
-                  options={([3, 4] as const).map((count) => ({
+                  onChange={(playerCount: 3 | 4 | 5 | 6) =>
+                    updateLobbySettings({ playerCount })
+                  }
+                  options={playerCountOptions.map((count) => ({
                     value: count,
                     label: t('menu.playerCountOption', { count }),
                   }))}
@@ -381,6 +423,12 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
             </>
           ) : (
             <div className="grid grid-cols-2 gap-1.5 font-body text-label-sm">
+              <div className="col-span-2 rounded-sm border border-gold/50 bg-vellum-deep/75 px-2.5 py-1.5">
+                <span className="text-ink-soft">{t('menu.gameMode')}: </span>
+                <span className="font-bold text-ink">
+                  {t(boardMode === 'expansion_5_6' ? 'menu.modeExpansion56' : 'menu.modeBase')}
+                </span>
+              </div>
               <div className="rounded-sm border border-gold/50 bg-vellum-deep/75 px-2.5 py-1.5">
                 <span className="text-ink-soft">{t('menu.playerCount')}: </span>
                 <span className="font-bold text-ink">

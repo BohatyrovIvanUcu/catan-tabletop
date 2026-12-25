@@ -16,8 +16,10 @@ const BOARD_DICE_SCALE = 1.55;
 const REST_DICE_SCALE = 1.0;
 
 // Side wooden table resting spots (out of the way after the graceful sweep-away animation)
-const RED_REST = new THREE.Vector3(6.65, DIE_REST_Y, 0.85);
-const YELLOW_REST = new THREE.Vector3(7.25, DIE_REST_Y, -0.15);
+const RED_REST_BASE = new THREE.Vector3(6.65, DIE_REST_Y, 0.85);
+const YELLOW_REST_BASE = new THREE.Vector3(7.25, DIE_REST_Y, -0.15);
+const RED_REST_5_6 = new THREE.Vector3(7.85, DIE_REST_Y, 0.85);
+const YELLOW_REST_5_6 = new THREE.Vector3(8.45, DIE_REST_Y, -0.15);
 
 // Launch origins arcing from lower-right toward the center of the Catan island
 const RED_LAUNCH = new THREE.Vector3(3.35, 2.95, 3.65);
@@ -75,8 +77,18 @@ function easeInOutCubic(t: number): number {
 
 export function DiceRoller(): React.JSX.Element {
   const { scene } = useGLTF('/models/die.glb');
+  const screen = useGameStore((s) => s.screen);
+  const gameState = useGameStore((s) => s.gameState);
+  const menuPreviewBoard = useGameStore((s) => s.menuPreviewBoard);
   const diceAnimation = useGameStore((s) => s.diceAnimation);
   const botSpeed = useGameStore((s) => s.botSpeed);
+
+  const isExpansion =
+    (screen === 'playing' && gameState
+      ? gameState.board.hexes.length
+      : menuPreviewBoard.hexes.length) > 19;
+  const redRest = isExpansion ? RED_REST_5_6 : RED_REST_BASE;
+  const yellowRest = isExpansion ? YELLOW_REST_5_6 : YELLOW_REST_BASE;
 
   const redRef = useRef<THREE.Group | null>(null);
   const yellowRef = useRef<THREE.Group | null>(null);
@@ -130,16 +142,16 @@ export function DiceRoller(): React.JSX.Element {
     if (initializedRef.current) return;
     initializedRef.current = true;
     if (redRef.current) {
-      redRef.current.position.copy(RED_REST);
+      redRef.current.position.copy(redRest);
       redRef.current.scale.setScalar(REST_DICE_SCALE);
       redRef.current.quaternion.copy(animStateRef.current.redFinalQuat);
     }
     if (yellowRef.current) {
-      yellowRef.current.position.copy(YELLOW_REST);
+      yellowRef.current.position.copy(yellowRest);
       yellowRef.current.scale.setScalar(REST_DICE_SCALE);
       yellowRef.current.quaternion.copy(animStateRef.current.yellowFinalQuat);
     }
-  }, []);
+  }, [redRest, yellowRest]);
 
   useEffect(() => {
     if (!diceAnimation) {
@@ -148,12 +160,12 @@ export function DiceRoller(): React.JSX.Element {
       const redGroup = redRef.current;
       const yellowGroup = yellowRef.current;
       if (redGroup) {
-        redGroup.position.copy(RED_REST);
+        redGroup.position.copy(redRest);
         redGroup.scale.setScalar(REST_DICE_SCALE);
         redGroup.quaternion.copy(buildSettledQuaternion(6, 0.22));
       }
       if (yellowGroup) {
-        yellowGroup.position.copy(YELLOW_REST);
+        yellowGroup.position.copy(yellowRest);
         yellowGroup.scale.setScalar(REST_DICE_SCALE);
         yellowGroup.quaternion.copy(buildSettledQuaternion(5, -0.34));
       }
@@ -194,7 +206,7 @@ export function DiceRoller(): React.JSX.Element {
         yellowSpinAxis: new THREE.Vector3(-0.9, 1.1, 0.6 + seedB * 0.4).normalize(),
       };
     }
-  }, [diceAnimation, botSpeed]);
+  }, [diceAnimation, botSpeed, redRest, yellowRest]);
 
   useFrame((_, delta) => {
     const redGroup = redRef.current;
@@ -257,21 +269,21 @@ export function DiceRoller(): React.JSX.Element {
     const arcLift = Math.sin(u * Math.PI) * 0.9;
     const scale = THREE.MathUtils.lerp(BOARD_DICE_SCALE, REST_DICE_SCALE, u);
 
-    redGroup.position.lerpVectors(anim.redBoardPos, RED_REST, u);
+    redGroup.position.lerpVectors(anim.redBoardPos, redRest, u);
     redGroup.position.y += arcLift;
     redGroup.scale.setScalar(scale);
     redGroup.quaternion.copy(anim.redFinalQuat);
 
-    yellowGroup.position.lerpVectors(anim.yellowBoardPos, YELLOW_REST, u);
+    yellowGroup.position.lerpVectors(anim.yellowBoardPos, yellowRest, u);
     yellowGroup.position.y += arcLift * 1.08;
     yellowGroup.scale.setScalar(scale);
     yellowGroup.quaternion.copy(anim.yellowFinalQuat);
 
     if (exitT >= 1) {
-      redGroup.position.copy(RED_REST);
+      redGroup.position.copy(redRest);
       redGroup.scale.setScalar(REST_DICE_SCALE);
       redGroup.quaternion.copy(anim.redFinalQuat);
-      yellowGroup.position.copy(YELLOW_REST);
+      yellowGroup.position.copy(yellowRest);
       yellowGroup.scale.setScalar(REST_DICE_SCALE);
       yellowGroup.quaternion.copy(anim.yellowFinalQuat);
       anim.active = false;

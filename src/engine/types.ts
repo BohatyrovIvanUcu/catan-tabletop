@@ -2,9 +2,27 @@ export type ResourceType = 'lumber' | 'brick' | 'wool' | 'grain' | 'ore';
 export type TerrainType = ResourceType | 'desert';
 export type DevCardType = 'knight' | 'victory_point' | 'road_building' | 'year_of_plenty' | 'monopoly';
 export type HarborType = 'generic' | ResourceType;
-export type PlayerColor = 'red' | 'blue' | 'orange' | 'white';
+export type PlayerColor = 'red' | 'blue' | 'orange' | 'white' | 'green' | 'purple';
+export type BoardMode = 'base' | 'expansion_5_6';
+export type PairedTurnStage = 'FIRST' | 'SECOND';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type MapPreset = 'classic' | 'random_balanced';
+
+export const BASE_PLAYER_COLORS: readonly PlayerColor[] = [
+  'red',
+  'blue',
+  'orange',
+  'white',
+] as const;
+
+export const EXPANSION_PLAYER_COLORS: readonly PlayerColor[] = [
+  'red',
+  'blue',
+  'orange',
+  'white',
+  'green',
+  'purple',
+] as const;
 
 export type TurnPhase =
   | 'SETUP_SETTLEMENT'
@@ -28,6 +46,25 @@ export const RESOURCE_TYPES: readonly ResourceType[] = [
 ] as const;
 
 export const BANK_INITIAL_COUNT = 19;
+export const BANK_INITIAL_COUNT_5_6 = 24;
+export const DEV_DECK_INITIAL_SIZE = 25;
+export const DEV_DECK_INITIAL_SIZE_5_6 = 34;
+
+export function getBoardModeForPlayerCount(playerCount: number): BoardMode {
+  return playerCount >= 5 ? 'expansion_5_6' : 'base';
+}
+
+export function getAllowedColorsForBoardMode(boardMode: BoardMode): readonly PlayerColor[] {
+  return boardMode === 'expansion_5_6' ? EXPANSION_PLAYER_COLORS : BASE_PLAYER_COLORS;
+}
+
+export function getBankInitialCount(boardMode: BoardMode): number {
+  return boardMode === 'expansion_5_6' ? BANK_INITIAL_COUNT_5_6 : BANK_INITIAL_COUNT;
+}
+
+export function getDevDeckInitialSize(boardMode: BoardMode): number {
+  return boardMode === 'expansion_5_6' ? DEV_DECK_INITIAL_SIZE_5_6 : DEV_DECK_INITIAL_SIZE;
+}
 
 export const PIECE_LIMITS = {
   settlement: 5,
@@ -60,9 +97,11 @@ export interface GameConfig {
   players: PlayerConfig[];
   mapPreset: MapPreset;
   seed: number;
+  /** Optional board edition ('base' for 3-4 players, 'expansion_5_6' for 5-6 players). */
+  boardMode?: BoardMode;
   /** Optional independent seed for hidden dev deck & RNG (defaults to `seed` for deterministic offline/tests). */
   rngSeed?: number;
-  /** When true, players roll 2d6 for seat order (highest first, ties re-roll). Defaults to seat order 0..n-1. */
+  /** When true, players roll dice for seat order (highest first, ties re-roll). Defaults to seat order 0..n-1. */
   rollForTurnOrder?: boolean;
 }
 
@@ -153,6 +192,8 @@ export interface BoardGraph {
   edges: EdgeNode[];
   harbors: HarborSpec[];
   desertHexId: number;
+  desertHexIds?: number[];
+  boardMode?: BoardMode;
 }
 
 export type BoardState = BoardGraph;
@@ -214,7 +255,7 @@ export type GameAction =
   | { type: 'END_TURN' };
 
 export type GameEvent =
-  | { type: 'GAME_STARTED'; mapPreset: MapPreset; seed: number; playerCount: number }
+  | { type: 'GAME_STARTED'; mapPreset: MapPreset; seed: number; playerCount: number; boardMode?: BoardMode }
   | { type: 'DICE_ROLLED'; playerId: number; d1: number; d2: number; sum: number; turnNumber: number }
   | {
       type: 'RESOURCES_DISTRIBUTED';
@@ -261,7 +302,16 @@ export type GameEvent =
       newHolder: number | null;
       value: number;
     }
-  | { type: 'TURN_ENDED'; playerId: number; nextPlayerId: number; turnNumber: number }
+  | {
+      type: 'TURN_ENDED';
+      playerId: number;
+      nextPlayerId: number;
+      turnNumber: number;
+      endedStage?: PairedTurnStage;
+      nextStage?: PairedTurnStage;
+      primaryPlayerId?: number;
+      secondaryPlayerId?: number;
+    }
   | { type: 'GAME_WON'; winnerId: number; totalVP: number; turnNumber: number };
 
 export interface GameState {
@@ -295,6 +345,10 @@ export interface GameState {
   turnOrder?: number[];
   /** Opening dice rolls that determined `turnOrder` (empty/undefined when not rolled). */
   turnOrderRolls?: TurnOrderRoll[];
+  /** Paired-turn state for 5–6 player extension (2025 KOSMOS/ROZUM rules). */
+  pairedTurnStage?: PairedTurnStage;
+  primaryPlayerIndex?: number;
+  secondaryPlayerIndex?: number;
 }
 
 export interface PublicOpponentView {
@@ -337,4 +391,8 @@ export interface PublicGameView {
   roadBuildingRemaining: number;
   devCardPlayedThisTurn: boolean;
   recentPublicEvents: GameEvent[];
+  boardMode?: BoardMode;
+  pairedTurnStage?: PairedTurnStage;
+  primaryPlayerIndex?: number;
+  secondaryPlayerIndex?: number;
 }

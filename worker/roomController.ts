@@ -14,7 +14,12 @@ import {
 } from '../src/engine/rules.ts';
 import { sanitizeGameStateForViewer } from '../src/engine/sanitize.ts';
 import {
+  BASE_PLAYER_COLORS,
+  EXPANSION_PLAYER_COLORS,
   RESOURCE_TYPES,
+  getAllowedColorsForBoardMode,
+  getBoardModeForPlayerCount,
+  type BoardMode,
   type GameConfig,
   type GameEvent,
   type GameState,
@@ -51,7 +56,7 @@ interface RateLimitBucket {
   strikes: number;
 }
 
-const COLOR_ORDER: readonly PlayerColor[] = ['red', 'blue', 'orange', 'white'] as const;
+const COLOR_ORDER: readonly PlayerColor[] = EXPANSION_PLAYER_COLORS;
 
 export interface RoomSeat extends PublicRoomSeat {
   playerToken: string | null;
@@ -103,7 +108,7 @@ function createEmptyBotTurnContext(): PersistedBotTurnContext {
   };
 }
 
-function createInitialSeats(playerCount: 3 | 4): RoomSeat[] {
+function createInitialSeats(playerCount: 3 | 4 | 5 | 6): RoomSeat[] {
   const seats: RoomSeat[] = [];
   for (let i = 0; i < playerCount; i++) {
     seats.push({
@@ -182,6 +187,11 @@ export class RoomController {
 
     if (persisted) {
       this.state = persisted;
+      if (!this.state.settings.boardMode) {
+        this.state.settings.boardMode = getBoardModeForPlayerCount(
+          this.state.settings.playerCount,
+        );
+      }
       // Connection flags are reconciled from live sockets via restoreConnection()
       for (const seat of this.state.seats) {
         seat.connected = false;
@@ -195,6 +205,7 @@ export class RoomController {
         lastActivityAt: ts,
         hostSeatIndex: 0,
         settings: {
+          boardMode: 'base',
           playerCount: 4,
           mapPreset: 'classic',
           botDifficulty: 'medium',
@@ -315,7 +326,7 @@ export class RoomController {
   }
 
   private syncBotTurnContext(gameState: GameState): void {
-    const key = `${gameState.turnNumber}:${gameState.currentPlayerIndex}`;
+    const key = `${gameState.turnNumber}:${gameState.pairedTurnStage ?? 'BASE'}:${gameState.currentPlayerIndex}`;
     if (key !== this.state.botTurnContext.lastTurnKey) {
       this.state.botTurnContext = {
         lastTurnKey: key,
@@ -695,29 +706,77 @@ export class RoomController {
       return this.reject(connId, 'Only the host can update lobby settings');
     }
 
-    if (msg.playerCount !== undefined && msg.playerCount !== this.state.settings.playerCount) {
-      if (msg.playerCount === 3) {
-        const fourth = this.state.seats[3];
-        if (fourth && fourth.kind === 'human') {
-          return this.reject(connId, 'Cannot reduce to 3 players while seat 4 is occupied');
-        }
-        this.state.seats = this.state.seats.slice(0, 3);
-      } else {
-        const usedColors = new Set(this.state.seats.map((s) => s.color));
-        const freeColor = COLOR_ORDER.find((c) => !usedColors.has(c)) ?? 'white';
-        this.state.seats.push({
-          seatIndex: 3,
-          kind: 'empty',
-          nickname: '',
-          color: freeColor,
-          playerToken: null,
-          connected: false,
-          botTakeover: false,
-        });
+    const currentMode: BoardMode =
+      this.state.settings.boardMode ?? getBoardModeForPlayerCount(this.state.settings.playerCount);
+    const currentCount = this.state.settings.playerCount;
+
+    let targetMode: BoardMode = msg.boardMode ?? currentMode;
+    let targetCount: 3 | 4 | 5 | 6 = msg.playerCount ?? currentCount;
+
+    if (msg.boardMode !== undefined && msg.playerCount === undefined) {
+      if (targetMode === 'base' && targetCount >= 5) {
+        targetCount = 4;
+      } else if (targetMode === 'expansion_5_6' && targetCount <= 4) {
+        targetCount = 6;
       }
-      this.state.settings.playerCount = msg.playerCount;
+    } else if (msg.playerCount !== undefined && msg.boardMode === undefined) {
+      targetMode = getBoardModeForPlayerCount(targetCount);
+    }
+
+    const validForMode =
+      (targetMode === 'base' && (targetCount === 3 || targetCount === 4)) ||
+      (targetMode === 'expansion_5_6' && (targetCount === 5 || targetCount === 6));
+    if (!validForMode) {
+      return this.reject(connId, `Invalid player count ${targetCount} for mode ${targetMode}`);
+    }
+
+    if (targetCount !== currentCount) {
+      if (targetCount < currentCount) {
+        const occupiedTail = this.state.seats
+          .slice(targetCount)
+          .some((s) => s.kind === 'human');
+        if (occupiedTail) {
+          return this.reject(
+            connId,
+            `Cannot reduce to ${targetCount} players while seats above ${targetCount} are occupied`,
+          );
+        }
+        this.state.seats = this.state.seats.slice(0, targetCount);
+      } else {
+        const allowedColors = getAllowedColorsForBoardMode(targetMode);
+        const usedColors = new Set(this.state.seats.map((s) => s.color));
+        for (let idx = this.state.seats.length; idx < targetCount; idx++) {
+          const freeColor = allowedColors.find((c) => !usedColors.has(c)) ?? 'white';
+          usedColors.add(freeColor);
+          this.state.seats.push({
+            seatIndex: idx,
+            kind: 'empty',
+            nickname: '',
+            color: freeColor,
+            playerToken: null,
+            connected: false,
+            botTakeover: false,
+          });
+        }
+      }
+      this.state.settings.playerCount = targetCount;
       this.syncBotNicknames();
     }
+
+    if (targetMode === 'base') {
+      const baseSet = new Set<PlayerColor>(BASE_PLAYER_COLORS);
+      const usedBase = new Set<PlayerColor>(
+        this.state.seats.filter((s) => baseSet.has(s.color)).map((s) => s.color),
+      );
+      for (const seat of this.state.seats) {
+        if (!baseSet.has(seat.color)) {
+          const replacement = BASE_PLAYER_COLORS.find((c) => !usedBase.has(c)) ?? 'red';
+          seat.color = replacement;
+          usedBase.add(replacement);
+        }
+      }
+    }
+    this.state.settings.boardMode = targetMode;
 
     if (msg.mapPreset !== undefined) {
       this.state.settings.mapPreset = msg.mapPreset;
@@ -740,6 +799,11 @@ export class RoomController {
   ): RoomEffect[] {
     if (this.state.status !== 'lobby') {
       return this.reject(connId, 'Colors can only be changed in the lobby');
+    }
+    const mode: BoardMode =
+      this.state.settings.boardMode ?? getBoardModeForPlayerCount(this.state.settings.playerCount);
+    if (!getAllowedColorsForBoardMode(mode).includes(color)) {
+      return this.reject(connId, 'This color is only available in the 5-6 player extension');
     }
     const mine = this.state.seats[seatIndex];
     if (!mine) return this.reject(connId, 'Invalid seat');
@@ -848,9 +912,12 @@ export class RoomController {
       return cfg;
     });
 
+    const boardMode: BoardMode =
+      this.state.settings.boardMode ?? getBoardModeForPlayerCount(players.length);
     const config: GameConfig = {
       players,
       mapPreset: this.state.settings.mapPreset,
+      boardMode,
       seed: this.seed(),
       rngSeed: this.seed(),
       rollForTurnOrder: true,
@@ -943,6 +1010,12 @@ export class RoomController {
     const gs = this.state.gameState;
     if (this.state.status !== 'playing' || !gs || gs.phase !== 'MAIN') {
       return this.reject(connId, 'Can only trade during MAIN phase');
+    }
+    if (gs.pairedTurnStage === 'SECOND') {
+      return this.reject(
+        connId,
+        "Domestic trading is not allowed during the second player's adapted turn",
+      );
     }
     if (gs.currentPlayerIndex !== seatIndex) {
       return this.reject(connId, 'Only the active player can propose a trade');
@@ -1411,7 +1484,11 @@ export class RoomController {
     const aiCtx = this.toAiTradeContext();
 
     // Bot domestic trade during MAIN phase (strictly public card count gating — zero hand peek!)
-    if (gs.phase === 'MAIN' && this.state.botTurnContext.tradesExecuted < 3) {
+    if (
+      gs.phase === 'MAIN' &&
+      gs.pairedTurnStage !== 'SECOND' &&
+      this.state.botTurnContext.tradesExecuted < 3
+    ) {
       const offer = proposeBotTrade(view, activePlayer.difficulty, rng, aiCtx);
       if (offer !== null) {
         const offerKey = makeOfferKey(activePlayer.id, offer.give, offer.want);

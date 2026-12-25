@@ -74,10 +74,16 @@ describe('multiplayer protocol validation', () => {
     expect(parseClientMessage('{bad json')).toBeNull();
     expect(parseClientMessage(JSON.stringify({ type: 'UNKNOWN_CMD' }))).toBeNull();
     expect(
-      parseClientMessage(JSON.stringify({ type: 'UPDATE_LOBBY', playerCount: 5 })),
-    ).toBeNull();
+      parseClientMessage(JSON.stringify({ type: 'UPDATE_LOBBY', boardMode: 'expansion_5_6', playerCount: 5 })),
+    ).toEqual({ type: 'UPDATE_LOBBY', boardMode: 'expansion_5_6', playerCount: 5 });
     expect(
       parseClientMessage(JSON.stringify({ type: 'SELECT_COLOR', color: 'purple' })),
+    ).toEqual({ type: 'SELECT_COLOR', color: 'purple' });
+    expect(
+      parseClientMessage(JSON.stringify({ type: 'UPDATE_LOBBY', playerCount: 7 })),
+    ).toBeNull();
+    expect(
+      parseClientMessage(JSON.stringify({ type: 'SELECT_COLOR', color: 'magenta' })),
     ).toBeNull();
     expect(
       parseClientMessage(

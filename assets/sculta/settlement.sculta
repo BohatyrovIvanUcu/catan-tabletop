@@ -100,11 +100,13 @@ _h4_trim = union([
 
 player_trim = union([
   _base_disc, _base_lip,
-  _meadow_main, _meadow_rise, _meadow_knoll_l, _meadow_knoll_r,
   _bush_1, _bush_2, _bush_3, _rock_1,
   _h1_trim, _h2_trim, _h3_trim, _h4_trim,
 ] + _path_stones + _fence_posts + _fence_rails)
   | mat("player_trim", color=(0.76, 0.72, 0.66), metallic=0.04, roughness=0.68)
+
+player_surface = union([_meadow_main, _meadow_rise, _meadow_knoll_l, _meadow_knoll_r])
+  | mat("player_surface", color=(0.94, 0.93, 0.90), metallic=0.02, roughness=0.58)
 
 player_primary = union([_h1_p, _h2_p, _h3_p, _h4_p])
   | mat("player_primary", color=(0.95, 0.95, 0.95), metallic=0.02, roughness=0.46)

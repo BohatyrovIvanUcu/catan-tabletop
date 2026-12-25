@@ -39,6 +39,20 @@ export const PLAYER_COLOR_STYLES: Record<PlayerColor, PlayerColorStyle> = {
     softBg: 'rgba(237, 229, 213, 0.72)',
     labelKey: 'color.white',
   },
+  green: {
+    hex: '#1D7A46',
+    border: '#241912',
+    accentBar: '#1D7A46',
+    softBg: 'rgba(29, 122, 70, 0.16)',
+    labelKey: 'color.green',
+  },
+  purple: {
+    hex: '#7B34AD',
+    border: '#241912',
+    accentBar: '#7B34AD',
+    softBg: 'rgba(123, 52, 173, 0.16)',
+    labelKey: 'color.purple',
+  },
 };
 
 export const RESOURCE_SQUARE_COLORS: Record<
@@ -319,5 +333,41 @@ export function GoldDivider({
       <span className="h-2 w-2 rotate-45 border border-gold bg-gold-bright/70 shadow-xs" />
       <span className="h-px flex-1 bg-gradient-to-l from-transparent via-gold/75 to-gold" />
     </div>
+  );
+}
+
+/**
+ * Standing tablet badge mirroring the 3D First (1) golden arched & Second (2) silver peak markers.
+ */
+export function PairedMarkerBadge({
+  marker,
+  active = false,
+  title,
+  size = 'sm',
+}: {
+  marker: 1 | 2;
+  active?: boolean;
+  title?: string;
+  size?: 'sm' | 'md';
+}): React.JSX.Element {
+  const dims =
+    size === 'md'
+      ? 'h-5.5 w-4.5 text-[0.72rem]'
+      : 'h-4.5 w-3.75 text-[0.6rem]';
+  const palette =
+    marker === 1
+      ? 'rounded-t-[8px] rounded-b-[2px] border-gold-bright bg-gradient-to-b from-[#D59A45] via-[#B4782C] to-[#8C561B] text-[#FFF4D2]'
+      : 'rounded-t-[4px] rounded-b-[2px] border-[#D6D8D4] bg-gradient-to-b from-[#D4D6D2] via-[#B2B6B1] to-[#858B87] text-[#1F2428]';
+
+  return (
+    <span
+      title={title}
+      aria-label={title ?? String(marker)}
+      className={`inline-flex shrink-0 items-center justify-center border font-headline font-bold leading-none tabular-nums shadow-2xs ${dims} ${palette} ${
+        active ? 'ring-1 ring-gold-bright shadow-[0_0_8px_rgba(232,190,107,0.75)]' : 'opacity-85'
+      }`}
+    >
+      {marker}
+    </span>
   );
 }

@@ -1,0 +1,39 @@
+# 3-slot dark walnut/mahogany bank card holder tray (~2.52 x 1.12 x 0.24, resting at z0 = 0)
+# Z-up in Sculta -> Y-up in glTF: (x, y, z)_sculta -> (x, z, -y)_gltf
+
+# Molded outer hardwood body with beveled corners & top rim
+_outer = box(2.52, 1.12, 0.24, z0=0)
+  | bevel(vertical, 0.08, segs=3)
+  | bevel(top_rim, 0.018, segs=2)
+
+# 3 deep rectangular card wells centered at x = -0.78, 0.00, 0.78 (pocket floor at z = 0.042)
+_pocket = box(0.68, 0.92, 0.24) | bevel(vertical, 0.035, segs=2)
+_pocket_cuts = [
+  _pocket | move(-0.78, 0.0, 0.162),
+  _pocket | move( 0.00, 0.0, 0.162),
+  _pocket | move( 0.78, 0.0, 0.162),
+]
+
+# Semicircular thumb-scoop cutouts on both front (-Y) and back (+Y) lips of every slot
+_scoop = cyl(0.15, 0.26, segs=20) | rot(90, 0, 0)
+_scoop_cuts = [
+  _scoop | move(-0.78, -0.52, 0.255),
+  _scoop | move( 0.00, -0.52, 0.255),
+  _scoop | move( 0.78, -0.52, 0.255),
+  _scoop | move(-0.78,  0.52, 0.255),
+  _scoop | move( 0.00,  0.52, 0.255),
+  _scoop | move( 0.78,  0.52, 0.255),
+]
+
+card_tray_body = _outer
+  | cut(_pocket_cuts)
+  | cut(_scoop_cuts)
+  | mat("card_tray_body", color=(0.24, 0.11, 0.09), metallic=0.05, roughness=0.38)
+
+# Soft dark-forest felt liners resting inside each pocket floor
+_liner = box(0.65, 0.89, 0.012) | bevel(vertical, 0.025, segs=2)
+card_tray_felt = union([
+  _liner | move(-0.78, 0.0, 0.044),
+  _liner | move( 0.00, 0.0, 0.044),
+  _liner | move( 0.78, 0.0, 0.044),
+]) | mat("card_tray_felt", color=(0.14, 0.23, 0.18), metallic=0.0, roughness=0.92)

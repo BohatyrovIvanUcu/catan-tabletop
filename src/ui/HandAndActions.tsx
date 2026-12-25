@@ -15,6 +15,7 @@ import {
   getLegalActions,
   getTotalVP,
   getVisibleVP,
+  isPairedTurnMode,
 } from '../engine/rules.ts';
 import type {
   DevCardType,
@@ -27,6 +28,7 @@ import {
   ArtisanPanel,
   HeraldicShield,
   PLAYER_COLOR_STYLES,
+  PairedMarkerBadge,
   RESOURCE_SQUARE_COLORS,
   VpBadge,
 } from './ArtisanPrimitives.tsx';
@@ -253,6 +255,15 @@ export function HandAndActions({
   const canRollDice = legalActions.some((a) => a.type === 'ROLL_DICE');
   const canEndTurn = legalActions.some((a) => a.type === 'END_TURN');
   const canTrade = isHumanTurn && gameState.phase === 'MAIN';
+  const isAdaptedTurn =
+    isPairedTurnMode(gameState) && gameState.pairedTurnStage === 'SECOND';
+  const localPairedMarker: 1 | 2 | null = !isPairedTurnMode(gameState)
+    ? null
+    : gameState.primaryPlayerIndex === human.id
+      ? 1
+      : gameState.secondaryPlayerIndex === human.id
+        ? 2
+        : null;
   const roadLimitReached = human.remainingPieces.road <= 0;
   const settlementLimitReached = human.remainingPieces.settlement <= 0;
   const cityLimitReached = human.remainingPieces.city <= 0;
@@ -328,6 +339,14 @@ export function HandAndActions({
               color={human.color}
               className="h-[1.35rem] w-[1.15rem]"
             />
+            {localPairedMarker !== null && (
+              <PairedMarkerBadge
+                marker={localPairedMarker}
+                active={isHumanTurn}
+                size="md"
+                title={t(localPairedMarker === 1 ? 'paired.marker1' : 'paired.marker2')}
+              />
+            )}
             <span className="truncate font-headline text-[0.944rem] font-bold leading-tight text-ink">
               {getPlayerDisplayName(human, locale, localPlayerId, gameMode)}
             </span>
@@ -882,7 +901,7 @@ export function HandAndActions({
               }`}
             >
               <ArrowLeftRight className="h-3.5 w-3.5" />
-              <span>{t('action.trade')}</span>
+              <span>{t(isAdaptedTurn ? 'action.tradeBankOnly' : 'action.trade')}</span>
             </button>
 
             {/* End Turn */}

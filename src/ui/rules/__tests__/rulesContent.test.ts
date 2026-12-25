@@ -7,7 +7,7 @@ import {
 } from '../rulesContent.ts';
 
 describe('rulesContent & interactive rulebook helpers', () => {
-  it('provides complete localized ua and en content for all 7 chapters', () => {
+  it('provides complete localized ua and en content for all 8 chapters', () => {
     for (const locale of ['ua', 'en'] as const) {
       const book = RULES_CONTENT[locale];
       expect(book.title.trim().length).toBeGreaterThan(0);
@@ -48,13 +48,23 @@ describe('rulesContent & interactive rulebook helpers', () => {
         'largest_army',
       ]);
       expect(book.victory.scoringItems).toHaveLength(5);
+
+      // 5–6 player extension chapter
+      expect(book.expansion56.stats).toHaveLength(5);
+      expect(book.expansion56.devDeckItems).toHaveLength(5);
+      const totalExtDevCards = book.expansion56.devDeckItems.reduce(
+        (sum, c) => sum + c.count,
+        0,
+      );
+      expect(totalExtDevCards).toBe(34);
     }
 
     // No raw RPG dice notation ("2d6") in user-facing text
     expect(JSON.stringify(RULES_CONTENT)).not.toContain('2d6');
 
-    // Consistent Ukrainian terminology: "порт" instead of "гавань"
+    // Consistent Ukrainian terminology: "порт" instead of "гавань", "вівця" instead of "вовна"
     expect(JSON.stringify(RULES_CONTENT.ua)).not.toMatch(/гаван/i);
+    expect(JSON.stringify(RULES_CONTENT.ua)).not.toMatch(/вовн/i);
     expect(RULES_CONTENT.ua.trade.harborTitle).toBe('Торгівля через порти');
   });
 

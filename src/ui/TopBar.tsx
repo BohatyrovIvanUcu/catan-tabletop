@@ -14,6 +14,7 @@ import {
   getPlayerDevCardCount,
   getPlayerResourceCount,
   getVisibleVP,
+  isPairedTurnMode,
 } from '../engine/rules.ts';
 import type { GameState } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
@@ -23,6 +24,7 @@ import {
   ArtisanPanel,
   HeraldicShield,
   PLAYER_COLOR_STYLES,
+  PairedMarkerBadge,
   VpBadge,
 } from './ArtisanPrimitives.tsx';
 import { getPlayerDisplayName } from './MainMenu.tsx';
@@ -60,7 +62,20 @@ function getPhaseText(
     };
   }
 
+  const isAdaptedTurn =
+    isPairedTurnMode(gameState) &&
+    gameState.phase === 'MAIN' &&
+    gameState.pairedTurnStage === 'SECOND';
+
   if (activePlayer && activePlayer.id !== localPlayerId && gameState.phase !== 'GAME_OVER') {
+    if (isAdaptedTurn) {
+      return {
+        title: translate(locale, 'phase.botAdaptedThinking', {
+          player: getPlayerDisplayName(activePlayer, locale, localPlayerId, gameMode),
+        }),
+        hint: translate(locale, 'phase.MAIN_SECOND.hint'),
+      };
+    }
     return {
       title: translate(locale, 'phase.botThinking', {
         player: getPlayerDisplayName(activePlayer, locale, localPlayerId, gameMode),
@@ -77,6 +92,13 @@ function getPhaseText(
                 isRoundTwo ? 'phase.SETUP_ROAD_2.title' : 'phase.SETUP_ROAD_1.title',
               )
             : translate(locale, `phase.${gameState.phase}.title` as I18nKey),
+    };
+  }
+
+  if (isAdaptedTurn) {
+    return {
+      title: translate(locale, 'phase.MAIN_SECOND.title'),
+      hint: translate(locale, 'phase.MAIN_SECOND.hint'),
     };
   }
 
@@ -132,6 +154,7 @@ export function TopBar({
     translate(locale, key, params);
 
   const opponents = gameState.players.filter((p) => p.id !== localPlayerId);
+  const pairedMode = isPairedTurnMode(gameState);
   const activePlayer = gameState.players[gameState.currentPlayerIndex];
   const { title: phaseTitle, hint: phaseHint } = getPhaseText(
     gameState,
@@ -157,12 +180,19 @@ export function TopBar({
 
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-20 grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-start gap-2 p-3 sm:gap-3 sm:p-4">
-      {/* Top-Left: Separate Double-Framed Opponent Cards (always 2-column corner cluster) */}
+      {/* Top-Left: Separate Double-Framed Opponent Cards (always 2 columns: up to 3 rows for 5 opponents) */}
       <div className="pointer-events-auto grid w-max grid-cols-2 items-start gap-1.5 justify-self-start">
         {opponents.map((opp) => {
           const colorStyle = PLAYER_COLOR_STYLES[opp.color];
           const isActive =
             gameState.phase !== 'GAME_OVER' && gameState.currentPlayerIndex === opp.id;
+          const marker: 1 | 2 | null = !pairedMode
+            ? null
+            : gameState.primaryPlayerIndex === opp.id
+              ? 1
+              : gameState.secondaryPlayerIndex === opp.id
+                ? 2
+                : null;
           const visibleVp = getVisibleVP(gameState, opp.id);
           const vpPercent = Math.min(100, (visibleVp / 10) * 100);
           const handCount = getPlayerResourceCount(opp);
@@ -197,6 +227,13 @@ export function TopBar({
                     color={opp.color}
                     className="h-[1rem] w-[0.85rem]"
                   />
+                  {marker !== null && (
+                    <PairedMarkerBadge
+                      marker={marker}
+                      active={isActive}
+                      title={t(marker === 1 ? 'paired.marker1' : 'paired.marker2')}
+                    />
+                  )}
                   <span className="truncate font-headline text-[0.8rem] font-bold leading-tight text-ink">
                     {getPlayerDisplayName(opp, locale, localPlayerId, gameMode)}
                   </span>
@@ -362,8 +399,24 @@ export function TopBar({
           )}
 
           <div className="min-w-0">
-            <div className="truncate font-headline text-title-md font-bold leading-tight text-vellum">
-              {phaseTitle}
+            <div className="flex items-center gap-1.5">
+              {pairedMode &&
+                gameState.phase !== 'SETUP_SETTLEMENT' &&
+                gameState.phase !== 'SETUP_ROAD' &&
+                gameState.phase !== 'GAME_OVER' && (
+                  <PairedMarkerBadge
+                    marker={gameState.pairedTurnStage === 'SECOND' ? 2 : 1}
+                    active
+                    title={t(
+                      gameState.pairedTurnStage === 'SECOND'
+                        ? 'paired.marker2'
+                        : 'paired.marker1',
+                    )}
+                  />
+                )}
+              <span className="truncate font-headline text-title-md font-bold leading-tight text-vellum">
+                {phaseTitle}
+              </span>
             </div>
             <div className="line-clamp-2 font-body text-[0.611rem] leading-snug text-vellum-deep/85">
               {phaseHint}

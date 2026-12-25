@@ -146,3 +146,118 @@ describe('board generation', () => {
     }
   });
 });
+
+describe('5–6 player extension geometry & board generation', () => {
+  const EXPECTED_TERRAINS_5_6: Record<TerrainType, number> = {
+    lumber: 6,
+    wool: 6,
+    grain: 6,
+    brick: 5,
+    ore: 5,
+    desert: 2,
+  };
+
+  const EXPECTED_NUMBERS_5_6: Record<number, number> = {
+    2: 2,
+    3: 3,
+    4: 3,
+    5: 3,
+    6: 3,
+    8: 3,
+    9: 3,
+    10: 3,
+    11: 3,
+    12: 2,
+  };
+
+  const EXPECTED_HARBORS_5_6: Record<HarborType, number> = {
+    generic: 5,
+    wool: 2,
+    lumber: 1,
+    brick: 1,
+    grain: 1,
+    ore: 1,
+  };
+
+  function assertExpansionCounts(board: ReturnType<typeof generateBoard>) {
+    const terrainCounts: Record<string, number> = {};
+    const numberCounts: Record<number, number> = {};
+    const harborCounts: Record<string, number> = {};
+
+    const desertIds: number[] = [];
+    for (const hex of board.hexes) {
+      terrainCounts[hex.terrain] = (terrainCounts[hex.terrain] ?? 0) + 1;
+      if (hex.terrain === 'desert') {
+        expect(hex.number).toBeNull();
+        desertIds.push(hex.id);
+      } else {
+        expect(hex.number).not.toBeNull();
+        const num = hex.number!;
+        numberCounts[num] = (numberCounts[num] ?? 0) + 1;
+      }
+    }
+
+    expect(desertIds).toHaveLength(2);
+    expect(board.desertHexIds).toEqual(desertIds);
+    expect(board.desertHexId).toBe(desertIds[0]);
+    expect(terrainCounts).toEqual(EXPECTED_TERRAINS_5_6);
+    expect(numberCounts).toEqual(EXPECTED_NUMBERS_5_6);
+
+    for (const harbor of board.harbors) {
+      harborCounts[harbor.type] = (harborCounts[harbor.type] ?? 0) + 1;
+    }
+    expect(harborCounts).toEqual(EXPECTED_HARBORS_5_6);
+  }
+
+  it('produces exact 5–6 counts: 30 hexes, 80 vertices, 109 edges, 11 non-adjacent coastal harbors', () => {
+    const topo = buildBoardGeometry('expansion_5_6');
+    expect(topo.hexes).toHaveLength(30);
+    expect(topo.vertices).toHaveLength(80);
+    expect(topo.edges).toHaveLength(109);
+    expect(topo.harborSlots).toHaveLength(11);
+
+    for (const edge of topo.edges) {
+      const v1 = topo.vertices[edge.vertexIds[0]];
+      const v2 = topo.vertices[edge.vertexIds[1]];
+      expect(Math.abs(Math.hypot(v2.x - v1.x, v2.z - v1.z) - 1.0)).toBeLessThan(1e-6);
+    }
+
+    const harborVertices = new Set<number>();
+    for (const slot of topo.harborSlots) {
+      const edge = topo.edges[slot.edgeId];
+      expect(edge.isCoastal).toBe(true);
+      for (const vid of slot.vertexIds) {
+        expect(harborVertices.has(vid)).toBe(false);
+        harborVertices.add(vid);
+      }
+    }
+  });
+
+  it('generates canonical 5–6 classic board with exact counts and no adjacent 6/8', () => {
+    const board = generateBoard('classic', 1, 'expansion_5_6');
+    assertExpansionCounts(board);
+    for (const hex of board.hexes) {
+      if (hex.number === 6 || hex.number === 8) {
+        for (const nId of hex.neighborHexIds) {
+          expect(board.hexes[nId].number).not.toBe(6);
+          expect(board.hexes[nId].number).not.toBe(8);
+        }
+      }
+    }
+  });
+
+  it('generates random_balanced 5–6 across 100 seeds without adjacent 6 or 8', () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const board = generateBoard('random_balanced', seed, 'expansion_5_6');
+      assertExpansionCounts(board);
+      for (const hex of board.hexes) {
+        if (hex.number === 6 || hex.number === 8) {
+          for (const nId of hex.neighborHexIds) {
+            expect(board.hexes[nId].number).not.toBe(6);
+            expect(board.hexes[nId].number).not.toBe(8);
+          }
+        }
+      }
+    }
+  });
+});

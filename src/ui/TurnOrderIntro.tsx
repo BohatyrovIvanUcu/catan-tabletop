@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Dices, Play } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine.ts';
-import { getTurnOrder } from '../engine/rules.ts';
+import { getTurnOrder, isPairedTurnMode } from '../engine/rules.ts';
 import type { TurnOrderRoll } from '../engine/types.ts';
 import { translate, type I18nKey } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
@@ -10,6 +10,7 @@ import {
   ArtisanPanel,
   GoldDivider,
   HeraldicShield,
+  PairedMarkerBadge,
 } from './ArtisanPrimitives.tsx';
 import { getPlayerDisplayName } from './MainMenu.tsx';
 
@@ -136,6 +137,14 @@ export function TurnOrderIntro(): React.JSX.Element | null {
             <ol className="flex flex-wrap gap-1.5">
               {order.map((pid, i) => {
                 const player = gameState.players[pid];
+                const paired = isPairedTurnMode(gameState);
+                const marker: 1 | 2 | null = !paired
+                  ? null
+                  : i === 0
+                    ? 1
+                    : i === 3 % order.length
+                      ? 2
+                      : null;
                 return (
                   <li
                     key={pid}
@@ -145,11 +154,23 @@ export function TurnOrderIntro(): React.JSX.Element | null {
                       {i + 1}
                     </span>
                     <HeraldicShield color={player.color} className="h-4.5 w-4" />
+                    {marker !== null && (
+                      <PairedMarkerBadge
+                        marker={marker}
+                        active={marker === 1}
+                        title={t(marker === 1 ? 'paired.marker1' : 'paired.marker2')}
+                      />
+                    )}
                     <span>{getPlayerDisplayName(player, locale, localPlayerId, gameMode)}</span>
                   </li>
                 );
               })}
             </ol>
+            {isPairedTurnMode(gameState) && (
+              <p className="mt-2 font-body text-label-sm text-ink-soft">
+                {t('paired.turnOrderNote')}
+              </p>
+            )}
           </div>
         )}
 

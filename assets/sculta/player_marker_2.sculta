@@ -1,0 +1,42 @@
+# Standing Silver-Stone Second Player Marker ("2") on flared pedestal stand
+# Resting plane z0 = 0 (y_gltf = 0), chamfered peak tablet height ~0.64, embossed "2" on both faces
+
+_base_foot = box(0.46, 0.30, 0.045, z0=0) | bevel(vertical, 0.04, segs=3) | bevel(top_rim, 0.012, segs=1)
+_base_slot = box(0.44, 0.14, 0.068, z0=0.032) | bevel(vertical, 0.02, segs=2) | bevel(top_rim, 0.010, segs=1)
+marker_stand = _base_foot | add(_base_slot)
+  | mat("marker_stand_silver", color=(0.46, 0.48, 0.50), metallic=0.14, roughness=0.48)
+
+# Chamfered peak shield profile matching the stone-silver "2" marker from the official 2025 photo
+_peak_outer = [
+  (-0.20, 0.06),
+  ( 0.20, 0.06),
+  ( 0.20, 0.51),
+  ( 0.00, 0.64),
+  (-0.20, 0.51),
+]
+_peak_inner = [
+  (-0.155, 0.105),
+  ( 0.155, 0.105),
+  ( 0.155, 0.486),
+  ( 0.000, 0.588),
+  (-0.155, 0.486),
+]
+_peak_core = [
+  (-0.165, 0.095),
+  ( 0.165, 0.095),
+  ( 0.165, 0.491),
+  ( 0.000, 0.598),
+  (-0.165, 0.491),
+]
+
+marker_body = extrude2d(_peak_core, -0.034, 0.034) | rot(90, 0, 0)
+  | mat("marker_silver", color=(0.74, 0.75, 0.73), metallic=0.16, roughness=0.44)
+
+marker_rim = (extrude2d(_peak_outer, -0.048, 0.048) | cut(extrude2d(_peak_inner, -0.07, 0.07))) | rot(90, 0, 0)
+  | mat("marker_silver_trim", color=(0.88, 0.89, 0.87), metallic=0.28, roughness=0.34)
+
+_num_front = text3d("2", height=0.31, depth=0.032) | align(x, center, 0) | align(y, center, 0) | rot(90, 0, 0) | move(0, -0.025, 0.345)
+_num_back = text3d("2", height=0.31, depth=0.032) | align(x, center, 0) | align(y, center, 0) | rot(90, 0, 180) | move(0, 0.025, 0.345)
+
+marker_numeral = _num_front | add(_num_back)
+  | mat("marker_silver_numeral", color=(0.28, 0.31, 0.34), metallic=0.20, roughness=0.38)

@@ -22,6 +22,7 @@ export interface ChronicleTurnBlock {
   isSetup: boolean;
   setupRound?: 1 | 2;
   turnNumber?: number;
+  isSecondaryTurn?: boolean;
   dice?: { d1: number; d2: number; sum: number };
   closed: boolean;
   wonTotalVP?: number;
@@ -100,6 +101,7 @@ export function groupChronicleEvents(events: readonly GameEvent[]): ChronicleBlo
     isSetup: boolean;
     setupRound?: 1 | 2;
     turnNumber?: number;
+    isSecondaryTurn?: boolean;
     dice?: { d1: number; d2: number; sum: number };
     closed?: boolean;
     wonTotalVP?: number;
@@ -112,6 +114,7 @@ export function groupChronicleEvents(events: readonly GameEvent[]): ChronicleBlo
       isSetup: init.isSetup,
       setupRound: init.setupRound,
       turnNumber: init.turnNumber,
+      isSecondaryTurn: init.isSecondaryTurn,
       dice: init.dice,
       closed: init.closed ?? false,
       wonTotalVP: init.wonTotalVP,
@@ -200,7 +203,23 @@ export function groupChronicleEvents(events: readonly GameEvent[]): ChronicleBlo
     if (ev.type === 'TURN_ENDED') {
       const open = currentOpenTurn();
       if (open) {
-        open.closed = true;
+        if (
+          open.isSecondaryTurn &&
+          open.entries.length === 0 &&
+          open.wonTotalVP === undefined
+        ) {
+          blocks.pop();
+        } else {
+          open.closed = true;
+        }
+      }
+      if (ev.nextStage === 'SECOND') {
+        openNewTurn({
+          playerId: ev.nextPlayerId,
+          isSetup: false,
+          turnNumber: ev.turnNumber,
+          isSecondaryTurn: true,
+        });
       }
       continue;
     }

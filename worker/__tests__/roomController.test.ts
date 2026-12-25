@@ -777,4 +777,65 @@ describe('RoomController', () => {
     expect(snap.seats[1].connected).toBe(true);
     expect(snap.seats[2].kind).toBe('empty');
   });
+
+  it('supports 5–6 extension lobby resizing, color restrictions, and adapted-turn trade rejection', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('EXP56A', null, clock);
+    ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Host' });
+    ctrl.handleMessage('c2', { type: 'HELLO', nickname: 'Guest2' });
+
+    // Base mode rejects expansion colors (green/purple)
+    const badColor = ctrl.handleMessage('c1', { type: 'SELECT_COLOR', color: 'green' });
+    expect(findMessage(badColor, 'c1', 'ACTION_REJECTED')).toBeDefined();
+
+    // Switch to expansion_5_6 -> expands seats to 6 and unlocks green/purple
+    ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', boardMode: 'expansion_5_6' });
+    let snap = ctrl.buildPublicRoomSnapshot();
+    expect(snap.settings.boardMode).toBe('expansion_5_6');
+    expect(snap.settings.playerCount).toBe(6);
+    expect(snap.seats).toHaveLength(6);
+
+    ctrl.handleMessage('c1', { type: 'SELECT_COLOR', color: 'green' });
+    ctrl.handleMessage('c2', { type: 'SELECT_COLOR', color: 'purple' });
+    snap = ctrl.buildPublicRoomSnapshot();
+    expect(snap.seats[0].color).toBe('green');
+    expect(snap.seats[1].color).toBe('purple');
+
+    // Join a 5th human in seat 4 (fill seats 2 & 3 as humans)
+    ctrl.handleMessage('c3', { type: 'HELLO', nickname: 'Guest3' });
+    ctrl.handleMessage('c4', { type: 'HELLO', nickname: 'Guest4' });
+    ctrl.handleMessage('c5', { type: 'HELLO', nickname: 'Guest5' });
+
+    // Cannot shrink to 4 while seat 4 is occupied by a human
+    const badShrink = ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', boardMode: 'base' });
+    expect(findMessage(badShrink, 'c1', 'ACTION_REJECTED')).toBeDefined();
+
+    // Kick seat 4, then shrinking back to base reassigns green/purple to base colors
+    ctrl.handleMessage('c1', { type: 'KICK_PLAYER', seatIndex: 4 });
+    ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', boardMode: 'base' });
+    snap = ctrl.buildPublicRoomSnapshot();
+    expect(snap.settings.boardMode).toBe('base');
+    expect(snap.settings.playerCount).toBe(4);
+    expect(['red', 'blue', 'orange', 'white']).toContain(snap.seats[0].color);
+    expect(['red', 'blue', 'orange', 'white']).toContain(snap.seats[1].color);
+
+    // Start a 5–6 match and verify PROPOSE_TRADE is rejected on adapted SECOND turn
+    ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', boardMode: 'expansion_5_6', playerCount: 5 });
+    ctrl.handleMessage('c1', { type: 'START_GAME' });
+    const gs = ctrl.getPersistedState().gameState!;
+    expect(gs.board.hexes).toHaveLength(30);
+    expect(gs.bank.lumber).toBe(24);
+    expect(gs.devDeck).toHaveLength(34);
+
+    gs.phase = 'MAIN';
+    gs.pairedTurnStage = 'SECOND';
+    gs.currentPlayerIndex = 0;
+    gs.players[0].resources.lumber = 2;
+    const tradeRes = ctrl.handleMessage('c1', {
+      type: 'PROPOSE_TRADE',
+      give: { lumber: 1, brick: 0, wool: 0, grain: 0, ore: 0 },
+      want: { lumber: 0, brick: 1, wool: 0, grain: 0, ore: 0 },
+    });
+    expect(findMessage(tradeRes, 'c1', 'ACTION_REJECTED')).toBeDefined();
+  });
 });

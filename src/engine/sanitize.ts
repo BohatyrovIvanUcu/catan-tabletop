@@ -49,6 +49,7 @@ export function sanitizeGameStateForViewer(
     ...state,
     config: {
       mapPreset: state.config.mapPreset,
+      boardMode: state.config.boardMode,
       seed: 0,
       rollForTurnOrder: state.config.rollForTurnOrder,
       players: state.config.players.map((p) => ({ ...p })),
@@ -57,6 +58,8 @@ export function sanitizeGameStateForViewer(
       hexes: state.board.hexes,
       harbors: state.board.harbors,
       desertHexId: state.board.desertHexId,
+      desertHexIds: state.board.desertHexIds ? [...state.board.desertHexIds] : undefined,
+      boardMode: state.board.boardMode,
       vertices: state.board.vertices.map((v) => ({
         ...v,
         building: v.building ? { ...v.building } : null,
@@ -76,5 +79,8 @@ export function sanitizeGameStateForViewer(
     turnOrderRolls: state.turnOrderRolls
       ? state.turnOrderRolls.map((r) => ({ ...r }))
       : undefined,
+    pairedTurnStage: state.pairedTurnStage,
+    primaryPlayerIndex: state.primaryPlayerIndex,
+    secondaryPlayerIndex: state.secondaryPlayerIndex,
   };
 }

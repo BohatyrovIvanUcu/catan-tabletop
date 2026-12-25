@@ -12,6 +12,7 @@ import type {
   VertexNode,
 } from '../engine/types.ts';
 import { useGameStore } from '../store/gameStore.ts';
+import { BankCardTrays } from './BankCardTrays.tsx';
 import {
   HARBOR_BOAT_PIVOT_GLTF,
   WINDMILL_AXIS_GLTF,
@@ -38,14 +39,26 @@ const TERRAIN_MODEL_PATH: Record<TerrainType, string> = {
   desert: '/models/hex_desert.glb',
 };
 
-const TRAY_SLOTS: ReadonlyArray<{
+interface TraySlot {
   position: [number, number, number];
   rotationY: number;
-}> = [
-  { position: [0, 0, 6.2], rotationY: 0 },
-  { position: [0, 0, -6.2], rotationY: Math.PI },
-  { position: [-7.2, 0, 0], rotationY: Math.PI / 2 },
-  { position: [7.2, 0, -2.8], rotationY: -Math.PI / 2 },
+  markerOffset: [number, number];
+}
+
+const TRAY_SLOTS: ReadonlyArray<TraySlot> = [
+  { position: [0, 0, 6.2], rotationY: 0, markerOffset: [1.45, 0] },
+  { position: [0, 0, -6.2], rotationY: Math.PI, markerOffset: [-1.45, 0] },
+  { position: [-6.95, 0, 2.55], rotationY: Math.PI / 2, markerOffset: [0, -1.45] },
+  { position: [6.95, 0, 3.05], rotationY: -Math.PI / 2, markerOffset: [0, -1.45] },
+];
+
+const TRAY_SLOTS_5_6: ReadonlyArray<TraySlot> = [
+  { position: [-1.65, 0, 7.6], rotationY: 0, markerOffset: [-1.45, 0] },
+  { position: [1.65, 0, 7.6], rotationY: 0, markerOffset: [1.45, 0] },
+  { position: [-1.65, 0, -7.6], rotationY: Math.PI, markerOffset: [-1.45, 0] },
+  { position: [1.65, 0, -7.6], rotationY: Math.PI, markerOffset: [1.45, 0] },
+  { position: [-8.0, 0, 3.05], rotationY: Math.PI / 2, markerOffset: [0, -1.45] },
+  { position: [8.0, 0, 3.35], rotationY: -Math.PI / 2, markerOffset: [0, -1.45] },
 ];
 
 const MENU_PREVIEW_PLAYERS: ReadonlyArray<{
@@ -57,6 +70,16 @@ const MENU_PREVIEW_PLAYERS: ReadonlyArray<{
   { id: 1, color: 'blue', remainingPieces: { settlement: 5, city: 4, road: 15 } },
   { id: 2, color: 'orange', remainingPieces: { settlement: 5, city: 4, road: 15 } },
   { id: 3, color: 'white', remainingPieces: { settlement: 5, city: 4, road: 15 } },
+];
+
+const MENU_PREVIEW_PLAYERS_5_6: ReadonlyArray<{
+  id: number;
+  color: PlayerColor;
+  remainingPieces: { settlement: number; city: number; road: number };
+}> = [
+  ...MENU_PREVIEW_PLAYERS,
+  { id: 4, color: 'green', remainingPieces: { settlement: 5, city: 4, road: 15 } },
+  { id: 5, color: 'purple', remainingPieces: { settlement: 5, city: 4, road: 15 } },
 ];
 
 const WINDMILL_AXIS_VEC = new THREE.Vector3(
@@ -125,12 +148,14 @@ const PastureFlock = React.memo(function PastureFlock({
   );
 });
 
-const CoastalSeaMesh = React.memo(function CoastalSeaMesh({
+const CoastalSeaFrameMesh = React.memo(function CoastalSeaFrameMesh({
+  modelPath,
   animationsEnabled,
 }: {
+  modelPath: string;
   animationsEnabled: boolean;
 }): React.JSX.Element {
-  const { scene: seaScene } = useGLTF('/models/sea_frame.glb');
+  const { scene: seaScene } = useGLTF(modelPath);
   const seaModel = useMemo(
     () => cloneModelWithMaterials(seaScene, { castShadow: true, receiveShadow: true }),
     [seaScene],
@@ -148,6 +173,58 @@ const CoastalSeaMesh = React.memo(function CoastalSeaMesh({
   });
 
   return <primitive object={seaModel} />;
+});
+
+const PairedMarkerProp = React.memo(function PairedMarkerProp({
+  marker,
+  slot,
+  active,
+  animationsEnabled,
+}: {
+  marker: 1 | 2;
+  slot: TraySlot;
+  active: boolean;
+  animationsEnabled: boolean;
+}): React.JSX.Element {
+  const modelPath = marker === 1 ? '/models/player_marker_1.glb' : '/models/player_marker_2.glb';
+  const { scene } = useGLTF(modelPath);
+  const model = useMemo(
+    () => cloneModelWithMaterials(scene, { castShadow: true, receiveShadow: true }),
+    [scene],
+  );
+  const ringRef = useRef<THREE.Mesh | null>(null);
+  const pulseRef = useRef(0);
+
+  useFrame((_, delta) => {
+    if (!active || !ringRef.current || !animationsEnabled) return;
+    pulseRef.current += Math.min(delta, 0.05) * 3.2;
+    const mat = ringRef.current.material as THREE.MeshBasicMaterial;
+    mat.opacity = 0.42 + Math.sin(pulseRef.current) * 0.22;
+  });
+
+  const posX = slot.position[0] + slot.markerOffset[0];
+  const posZ = slot.position[2] + slot.markerOffset[1];
+  // Angle marker slightly toward the front camera for clear readability
+  const faceYaw = Math.atan2(-posX * 0.35, 10.0 - posZ);
+
+  return (
+    <group position={[posX, 0, posZ]}>
+      <group rotation={[0, faceYaw, 0]} scale={1.15}>
+        <primitive object={model} />
+      </group>
+      {active && (
+        <mesh ref={ringRef} position={[0, 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.29, 0.39, 32]} />
+          <meshBasicMaterial
+            color={marker === 1 ? '#E8BE6B' : '#CBD5E1'}
+            transparent
+            opacity={0.55}
+            depthWrite={false}
+          />
+        </mesh>
+      )}
+    </group>
+  );
 });
 
 interface HexTileMeshProps {
@@ -634,7 +711,7 @@ function RobberPiece({ hex }: RobberPieceProps): React.JSX.Element {
 }
 
 interface PlayerTrayPropProps {
-  slotIndex: number;
+  slot: TraySlot;
   color: PlayerColor;
   settlements: number;
   cities: number;
@@ -642,7 +719,7 @@ interface PlayerTrayPropProps {
 }
 
 const PlayerTrayProp = React.memo(function PlayerTrayProp({
-  slotIndex,
+  slot,
   color,
   settlements,
   cities,
@@ -658,7 +735,6 @@ const PlayerTrayProp = React.memo(function PlayerTrayProp({
     [trayScene],
   );
 
-  const slot = TRAY_SLOTS[slotIndex] ?? TRAY_SLOTS[0];
   const pocketFloorY = 0.046;
 
   const miniSettlements = useMemo(() => {
@@ -810,21 +886,41 @@ export function BoardScene(): React.JSX.Element {
   }, [diceRollId, diceD1, diceD2]);
 
   const activeBoard = screen === 'playing' && gameState ? gameState.board : menuPreviewBoard;
+  const isExpansion = activeBoard.hexes.length > 19;
+  const traySlots = isExpansion ? TRAY_SLOTS_5_6 : TRAY_SLOTS;
   const robberHexId =
     screen === 'playing' && gameState ? gameState.robberHexId : activeBoard.desertHexId;
   const robberHex = activeBoard.hexes[robberHexId] ?? activeBoard.hexes[activeBoard.desertHexId];
 
-  const players = screen === 'playing' && gameState ? gameState.players : MENU_PREVIEW_PLAYERS;
+  const players =
+    screen === 'playing' && gameState
+      ? gameState.players
+      : isExpansion
+        ? MENU_PREVIEW_PLAYERS_5_6
+        : MENU_PREVIEW_PLAYERS;
+
+  const showPairedMarkers =
+    screen === 'playing' &&
+    gameState !== null &&
+    isExpansion &&
+    gameState.primaryPlayerIndex !== undefined &&
+    gameState.secondaryPlayerIndex !== undefined;
 
   return (
     <group name="board-diorama">
       {/* Wooden tavern table surface (top at y = 0.00) */}
-      <primitive object={tableModel} />
+      <group scale={isExpansion ? [1.28, 1, 1.42] : [1, 1, 1]}>
+        <primitive object={tableModel} />
+      </group>
 
       {/* Coastal hexagonal sea frame (water at y = 0.09) */}
-      <CoastalSeaMesh animationsEnabled={animationsEnabled} />
+      <CoastalSeaFrameMesh
+        key={isExpansion ? 'sea-5-6' : 'sea-base'}
+        modelPath={isExpansion ? '/models/sea_frame_5_6.glb' : '/models/sea_frame.glb'}
+        animationsEnabled={animationsEnabled}
+      />
 
-      {/* 19 pointy-top terrain diorama hexes */}
+      {/* Pointy-top terrain diorama hexes */}
       {activeBoard.hexes.map((hex) => (
         <HexTileMesh
           key={hex.id}
@@ -908,13 +1004,34 @@ export function BoardScene(): React.JSX.Element {
       {players.map((p, idx) => (
         <PlayerTrayProp
           key={`tray-${p.id}`}
-          slotIndex={idx}
+          slot={traySlots[idx] ?? traySlots[0]}
           color={p.color}
           settlements={p.remainingPieces.settlement}
           cities={p.remainingPieces.city}
           roads={p.remainingPieces.road}
         />
       ))}
+
+      {/* Standing 3D First (1) & Second (2) Player Markers in 5–6 player extension */}
+      {showPairedMarkers && gameState && (
+        <>
+          <PairedMarkerProp
+            marker={1}
+            slot={traySlots[gameState.primaryPlayerIndex!] ?? traySlots[0]}
+            active={gameState.phase !== 'GAME_OVER' && gameState.pairedTurnStage === 'FIRST'}
+            animationsEnabled={animationsEnabled}
+          />
+          <PairedMarkerProp
+            marker={2}
+            slot={traySlots[gameState.secondaryPlayerIndex!] ?? traySlots[0]}
+            active={gameState.phase !== 'GAME_OVER' && gameState.pairedTurnStage === 'SECOND'}
+            animationsEnabled={animationsEnabled}
+          />
+        </>
+      )}
+
+      {/* Two 3-slot mahogany bank & development card trays flanking the board */}
+      <BankCardTrays />
     </group>
   );
 }

@@ -2,11 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, Check, Clock, Minus, Plus, Store, Users, X } from 'lucide-react';
 import {
   canAfford,
+  getBoardMode,
   getPlayerHarborRate,
   getTotalResourceCount,
 } from '../engine/rules.ts';
 import {
   RESOURCE_TYPES,
+  getBankInitialCount,
   type ResourceBundle,
   type ResourceType,
 } from '../engine/types.ts';
@@ -50,12 +52,16 @@ export function TradeModal(): React.JSX.Element | null {
   const [giveBundle, setGiveBundle] = useState<ResourceBundle>(createZeroBundle);
   const [wantBundle, setWantBundle] = useState<ResourceBundle>(createZeroBundle);
 
+  const isAdaptedTurn = gameState?.pairedTurnStage === 'SECOND';
   useEffect(() => {
     if (tradeModalOpen) {
       setGiveBundle(createZeroBundle());
       setWantBundle(createZeroBundle());
+      if (isAdaptedTurn) {
+        setActiveTab('bank');
+      }
     }
-  }, [tradeModalOpen, gameState?.turnNumber]);
+  }, [tradeModalOpen, gameState?.turnNumber, isAdaptedTurn]);
 
   const human = gameState?.players[localPlayerId] ?? null;
   const isHumanMain = Boolean(
@@ -109,8 +115,9 @@ export function TradeModal(): React.JSX.Element | null {
   };
 
   const updateWant = (res: ResourceType, delta: number) => {
+    const bankCap = getBankInitialCount(getBoardMode(gameState));
     setWantBundle((prev) => {
-      const nextVal = Math.max(0, Math.min(19, prev[res] + delta));
+      const nextVal = Math.max(0, Math.min(bankCap, prev[res] + delta));
       return { ...prev, [res]: nextVal };
     });
     if (delta > 0) {
@@ -148,33 +155,35 @@ export function TradeModal(): React.JSX.Element | null {
           </div>
 
           <div className="flex items-center gap-2">
-            <BrassSegmentedControl
-              ariaLabel={t('trade.title')}
-              value={activeTab}
-              onChange={setActiveTab}
-              options={[
-                {
-                  value: 'bank' as const,
-                  label: (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Store className="h-3.5 w-3.5" />
-                      <span>{t('trade.tabBank')}</span>
-                    </span>
-                  ),
-                },
-                {
-                  value: 'bots' as const,
-                  label: (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Users className="h-3.5 w-3.5" />
-                      <span>
-                        {gameMode === 'online' ? t('trade.tabPlayers') : t('trade.tabBots')}
+            {!isAdaptedTurn && (
+              <BrassSegmentedControl
+                ariaLabel={t('trade.title')}
+                value={activeTab}
+                onChange={setActiveTab}
+                options={[
+                  {
+                    value: 'bank' as const,
+                    label: (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Store className="h-3.5 w-3.5" />
+                        <span>{t('trade.tabBank')}</span>
                       </span>
-                    </span>
-                  ),
-                },
-              ]}
-            />
+                    ),
+                  },
+                  {
+                    value: 'bots' as const,
+                    label: (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Users className="h-3.5 w-3.5" />
+                        <span>
+                          {gameMode === 'online' ? t('trade.tabPlayers') : t('trade.tabBots')}
+                        </span>
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+            )}
 
             <button
               type="button"
@@ -189,8 +198,14 @@ export function TradeModal(): React.JSX.Element | null {
 
         <GoldDivider className="my-3.5" />
 
+        {isAdaptedTurn && (
+          <div className="mb-3 rounded-sm border border-gold/70 bg-vellum-deep/85 px-3 py-2 font-body text-label-sm font-bold text-ink">
+            {t('paired.adaptedTradeOnly')}
+          </div>
+        )}
+
         {/* Tab 1: Bank & Harbors */}
-        {activeTab === 'bank' ? (
+        {activeTab === 'bank' || isAdaptedTurn ? (
           <div className="space-y-4">
             <div>
               <div className="mb-2 flex items-center justify-between font-body text-label-sm font-bold text-ink-soft">

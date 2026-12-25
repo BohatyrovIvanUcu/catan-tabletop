@@ -1,9 +1,18 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import * as THREE from 'three';
 import type { HarborType, ResourceType } from '../engine/types.ts';
+import {
+  DevCardStackFace,
+  RESOURCE_VISUAL_THEMES,
+  ResourceCardFace,
+} from '../ui/ResourceCardArt.tsx';
 
 const numberTokenCache = new Map<string, THREE.CanvasTexture>();
 const harborSignCache = new Map<HarborType, THREE.CanvasTexture>();
 const harborBannerCache = new Map<HarborType, THREE.CanvasTexture>();
+const bankCardFaceCache = new Map<ResourceType | 'dev_card', THREE.CanvasTexture>();
+let cardDeckSideCache: THREE.CanvasTexture | null = null;
 
 const HARBOR_BADGE_COLORS: Record<
   HarborType,
@@ -526,6 +535,138 @@ export function getResourceBadgeColor(resource: ResourceType): string {
   return HARBOR_BADGE_COLORS[resource].ring;
 }
 
+function renderCardFaceSvg(
+  kind: ResourceType | 'dev_card',
+  width: number,
+  height: number,
+): string {
+  const raw = renderToStaticMarkup(
+    kind === 'dev_card'
+      ? React.createElement(DevCardStackFace, {})
+      : React.createElement(ResourceCardFace, { resource: kind }),
+  );
+  // React 19 useId() can emit ':' or '«»' characters; sanitize consistently so
+  // gradient references work reliably when loaded via SVG data URLs.
+  const idMap = new Map<string, string>();
+  const sanitizeId = (orig: string): string => {
+    const existing = idMap.get(orig);
+    if (existing) return existing;
+    const clean = `bank-${kind}-${idMap.size}-${orig.replace(/[^A-Za-z0-9_-]/g, '')}`;
+    idMap.set(orig, clean);
+    return clean;
+  };
+  const withSafeIds = raw
+    .replace(/id="([^"]+)"/g, (_, orig: string) => `id="${sanitizeId(orig)}"`)
+    .replace(/url\(#([^)]+)\)/g, (_, orig: string) => `url(#${sanitizeId(orig)})`);
+  return withSafeIds.replace(
+    '<svg ',
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" `,
+  );
+}
+
+export function getBankCardFaceTexture(kind: ResourceType | 'dev_card'): THREE.CanvasTexture {
+  const cached = bankCardFaceCache.get(kind);
+  if (cached) {
+    return cached;
+  }
+
+  const w = 512;
+  const h = 656;
+  const canvas = createCanvas(w, h);
+  if (!canvas) {
+    return new THREE.CanvasTexture(
+      new Uint8Array([250, 241, 222, 255]) as unknown as HTMLCanvasElement,
+    );
+  }
+
+  const ctx = canvas.getContext('2d')!;
+  const pad = 24;
+  const innerW = w - pad * 2;
+  const innerH = h - pad * 2;
+
+  // Ivory cardstock outer body
+  ctx.fillStyle = '#FAF1DE';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, w, h, 36);
+  ctx.fill();
+
+  // Outer subtle dark ink edge
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(36, 25, 18, 0.34)';
+  ctx.beginPath();
+  ctx.roundRect(3, 3, w - 6, h - 6, 33);
+  ctx.stroke();
+
+  // Immediate fallback fill while the SVG rasterizes asynchronously
+  const fallbackFill =
+    kind === 'dev_card' ? '#2E4263' : RESOURCE_VISUAL_THEMES[kind].bgMid;
+  ctx.fillStyle = fallbackFill;
+  ctx.beginPath();
+  ctx.roundRect(pad, pad, innerW, innerH, 22);
+  ctx.fill();
+
+  const tex = finalizeTexture(canvas);
+  bankCardFaceCache.set(kind, tex);
+
+  if (typeof Image !== 'undefined') {
+    const svg = renderCardFaceSvg(kind, innerW, innerH);
+    const img = new Image();
+    img.onload = () => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(pad, pad, innerW, innerH, 22);
+      ctx.clip();
+      ctx.drawImage(img, pad, pad, innerW, innerH);
+      ctx.restore();
+
+      // Subtle inner ink contour separating art face from ivory cardstock border
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(36, 25, 18, 0.28)';
+      ctx.beginPath();
+      ctx.roundRect(pad, pad, innerW, innerH, 22);
+      ctx.stroke();
+
+      tex.needsUpdate = true;
+    };
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }
+
+  return tex;
+}
+
+export function getCardDeckSideTexture(): THREE.CanvasTexture {
+  if (cardDeckSideCache) {
+    return cardDeckSideCache;
+  }
+
+  const w = 64;
+  const h = 128;
+  const canvas = createCanvas(w, h);
+  if (!canvas) {
+    return new THREE.CanvasTexture(
+      new Uint8Array([238, 226, 202, 255]) as unknown as HTMLCanvasElement,
+    );
+  }
+
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#F4E8D1';
+  ctx.fillRect(0, 0, w, h);
+
+  // Stacked cardstock horizontal edge lines
+  for (let y = 0; y < h; y += 6) {
+    ctx.fillStyle = y % 12 === 0 ? '#E3D3B3' : '#EFE1C6';
+    ctx.fillRect(0, y, w, 2);
+    ctx.fillStyle = 'rgba(92, 73, 58, 0.22)';
+    ctx.fillRect(0, y + 2, w, 1);
+  }
+
+  const tex = finalizeTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  cardDeckSideCache = tex;
+  return tex;
+}
+
 export function disposeSceneTextures(): void {
   for (const tex of numberTokenCache.values()) {
     tex.dispose();
@@ -539,4 +680,12 @@ export function disposeSceneTextures(): void {
     tex.dispose();
   }
   harborBannerCache.clear();
+  for (const tex of bankCardFaceCache.values()) {
+    tex.dispose();
+  }
+  bankCardFaceCache.clear();
+  if (cardDeckSideCache) {
+    cardDeckSideCache.dispose();
+    cardDeckSideCache = null;
+  }
 }

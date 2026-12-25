@@ -42,6 +42,7 @@ describe('Task 2 tabletop & player prop GLB assets', () => {
 
     expect(glb.materialNames).toContain('player_primary');
     expect(glb.materialNames).toContain('player_trim');
+    expect(glb.materialNames).toContain('player_surface');
   });
 
   it('city.glb matches resting plane, footprint, height, and player materials', () => {
@@ -64,6 +65,7 @@ describe('Task 2 tabletop & player prop GLB assets', () => {
 
     expect(glb.materialNames).toContain('player_primary');
     expect(glb.materialNames).toContain('player_trim');
+    expect(glb.materialNames).toContain('player_surface');
   });
 
   it('road.glb is aligned along X axis with exact dimensions and player materials', () => {
@@ -140,11 +142,15 @@ describe('Task 2 tabletop & player prop GLB assets', () => {
     }
     expect(centers).toHaveLength(19);
 
+    let overlapCount = 0;
     for (const [vx, , vz] of glb.vertices) {
       for (const [cx, cz] of centers) {
-        expect(isInsidePointyTopHex(vx - cx, vz - cz, 0.99)).toBe(false);
+        if (isInsidePointyTopHex(vx - cx, vz - cz, 0.99)) {
+          overlapCount += 1;
+        }
       }
     }
+    expect(overlapCount).toBe(0);
 
     expect(glb.materialNames.length).toBeGreaterThanOrEqual(2);
   });
@@ -257,5 +263,87 @@ describe('Task 2 tabletop & player prop GLB assets', () => {
     expect(sx).toBeLessThanOrEqual(2.30);
     expect(sz).toBeGreaterThanOrEqual(0.82);
     expect(sz).toBeLessThanOrEqual(0.98);
+  });
+
+  it('card_tray.glb is a ~2.52x1.12x0.24 3-slot card holder resting at y=0', () => {
+    const file = modelPath('card_tray');
+    expect(fs.existsSync(file)).toBe(true);
+    const glb = inspectGlb(file);
+
+    expect(glb.vertices.length).toBeGreaterThan(20);
+    expect(glb.min[1]).toBeGreaterThanOrEqual(-0.005);
+    expect(glb.min[1]).toBeLessThanOrEqual(0.005);
+    expect(glb.max[1]).toBeGreaterThanOrEqual(0.21);
+    expect(glb.max[1]).toBeLessThanOrEqual(0.27);
+
+    const sx = span(glb.min[0], glb.max[0]);
+    const sz = span(glb.min[2], glb.max[2]);
+    expect(sx).toBeGreaterThanOrEqual(2.46);
+    expect(sx).toBeLessThanOrEqual(2.58);
+    expect(sz).toBeGreaterThanOrEqual(1.06);
+    expect(sz).toBeLessThanOrEqual(1.18);
+
+    expect(glb.materialNames).toContain('card_tray_body');
+    expect(glb.materialNames).toContain('card_tray_felt');
+  });
+
+  it('sea_frame_5_6.glb surrounds all 30 pointy-top hexes without overlapping r <= 0.99 of any hex center', () => {
+    const file = modelPath('sea_frame_5_6');
+    expect(fs.existsSync(file)).toBe(true);
+    const glb = inspectGlb(file);
+
+    expect(glb.vertices.length).toBeGreaterThan(100);
+    expect(glb.min[1]).toBeGreaterThanOrEqual(-0.02);
+    expect(glb.min[1]).toBeLessThanOrEqual(0.005);
+    expect(glb.max[1]).toBeGreaterThanOrEqual(0.20);
+    expect(glb.max[1]).toBeLessThanOrEqual(0.32);
+
+    const rowRanges: ReadonlyArray<readonly [number, number, number]> = [
+      [-3, 1, 3],
+      [-2, 0, 3],
+      [-1, -1, 3],
+      [0, -2, 3],
+      [1, -2, 2],
+      [2, -2, 1],
+      [3, -2, 0],
+    ];
+    const centers: Array<[number, number]> = [];
+    for (const [r, qMin, qMax] of rowRanges) {
+      for (let q = qMin; q <= qMax; q++) {
+        centers.push([Math.sqrt(3) * (q + r / 2 - 0.5), 1.5 * r]);
+      }
+    }
+    expect(centers).toHaveLength(30);
+
+    let overlapCount = 0;
+    for (const [vx, , vz] of glb.vertices) {
+      for (const [cx, cz] of centers) {
+        if (isInsidePointyTopHex(vx - cx, vz - cz, 0.99)) {
+          overlapCount += 1;
+        }
+      }
+    }
+    expect(overlapCount).toBe(0);
+
+    expect(glb.materialNames).toContain('sea_water');
+    expect(glb.materialNames).toContain('frame_wood');
+  });
+
+  it('player_marker_1.glb and player_marker_2.glb rest at y=0 with expected dimensions and materials', () => {
+    const m1 = inspectGlb(modelPath('player_marker_1'));
+    expect(m1.min[1]).toBeGreaterThanOrEqual(-0.005);
+    expect(m1.min[1]).toBeLessThanOrEqual(0.005);
+    expect(m1.max[1]).toBeGreaterThanOrEqual(0.68);
+    expect(m1.max[1]).toBeLessThanOrEqual(0.76);
+    expect(m1.materialNames).toContain('marker_gold');
+    expect(m1.materialNames).toContain('marker_gold_numeral');
+
+    const m2 = inspectGlb(modelPath('player_marker_2'));
+    expect(m2.min[1]).toBeGreaterThanOrEqual(-0.005);
+    expect(m2.min[1]).toBeLessThanOrEqual(0.005);
+    expect(m2.max[1]).toBeGreaterThanOrEqual(0.60);
+    expect(m2.max[1]).toBeLessThanOrEqual(0.68);
+    expect(m2.materialNames).toContain('marker_silver');
+    expect(m2.materialNames).toContain('marker_silver_numeral');
   });
 });

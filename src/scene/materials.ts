@@ -6,6 +6,8 @@ export const PLAYER_COLOR_HEX: Record<PlayerColor, string> = {
   blue: '#1668EB',
   orange: '#FF7A00',
   white: '#FFFFFF',
+  green: '#1D8A4E',
+  purple: '#8E35C9',
 };
 
 const PLAYER_EMISSIVE_INTENSITY: Record<PlayerColor, number> = {
@@ -13,6 +15,8 @@ const PLAYER_EMISSIVE_INTENSITY: Record<PlayerColor, number> = {
   blue: 0.16,
   orange: 0.15,
   white: 0.12,
+  green: 0.15,
+  purple: 0.16,
 };
 
 export const RESOURCE_COLOR_HEX: Record<ResourceType, string> = {
@@ -25,6 +29,7 @@ export const RESOURCE_COLOR_HEX: Record<ResourceType, string> = {
 
 const playerPrimaryCache = new Map<PlayerColor, THREE.MeshStandardMaterial>();
 const playerTrimCache = new Map<PlayerColor, THREE.MeshStandardMaterial>();
+const playerSurfaceCache = new Map<PlayerColor, THREE.MeshStandardMaterial>();
 const ghostMaterialCache = new Map<PlayerColor, THREE.MeshStandardMaterial>();
 const dieBodyCache = new Map<'red' | 'yellow', THREE.MeshStandardMaterial>();
 const diePipsCache = new Map<'red' | 'yellow', THREE.MeshStandardMaterial>();
@@ -62,6 +67,31 @@ export function getPlayerTrimMaterial(color: PlayerColor): THREE.MeshStandardMat
     metalness: 0.02,
   });
   playerTrimCache.set(color, mat);
+  return mat;
+}
+
+export function getPlayerSurfaceMaterial(color: PlayerColor): THREE.MeshStandardMaterial {
+  const existing = playerSurfaceCache.get(color);
+  if (existing) {
+    return existing;
+  }
+  const mat =
+    color === 'white'
+      ? new THREE.MeshStandardMaterial({
+          name: `player_surface_${color}`,
+          color: new THREE.Color('#F3F0E8'),
+          emissive: new THREE.Color('#F3F0E8'),
+          emissiveIntensity: 0.08,
+          roughness: 0.48,
+          metalness: 0.02,
+        })
+      : new THREE.MeshStandardMaterial({
+          name: `player_surface_${color}`,
+          color: new THREE.Color('#FFF7E8'),
+          roughness: 0.52,
+          metalness: 0.02,
+        });
+  playerSurfaceCache.set(color, mat);
   return mat;
 }
 
@@ -170,12 +200,14 @@ export function clonePlayerPiece(
 
   const primary = getPlayerPrimaryMaterial(color);
   const trim = getPlayerTrimMaterial(color);
+  const surface = getPlayerSurfaceMaterial(color);
   return cloneModelWithMaterials(source, {
     castShadow,
     receiveShadow: true,
     mapMaterial: (name, original) => {
       if (name === 'player_primary') return primary;
       if (name === 'player_trim') return trim;
+      if (name === 'player_surface') return surface;
       return original;
     },
   });

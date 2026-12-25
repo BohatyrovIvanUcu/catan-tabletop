@@ -1,0 +1,59 @@
+# Standing Golden-Bronze First Player Marker ("1") on flared pedestal stand
+# Resting plane z0 = 0 (y_gltf = 0), arched tablet height ~0.72, embossed "1" on both faces
+
+_base_foot = box(0.46, 0.30, 0.045, z0=0) | bevel(vertical, 0.04, segs=3) | bevel(top_rim, 0.012, segs=1)
+_base_slot = box(0.44, 0.14, 0.068, z0=0.032) | bevel(vertical, 0.02, segs=2) | bevel(top_rim, 0.010, segs=1)
+marker_stand = _base_foot | add(_base_slot)
+  | mat("marker_stand_gold", color=(0.56, 0.44, 0.28), metallic=0.18, roughness=0.45)
+
+_arch_outer = [
+  (-0.20, 0.06),
+  ( 0.20, 0.06),
+  ( 0.20, 0.50),
+  ( 0.18, 0.58),
+  ( 0.14, 0.65),
+  ( 0.08, 0.70),
+  ( 0.00, 0.72),
+  (-0.08, 0.70),
+  (-0.14, 0.65),
+  (-0.18, 0.58),
+  (-0.20, 0.50),
+]
+_arch_inner = [
+  (-0.155, 0.105),
+  ( 0.155, 0.105),
+  ( 0.155, 0.495),
+  ( 0.138, 0.558),
+  ( 0.105, 0.614),
+  ( 0.058, 0.652),
+  ( 0.000, 0.668),
+  (-0.058, 0.652),
+  (-0.105, 0.614),
+  (-0.138, 0.558),
+  (-0.155, 0.495),
+]
+_arch_core = [
+  (-0.165, 0.095),
+  ( 0.165, 0.095),
+  ( 0.165, 0.498),
+  ( 0.147, 0.563),
+  ( 0.112, 0.622),
+  ( 0.063, 0.662),
+  ( 0.000, 0.678),
+  (-0.063, 0.662),
+  (-0.112, 0.622),
+  (-0.147, 0.563),
+  (-0.165, 0.498),
+]
+
+marker_body = extrude2d(_arch_core, -0.034, 0.034) | rot(90, 0, 0)
+  | mat("marker_gold", color=(0.76, 0.52, 0.24), metallic=0.14, roughness=0.46)
+
+marker_rim = (extrude2d(_arch_outer, -0.048, 0.048) | cut(extrude2d(_arch_inner, -0.07, 0.07))) | rot(90, 0, 0)
+  | mat("marker_gold_trim", color=(0.90, 0.72, 0.34), metallic=0.32, roughness=0.32)
+
+_num_front = text3d("1", height=0.34, depth=0.032) | align(x, center, 0) | align(y, center, 0) | rot(90, 0, 0) | move(0, -0.025, 0.38)
+_num_back = text3d("1", height=0.34, depth=0.032) | align(x, center, 0) | align(y, center, 0) | rot(90, 0, 180) | move(0, 0.025, 0.38)
+
+marker_numeral = _num_front | add(_num_back)
+  | mat("marker_gold_numeral", color=(0.96, 0.84, 0.46), metallic=0.38, roughness=0.26)

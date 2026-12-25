@@ -140,8 +140,30 @@ function NormalizedModel({
       return mat;
     };
 
+    const makeSurface = () => {
+      const mat =
+        playerColor === 'white'
+          ? new THREE.MeshStandardMaterial({
+              name: `rules_surface_${playerColor}`,
+              color: new THREE.Color('#F3F0E8'),
+              emissive: new THREE.Color('#F3F0E8'),
+              emissiveIntensity: 0.08,
+              roughness: 0.48,
+              metalness: 0.02,
+            })
+          : new THREE.MeshStandardMaterial({
+              name: `rules_surface_${playerColor}`,
+              color: new THREE.Color('#FFF7E8'),
+              roughness: 0.52,
+              metalness: 0.02,
+            });
+      disposables.push(mat);
+      return mat;
+    };
+
     let primaryMat: THREE.MeshStandardMaterial | null = null;
     let trimMat: THREE.MeshStandardMaterial | null = null;
+    let surfaceMat: THREE.MeshStandardMaterial | null = null;
 
     const cloneIsolatedMaterial = (orig: THREE.Material): THREE.Material => {
       if (applyPlayerColor && orig.name === 'player_primary') {
@@ -151,6 +173,10 @@ function NormalizedModel({
       if (applyPlayerColor && orig.name === 'player_trim') {
         if (!trimMat) trimMat = makeTrim();
         return trimMat;
+      }
+      if (applyPlayerColor && orig.name === 'player_surface') {
+        if (!surfaceMat) surfaceMat = makeSurface();
+        return surfaceMat;
       }
       const isolated = orig.clone();
       disposables.push(isolated);

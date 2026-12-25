@@ -47,6 +47,7 @@ import {
   getPlayerDisplayName,
 } from './MainMenu.tsx';
 import { SettingsPanel } from './SettingsPanel.tsx';
+import { VictoryStatsPanel } from './VictoryStatsPanel.tsx';
 
 interface GameOverlaysProps {
   activeDevModal: 'year_of_plenty' | 'monopoly' | null;
@@ -246,7 +247,7 @@ export function GameOverlays({
               as="section"
               aria-label={t('victory.title')}
               onClick={(e) => e.stopPropagation()}
-              outerClassName="animate-soft-in w-full max-w-2xl"
+              outerClassName="animate-soft-in w-full max-w-3xl"
               innerClassName="artisan-scroll max-h-[90vh] overflow-y-auto p-6 sm:p-7"
             >
               <div className="flex flex-col items-center text-center">
@@ -279,93 +280,15 @@ export function GameOverlays({
 
               <GoldDivider className="my-4" />
 
-              <div>
-                <h3 className="mb-2 font-headline text-[0.75rem] font-bold tracking-[0.06em] text-crimson uppercase">
-                  {t('victory.statsTitle')}
-                </h3>
-                <div className="artisan-scroll overflow-x-auto rounded-sm border border-gold/60 bg-vellum-deep/65">
-                  <table className="w-full text-left font-body text-label-sm">
-                    <thead>
-                      <tr className="border-b border-gold/50 bg-forest text-vellum">
-                        <th className="px-3 py-2 font-headline font-bold" />
-                        <th className="px-2 py-2 text-center font-bold">
-                          {t('victory.statSettlements')}
-                        </th>
-                        <th className="px-2 py-2 text-center font-bold">
-                          {t('victory.statCities')}
-                        </th>
-                        <th className="px-2 py-2 text-center font-bold">
-                          {t('victory.statRoads')}
-                        </th>
-                        <th className="px-2 py-2 text-center font-bold">
-                          {t('victory.statKnights')}
-                        </th>
-                        <th className="px-2 py-2 text-center font-bold">
-                          {t('victory.statVpCards')}
-                        </th>
-                        <th className="px-2 py-2 text-center font-bold">
-                          {t('victory.statLongestRoad')}
-                        </th>
-                        <th className="px-2 py-2 text-center font-bold">
-                          {t('victory.statLargestArmy')}
-                        </th>
-                        <th className="px-3 py-2 text-right font-bold text-gold-bright">
-                          {t('victory.statTotalVp')}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gold/35">
-                      {victoryData.playerStats.map((row) => {
-                        const isWinner = row.player.id === victoryData.winner.id;
-                        return (
-                          <tr
-                            key={row.player.id}
-                            className={isWinner ? 'bg-gold/20 font-bold' : ''}
-                          >
-                            <td className="px-3 py-2.5">
-                              <div className="flex items-center gap-2">
-                                <HeraldicShield color={row.player.color} className="h-4.5 w-4" />
-                                <span className="font-headline text-title-md font-bold text-ink">
-                                  {getPlayerDisplayName(
-                                    row.player,
-                                    locale,
-                                    localPlayerId,
-                                    gameMode,
-                                  )}
-                                </span>
-                              </div>
-                            </td>
-                            <td className="px-2 py-2.5 text-center font-mono tabular-nums">
-                              {row.settlements}
-                            </td>
-                            <td className="px-2 py-2.5 text-center font-mono tabular-nums">
-                              {row.cities}
-                            </td>
-                            <td className="px-2 py-2.5 text-center font-mono tabular-nums">
-                              {row.roadLength}
-                            </td>
-                            <td className="px-2 py-2.5 text-center font-mono tabular-nums">
-                              {row.knights}
-                            </td>
-                            <td className="px-2 py-2.5 text-center font-mono tabular-nums">
-                              {row.vpCards}
-                            </td>
-                            <td className="px-2 py-2.5 text-center font-mono tabular-nums">
-                              {row.hasLongestRoad ? '+2' : '—'}
-                            </td>
-                            <td className="px-2 py-2.5 text-center font-mono tabular-nums">
-                              {row.hasLargestArmy ? '+2' : '—'}
-                            </td>
-                            <td className="px-3 py-2.5 text-right font-mono text-mono-num font-bold text-ink tabular-nums">
-                              {row.totalVp}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              <VictoryStatsPanel
+                key={`${gameState.turnNumber}-${victoryData.winner.id}`}
+                gameState={gameState}
+                winnerId={victoryData.winner.id}
+                playerSummaryRows={victoryData.playerStats}
+                locale={locale}
+                localPlayerId={localPlayerId}
+                gameMode={gameMode}
+              />
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                 <button

@@ -1,4 +1,4 @@
-import { getTotalResourceCount, getVisibleVP } from './rules.ts';
+import { getBoardMode, getTotalResourceCount, getVisibleVP } from './rules.ts';
 import type {
   GameEvent,
   GameState,
@@ -27,6 +27,7 @@ export function sanitizeEvent(event: GameEvent, viewerId: number): GameEvent {
         mapPreset: event.mapPreset,
         seed: 0,
         playerCount: event.playerCount,
+        ...(event.boardMode !== undefined ? { boardMode: event.boardMode } : {}),
       };
 
     case 'CARD_STOLEN': {
@@ -124,6 +125,8 @@ export function buildPublicView(state: GameState, viewerId: number): PublicGameV
       hexes: state.board.hexes,
       harbors: state.board.harbors,
       desertHexId: state.board.desertHexId,
+      desertHexIds: state.board.desertHexIds ? [...state.board.desertHexIds] : undefined,
+      boardMode: state.board.boardMode,
       vertices: state.board.vertices.map((v) => ({
         ...v,
         building: v.building ? { ...v.building } : null,
@@ -146,5 +149,9 @@ export function buildPublicView(state: GameState, viewerId: number): PublicGameV
     roadBuildingRemaining: state.roadBuildingRemaining,
     devCardPlayedThisTurn: state.devCardPlayedThisTurn,
     recentPublicEvents,
+    boardMode: getBoardMode(state),
+    pairedTurnStage: state.pairedTurnStage,
+    primaryPlayerIndex: state.primaryPlayerIndex,
+    secondaryPlayerIndex: state.secondaryPlayerIndex,
   };
 }

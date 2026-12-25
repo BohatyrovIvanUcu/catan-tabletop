@@ -13,6 +13,7 @@ import { createRng, type SeededRng } from '../engine/rng.ts';
 import { applyAction, canAfford, createInitialState } from '../engine/rules.ts';
 import {
   RESOURCE_TYPES,
+  type BoardMode,
   type BoardState,
   type GameAction,
   type GameConfig,
@@ -114,6 +115,7 @@ export interface GameStoreState {
   localPlayerId: number;
   locale: Locale;
   cameraPreset: CameraPreset;
+  cameraResetTick: number;
   botSpeed: BotSpeed;
   uiScale: UiScale;
   boardAnimations: boolean;
@@ -122,6 +124,7 @@ export interface GameStoreState {
   musicVolume: number;
   hasSavedMatch: boolean;
   gameState: GameState | null;
+  menuPreviewMode: BoardMode;
   menuPreviewBoard: BoardState;
   interactionMode: InteractionMode;
   diceAnimation: DiceAnimationState | null;
@@ -160,6 +163,7 @@ export interface GameStoreActions {
   setBotSpeed: (speed: BotSpeed) => void;
   setUiScale: (scale: UiScale) => void;
   setBoardAnimations: (enabled: boolean) => void;
+  setMenuPreviewMode: (mode: BoardMode) => void;
   toggleMute: () => void;
   setSfxVolume: (volume: number) => void;
   setMusicVolume: (volume: number) => void;
@@ -253,7 +257,10 @@ let turnTradeContext: BotTurnTradeContext = createBotTurnTradeContext();
 let lastTurnKey: string | null = null;
 const attemptedOfferKeys = new Set<string>();
 
-const MENU_PREVIEW_BOARD: BoardState = generateBoard('classic', 42);
+const MENU_PREVIEW_BOARDS: Record<BoardMode, BoardState> = {
+  base: generateBoard('classic', 42, 'base'),
+  expansion_5_6: generateBoard('classic', 42, 'expansion_5_6'),
+};
 
 function readPersistedLocale(): Locale {
   try {
@@ -384,7 +391,7 @@ function resetTurnContext(): void {
 }
 
 function syncTurnContext(state: GameState): void {
-  const key = `${state.turnNumber}:${state.currentPlayerIndex}`;
+  const key = `${state.turnNumber}:${state.pairedTurnStage ?? 'BASE'}:${state.currentPlayerIndex}`;
   if (key !== lastTurnKey) {
     turnTradeContext = createBotTurnTradeContext();
     attemptedOfferKeys.clear();
@@ -734,6 +741,7 @@ function createInitialStoreState(): GameStoreState {
     localPlayerId: 0,
     locale: readPersistedLocale(),
     cameraPreset: 'table45',
+    cameraResetTick: 0,
     botSpeed: 1,
     uiScale: readPersistedUiScale(),
     boardAnimations: readPersistedBoardAnimations(),
@@ -742,7 +750,8 @@ function createInitialStoreState(): GameStoreState {
     musicVolume: activeSoundEngine.getMusicVolume(),
     hasSavedMatch: false,
     gameState: null,
-    menuPreviewBoard: MENU_PREVIEW_BOARD,
+    menuPreviewMode: 'base',
+    menuPreviewBoard: MENU_PREVIEW_BOARDS.base,
     interactionMode: 'idle',
     diceAnimation: null,
     floatingGains: [],
@@ -993,7 +1002,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   proposeHumanTrade(give: ResourceBundle, want: ResourceBundle): void {
     const { gameState, gameMode, localPlayerId } = get();
-    if (!gameState || gameState.phase !== 'MAIN') return;
+    if (!gameState || gameState.phase !== 'MAIN' || gameState.pairedTurnStage === 'SECOND') return;
 
     if (gameMode === 'online') {
       if (gameState.currentPlayerIndex !== localPlayerId) return;
@@ -1044,7 +1053,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       return;
     }
     const { gameState, pendingHumanOffer, botResponses } = get();
-    if (!gameState || gameState.phase !== 'MAIN') return;
+    if (!gameState || gameState.phase !== 'MAIN' || gameState.pairedTurnStage === 'SECOND') return;
     const activePlayer = gameState.players[gameState.currentPlayerIndex];
     if (!activePlayer || !activePlayer.isHuman) return;
 
@@ -1154,7 +1163,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   setCameraPreset(preset: CameraPreset): void {
-    set({ cameraPreset: preset });
+    set((state) => ({
+      cameraPreset: preset,
+      cameraResetTick: state.cameraResetTick + 1,
+    }));
   },
 
   setBotSpeed(speed: BotSpeed): void {
@@ -1170,6 +1182,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
   setBoardAnimations(enabled: boolean): void {
     persistBoardAnimations(enabled);
     set({ boardAnimations: enabled });
+  },
+
+  setMenuPreviewMode(mode: BoardMode): void {
+    set({
+      menuPreviewMode: mode,
+      menuPreviewBoard: MENU_PREVIEW_BOARDS[mode],
+    });
   },
 
   toggleMute(): void {
@@ -1221,8 +1240,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const view = buildPublicView(gameState, activePlayer.id);
     const rng = makeStepRng(gameState, activePlayer.id);
 
-    // Bot domestic trade orchestration during MAIN phase
-    if (gameState.phase === 'MAIN' && turnTradeContext.tradesExecuted < 3) {
+    // Bot domestic trade orchestration during MAIN phase (not allowed on adapted second turn)
+    if (
+      gameState.phase === 'MAIN' &&
+      gameState.pairedTurnStage !== 'SECOND' &&
+      turnTradeContext.tradesExecuted < 3
+    ) {
       const offer = proposeBotTrade(
         view,
         activePlayer.difficulty,

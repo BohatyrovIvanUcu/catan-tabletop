@@ -135,11 +135,14 @@ _t4_trim = union([
 ]) | rot(0, 0, _t4_rot) | move(_t4x, _t4y, _t4z)
 
 player_trim = union([
-  _base_disc, _base_lip, _terrace_1, _terrace_2,
+  _base_disc, _base_lip,
   _parapet_l, _parapet_r,
   _cath_trim, _t1_trim, _t2_trim, _t3_trim, _t4_trim,
 ] + _stairs)
   | mat("player_trim", color=(0.76, 0.72, 0.66), metallic=0.04, roughness=0.66)
+
+player_surface = union([_terrace_1, _terrace_2])
+  | mat("player_surface", color=(0.94, 0.93, 0.90), metallic=0.02, roughness=0.58)
 
 player_primary = union([_cath_primary, _t1_p, _t2_p, _t3_p, _t4_p])
   | mat("player_primary", color=(0.95, 0.95, 0.95), metallic=0.02, roughness=0.46)

@@ -1443,6 +1443,7 @@ export function proposeBotTrade(
   tradeContext: BotTurnTradeContext,
 ): { give: ResourceBundle; want: ResourceBundle } | null {
   if (view.phase !== 'MAIN') return null;
+  if (view.pairedTurnStage === 'SECOND') return null;
   if (tradeContext.tradesExecuted >= 3) return null;
   if (view.opponents.every((o) => o.cardCount <= 0)) return null;
 

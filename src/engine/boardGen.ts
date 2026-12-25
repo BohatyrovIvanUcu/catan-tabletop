@@ -1,6 +1,7 @@
 import { buildBoardGeometry } from './geometry.ts';
 import { createRng, type SeededRng } from './rng.ts';
 import type {
+  BoardMode,
   BoardState,
   EdgeNode,
   HarborSpec,
@@ -35,6 +36,43 @@ const HARBOR_TYPES_CLASSIC: readonly HarborType[] = [
   'lumber',
 ];
 
+// 5-6 player extension pools (30 hexes, 28 number tokens, 11 harbors)
+const TERRAIN_POOL_5_6: readonly TerrainType[] = [
+  'lumber', 'lumber', 'lumber', 'lumber', 'lumber', 'lumber',
+  'wool', 'wool', 'wool', 'wool', 'wool', 'wool',
+  'grain', 'grain', 'grain', 'grain', 'grain', 'grain',
+  'brick', 'brick', 'brick', 'brick', 'brick',
+  'ore', 'ore', 'ore', 'ore', 'ore',
+  'desert', 'desert',
+];
+
+const RED_NUMBERS_5_6: readonly number[] = [6, 6, 6, 8, 8, 8];
+const NON_RED_NUMBERS_5_6: readonly number[] = [
+  2, 2,
+  3, 3, 3,
+  4, 4, 4,
+  5, 5, 5,
+  9, 9, 9,
+  10, 10, 10,
+  11, 11, 11,
+  12, 12,
+];
+
+// Clockwise from top-left perimeter edge [0, 3, 7, 12, 16, 18, 21, 24, 27, 30, 33]
+const HARBOR_TYPES_CLASSIC_5_6: readonly HarborType[] = [
+  'generic',
+  'wool',
+  'generic',
+  'generic',
+  'brick',
+  'wool',
+  'lumber',
+  'generic',
+  'grain',
+  'generic',
+  'ore',
+];
+
 // Canonical Kosmos beginner board in row-major axial order (r=-2..2, q ascending):
 // Row -2: (0,-2),(1,-2),(2,-2)
 // Row -1: (-1,-1),(0,-1),(1,-1),(2,-1)
@@ -57,22 +95,52 @@ const CLASSIC_NUMBERS: ReadonlyArray<number | null> = [
   5, 6, 11,
 ];
 
+// Official 2025 KOSMOS/ROZUM 5-6 player board in row-major order (r=-3..3):
+// Row -3 (3): (1,-3),(2,-3),(3,-3)
+// Row -2 (4): (0,-2),(1,-2),(2,-2),(3,-2)
+// Row -1 (5): (-1,-1),(0,-1),(1,-1),(2,-1),(3,-1)
+// Row  0 (6): (-2,0),(-1,0),(0,0),(1,0),(2,0),(3,0)
+// Row +1 (5): (-2,1),(-1,1),(0,1),(1,1),(2,1)
+// Row +2 (4): (-2,2),(-1,2),(0,2),(1,2)
+// Row +3 (3): (-2,3),(-1,3),(0,3)
+const CLASSIC_TERRAINS_5_6: readonly TerrainType[] = [
+  'brick', 'wool', 'desert',
+  'brick', 'grain', 'ore', 'brick',
+  'lumber', 'ore', 'lumber', 'grain', 'wool',
+  'desert', 'wool', 'grain', 'ore', 'wool', 'grain',
+  'lumber', 'ore', 'wool', 'brick', 'lumber',
+  'lumber', 'grain', 'lumber', 'grain',
+  'brick', 'wool', 'ore',
+];
+
+const CLASSIC_NUMBERS_5_6: ReadonlyArray<number | null> = [
+  10, 6, null,
+  6, 2, 9, 11,
+  3, 11, 5, 10, 4,
+  null, 5, 4, 6, 3, 8,
+  12, 10, 2, 4, 11,
+  8, 3, 9, 5,
+  9, 12, 8,
+];
+
 export function getNumberPips(num: number | null): number {
   if (num === null) return 0;
   return 6 - Math.abs(7 - num);
 }
 
 /**
- * Deterministically assigns the 4 red numbers (6, 6, 8, 8) onto an independent set
+ * Deterministically assigns the red numbers (6/8) onto an independent set
  * of productive hexes using backtracking so no two red tokens are ever adjacent.
  */
 function assignBalancedNumbers(
   productiveHexIds: number[],
   neighborsByHex: number[][],
   rng: SeededRng,
+  redNumberPool: readonly number[],
+  nonRedNumberPool: readonly number[],
 ): Map<number, number> {
   const candidates = rng.shuffle(productiveHexIds);
-  const redTokens = rng.shuffle(RED_NUMBERS);
+  const redTokens = rng.shuffle(redNumberPool);
   const assigned = new Map<number, number>();
   const usedRedHexes = new Set<number>();
 
@@ -106,7 +174,7 @@ function assignBalancedNumbers(
   }
 
   const remainingHexes = candidates.filter((id) => !assigned.has(id));
-  const nonRedTokens = rng.shuffle(NON_RED_NUMBERS);
+  const nonRedTokens = rng.shuffle(nonRedNumberPool);
   for (let i = 0; i < remainingHexes.length; i++) {
     assigned.set(remainingHexes[i], nonRedTokens[i]);
   }
@@ -115,10 +183,15 @@ function assignBalancedNumbers(
 }
 
 /**
- * Generates a fresh Catan board from the given preset and seed.
+ * Generates a fresh Catan board from the given preset, seed, and board mode.
  */
-export function generateBoard(preset: MapPreset, seed: number): BoardState {
-  const topo = buildBoardGeometry();
+export function generateBoard(
+  preset: MapPreset,
+  seed: number,
+  boardMode: BoardMode = 'base',
+): BoardState {
+  const isExpansion = boardMode === 'expansion_5_6';
+  const topo = buildBoardGeometry(boardMode);
   const rng = createRng(seed);
 
   let terrains: TerrainType[];
@@ -126,12 +199,12 @@ export function generateBoard(preset: MapPreset, seed: number): BoardState {
   let harborTypes: HarborType[];
 
   if (preset === 'classic') {
-    terrains = CLASSIC_TERRAINS.slice();
-    numbersByHex = CLASSIC_NUMBERS.slice();
-    harborTypes = HARBOR_TYPES_CLASSIC.slice();
+    terrains = (isExpansion ? CLASSIC_TERRAINS_5_6 : CLASSIC_TERRAINS).slice();
+    numbersByHex = (isExpansion ? CLASSIC_NUMBERS_5_6 : CLASSIC_NUMBERS).slice();
+    harborTypes = (isExpansion ? HARBOR_TYPES_CLASSIC_5_6 : HARBOR_TYPES_CLASSIC).slice();
   } else {
-    terrains = rng.shuffle(TERRAIN_POOL);
-    harborTypes = rng.shuffle(HARBOR_TYPES_CLASSIC);
+    terrains = rng.shuffle(isExpansion ? TERRAIN_POOL_5_6 : TERRAIN_POOL);
+    harborTypes = rng.shuffle(isExpansion ? HARBOR_TYPES_CLASSIC_5_6 : HARBOR_TYPES_CLASSIC);
 
     const productiveHexIds: number[] = [];
     for (let i = 0; i < terrains.length; i++) {
@@ -141,16 +214,22 @@ export function generateBoard(preset: MapPreset, seed: number): BoardState {
     }
 
     const neighborsByHex = topo.hexes.map((h) => h.neighborHexIds);
-    const numMap = assignBalancedNumbers(productiveHexIds, neighborsByHex, rng);
+    const numMap = assignBalancedNumbers(
+      productiveHexIds,
+      neighborsByHex,
+      rng,
+      isExpansion ? RED_NUMBERS_5_6 : RED_NUMBERS,
+      isExpansion ? NON_RED_NUMBERS_5_6 : NON_RED_NUMBERS,
+    );
     numbersByHex = topo.hexes.map((h) => (terrains[h.id] === 'desert' ? null : (numMap.get(h.id) ?? null)));
   }
 
-  let desertHexId = -1;
+  const desertHexIds: number[] = [];
   const hexes: HexTile[] = topo.hexes.map((h) => {
     const terrain = terrains[h.id];
     const num = numbersByHex[h.id];
     if (terrain === 'desert') {
-      desertHexId = h.id;
+      desertHexIds.push(h.id);
     }
     return {
       ...h,
@@ -163,9 +242,10 @@ export function generateBoard(preset: MapPreset, seed: number): BoardState {
     };
   });
 
-  if (desertHexId < 0) {
+  if (desertHexIds.length === 0) {
     throw new Error('Generated board is missing a desert hex');
   }
+  const desertHexId = desertHexIds[0];
 
   const harbors: HarborSpec[] = topo.harborSlots.map((slot, idx) => ({
     ...slot,
@@ -204,5 +284,7 @@ export function generateBoard(preset: MapPreset, seed: number): BoardState {
     edges,
     harbors,
     desertHexId,
+    desertHexIds,
+    boardMode,
   };
 }

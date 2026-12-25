@@ -10,6 +10,7 @@ import { InteractiveLayer } from './InteractiveLayer.tsx';
 const ALL_MODEL_PATHS = [
   '/models/table_surface.glb',
   '/models/sea_frame.glb',
+  '/models/sea_frame_5_6.glb',
   '/models/hex_forest.glb',
   '/models/hex_hills.glb',
   '/models/hex_pasture.glb',
@@ -24,6 +25,9 @@ const ALL_MODEL_PATHS = [
   '/models/robber.glb',
   '/models/die.glb',
   '/models/player_tray.glb',
+  '/models/card_tray.glb',
+  '/models/player_marker_1.glb',
+  '/models/player_marker_2.glb',
   '/models/sheep.glb',
 ] as const;
 
@@ -33,7 +37,13 @@ for (const modelPath of ALL_MODEL_PATHS) {
 
 export function TabletopCanvas(): React.JSX.Element {
   return (
-    <div className="relative h-full w-full select-none" data-testid="tabletop-canvas">
+    <div
+      className="relative h-full w-full select-none"
+      data-testid="tabletop-canvas"
+      onMouseDown={(e) => {
+        if (e.button === 1) e.preventDefault();
+      }}
+    >
       <Canvas
         shadows="soft"
         dpr={[1, 2]}
@@ -51,7 +61,7 @@ export function TabletopCanvas(): React.JSX.Element {
       >
         {/* Warm sunlit tabletop room ambience (never dark void) */}
         <color attach="background" args={['#E7D9C4']} />
-        <fog attach="fog" args={['#E7D9C4', 22, 46]} />
+        <fog attach="fog" args={['#E7D9C4', 26, 56]} />
 
         {/* Sky-to-warm-wood hemisphere fill */}
         <hemisphereLight args={['#D8EEFF', '#B68B61', 0.78]} />
@@ -65,11 +75,11 @@ export function TabletopCanvas(): React.JSX.Element {
           shadow-mapSize-width={2048}
           shadow-mapSize-height={2048}
           shadow-camera-near={2}
-          shadow-camera-far={36}
-          shadow-camera-left={-10}
-          shadow-camera-right={10}
-          shadow-camera-top={10}
-          shadow-camera-bottom={-10}
+          shadow-camera-far={42}
+          shadow-camera-left={-13.5}
+          shadow-camera-right={13.5}
+          shadow-camera-top={13.5}
+          shadow-camera-bottom={-13.5}
           shadow-bias={-0.0004}
         />
 

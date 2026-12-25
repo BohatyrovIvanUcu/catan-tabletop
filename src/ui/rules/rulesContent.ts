@@ -17,6 +17,7 @@ export const RULES_CHAPTER_IDS = [
   'building',
   'devCards',
   'victory',
+  'expansion56',
 ] as const;
 
 export type RulesChapterId = (typeof RULES_CHAPTER_IDS)[number];
@@ -230,6 +231,24 @@ export interface RulesBookContent {
     scoringItems: readonly { value: string; label: string }[];
     endGameNote: string;
   };
+  expansion56: {
+    intro: string;
+    stats: readonly { value: string; label: string }[];
+    componentsTitle: string;
+    componentsNote: string;
+    robberNote: string;
+    seatingTitle: string;
+    seatingBody: string;
+    actionsTitle: string;
+    firstPlayerTitle: string;
+    firstPlayerActions: readonly string[];
+    secondPlayerTitle: string;
+    secondPlayerActions: readonly string[];
+    victoryTitle: string;
+    victoryBody: string;
+    devDeckTitle: string;
+    devDeckItems: readonly { type: DevCardType; label: string; count: number }[];
+  };
 }
 
 export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
@@ -280,6 +299,12 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
         shortTitle: 'Перемога',
         title: 'Особливі нагороди й підрахунок очок',
         subtitle: 'Як набрати 10 ПО та перемогти у партії',
+      },
+      {
+        id: 'expansion56',
+        shortTitle: '5–6 гравців',
+        title: 'Доповнення для 5–6 гравців',
+        subtitle: 'Великий острів, нові кольори та парні ходи',
       },
     ],
     overview: {
@@ -623,6 +648,51 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
       endGameNote:
         'Якщо через переривання шляху суперником «Найдовший шлях» переходить до гравця, у якого вже стає 10 ПО, він переможе автоматично на початку свого наступного ходу.',
     },
+    expansion56: {
+      intro:
+        'Режим для компанії з п’яти або шести гравців використовує розширене узбережжя на 30 тайлів, два нові кольори (зелений і фіолетовий), збільшений банк і сучасну механіку парних гравців замість старої фази спецбудівництва.',
+      stats: [
+        { value: '5–6', label: 'гравців' },
+        { value: '30', label: 'тайлів поля' },
+        { value: '11', label: 'портів' },
+        { value: '120', label: 'карт ресурсів' },
+        { value: '34', label: 'карти розвитку' },
+      ],
+      componentsTitle: 'Що додається на великому острові',
+      componentsNote:
+        'Усі 30 гексів формують 7 рядів (3–4–5–6–5–4–3): 6 лісів, 6 пасовищ, 6 полів, 5 пагорбів, 5 гір і 2 пустелі. Використовується набір із 28 номерних жетонів (по 2 шт. «2» і «12», по 3 шт. усіх інших). Порти: 11 шт. — додано по одному порту 3:1 та 2:1 (вівця). У банку по 24 карти кожного ресурсу.',
+      robberNote:
+        'На полі з двома пустелями залишається лише один Розбійник — на старті він стоїть на першій пустелі й може переміщатися на будь-який інший гекс, включно з другою пустелею.',
+      seatingTitle: 'Маркери Першого (1) та Другого (2) гравців',
+      seatingBody:
+        'Після кидка кубиків на черговість перший гравець бере золотий Маркер 1, а третій гравець ліворуч від нього — срібний Маркер 2 (однаково для 5 і 6 гравців). Після завершення пари обидва маркери зсуваються на одне місце ліворуч.',
+      actionsTitle: 'Хто і що може робити протягом ходу',
+      firstPlayerTitle: 'Перший гравець (Маркер 1)',
+      firstPlayerActions: [
+        'Обов’язково кидає два кубики для збору сировини (або грає Лицаря до кидка)',
+        'Торгує з іншими гравцями, банком та через порти',
+        'Будує дороги, поселення, міста та купує карти розвитку',
+        'Може розіграти 1 карту розвитку за хід',
+      ],
+      secondPlayerTitle: 'Другий гравець (Маркер 2 — адаптований хід)',
+      secondPlayerActions: [
+        'Не кидає кубики — розпочинає одразу у фазі дій після ходу Першого гравця',
+        'Торгує лише з банком та через порти (обмін з іншими гравцями заборонено)',
+        'Будує дороги, поселення, міста та купує карти розвитку',
+        'Може розіграти 1 раніше куплену карту розвитку (включно з Лицарем)',
+      ],
+      victoryTitle: 'Перемога в парному раунді',
+      victoryBody:
+        'Правило «у свій хід» діє для обох гравців із маркерами. Якщо Перший гравець набирає 10 ПО, він миттєво перемагає — навіть якщо Другий гравець теж має 10 ПО, Другий гравець ходу вже не отримує.',
+      devDeckTitle: 'Склад розширеної колоди розвитку (34 карти)',
+      devDeckItems: [
+        { type: 'knight', label: 'Лицар', count: 20 },
+        { type: 'victory_point', label: 'Переможний бал', count: 5 },
+        { type: 'road_building', label: 'Будівництво доріг', count: 3 },
+        { type: 'year_of_plenty', label: 'Наукове відкриття', count: 3 },
+        { type: 'monopoly', label: 'Монополія', count: 3 },
+      ],
+    },
   },
   en: {
     title: 'Game Rules',
@@ -671,6 +741,12 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
         shortTitle: 'Victory',
         title: 'Special Awards & Scoring',
         subtitle: 'How to reach 10 VP and win the match',
+      },
+      {
+        id: 'expansion56',
+        shortTitle: '5–6 Players',
+        title: '5–6 Player Extension',
+        subtitle: 'Expanded island, new colors, and paired turns',
       },
     ],
     overview: {
@@ -1013,6 +1089,51 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
       ],
       endGameNote:
         'If splitting an opponent’s road hands Longest Road to a player who hits 10 VP, they win automatically at the start of their next turn.',
+    },
+    expansion56: {
+      intro:
+        'The 5–6 player extension expands the island to 30 hexes, adds Green and Purple player sets, enlarges the bank and development deck, and uses the modern 2025 Paired Players mechanic instead of the old special build phase.',
+      stats: [
+        { value: '5–6', label: 'players' },
+        { value: '30', label: 'island hexes' },
+        { value: '11', label: 'harbors' },
+        { value: '120', label: 'resource cards' },
+        { value: '34', label: 'dev cards' },
+      ],
+      componentsTitle: 'Expanded Island Components',
+      componentsNote:
+        'The 30 hexes form 7 rows (3–4–5–6–5–4–3): 6 forest, 6 pasture, 6 fields, 5 hills, 5 mountains, and 2 deserts. The extension uses 28 number tokens (two each of 2 and 12; three each of 3–6 and 8–11). Eleven harbors include one extra 3:1 generic and one extra 2:1 wool harbor. The bank holds 24 cards of each resource.',
+      robberNote:
+        'Even with two desert hexes there is still only one Robber — it starts on the first desert and may move to any other hex, including the second desert.',
+      seatingTitle: 'First (1) and Second (2) Player Markers',
+      seatingBody:
+        'After rolling two dice for seat order, the opening player takes the golden Marker 1 and the 3rd player to their left takes the silver Marker 2 (same for both 5 and 6 players). When both finish, both markers shift one seat left.',
+      actionsTitle: 'Turn Actions Overview',
+      firstPlayerTitle: 'First Player (Marker 1)',
+      firstPlayerActions: [
+        'Rolls two dice for resource production (may play a Knight before rolling)',
+        'Trades with other players, the bank, and coastal harbors',
+        'Builds roads, settlements, cities, and buys development cards',
+        'May play 1 development card during their turn',
+      ],
+      secondPlayerTitle: 'Second Player (Marker 2 — Adapted Turn)',
+      secondPlayerActions: [
+        'Does not roll dice — acts immediately after the First Player ends their turn',
+        'May trade with the bank and harbors only (no player-to-player trading)',
+        'Builds roads, settlements, cities, and buys development cards',
+        'May play 1 previously bought development card (including Knight)',
+      ],
+      victoryTitle: 'Winning a Paired Turn',
+      victoryBody:
+        '“On your turn” applies to both marker holders. If both have 10 VP during the same paired turn, the First Player (Marker 1) wins immediately — the Second Player does not get a turn.',
+      devDeckTitle: 'Extended Development Deck (34 Cards)',
+      devDeckItems: [
+        { type: 'knight', label: 'Knight', count: 20 },
+        { type: 'victory_point', label: 'Victory Point', count: 5 },
+        { type: 'road_building', label: 'Road Building', count: 3 },
+        { type: 'year_of_plenty', label: 'Year of Plenty', count: 3 },
+        { type: 'monopoly', label: 'Monopoly', count: 3 },
+      ],
     },
   },
 };

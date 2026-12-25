@@ -16,13 +16,17 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type {
-  Difficulty,
-  GameConfig,
-  MapPreset,
-  PlayerColor,
-  PlayerConfig,
-  PlayerState,
+import {
+  BASE_PLAYER_COLORS,
+  EXPANSION_PLAYER_COLORS,
+  getAllowedColorsForBoardMode,
+  type BoardMode,
+  type Difficulty,
+  type GameConfig,
+  type MapPreset,
+  type PlayerColor,
+  type PlayerConfig,
+  type PlayerState,
 } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { isValidRoomCode, normalizeRoomCode } from '../multiplayer/protocol.ts';
@@ -40,12 +44,9 @@ import { SettingsPanel } from './SettingsPanel.tsx';
 
 export { PLAYER_COLOR_STYLES, type PlayerColorStyle };
 
-export const PLAYER_COLOR_ORDER: readonly PlayerColor[] = [
-  'red',
-  'blue',
-  'orange',
-  'white',
-] as const;
+export const BASE_PLAYER_COLOR_ORDER: readonly PlayerColor[] = BASE_PLAYER_COLORS;
+export const EXPANSION_PLAYER_COLOR_ORDER: readonly PlayerColor[] = EXPANSION_PLAYER_COLORS;
+export const PLAYER_COLOR_ORDER: readonly PlayerColor[] = BASE_PLAYER_COLORS;
 
 export function getPlayerDisplayName(
   player: Pick<PlayerState, 'id' | 'name' | 'isHuman'>,
@@ -79,19 +80,24 @@ export function createMatchSeed(): number {
 }
 
 export function buildGameConfig(options: {
-  playerCount: 3 | 4;
+  playerCount: 3 | 4 | 5 | 6;
+  boardMode?: BoardMode;
   difficulty: Difficulty;
   mapPreset: MapPreset;
   playerColor: PlayerColor;
   locale: Locale;
 }): GameConfig {
   const { playerCount, difficulty, mapPreset, playerColor, locale } = options;
-  const botColors = PLAYER_COLOR_ORDER.filter((c) => c !== playerColor);
+  const boardMode: BoardMode =
+    options.boardMode ?? (playerCount >= 5 ? 'expansion_5_6' : 'base');
+  const allowedColors = getAllowedColorsForBoardMode(boardMode);
+  const safeHumanColor = allowedColors.includes(playerColor) ? playerColor : allowedColors[0];
+  const botColors = allowedColors.filter((c) => c !== safeHumanColor);
 
   const players: PlayerConfig[] = [
     {
       name: translate(locale, 'hud.you'),
-      color: playerColor,
+      color: safeHumanColor,
       isHuman: true,
       difficulty,
     },
@@ -109,6 +115,7 @@ export function buildGameConfig(options: {
   return {
     players,
     mapPreset,
+    boardMode,
     seed: createMatchSeed(),
     rollForTurnOrder: true,
   };
@@ -133,6 +140,7 @@ export function MainMenu({
   const hasSavedMatch = useGameStore((s) => s.hasSavedMatch);
   const startNewGame = useGameStore((s) => s.startNewGame);
   const continueSavedGame = useGameStore((s) => s.continueSavedGame);
+  const setMenuPreviewMode = useGameStore((s) => s.setMenuPreviewMode);
   const nickname = useGameStore((s) => s.nickname);
   const setNickname = useGameStore((s) => s.setNickname);
   const mpStatus = useGameStore((s) => s.mpStatus);
@@ -148,11 +156,29 @@ export function MainMenu({
     initialRoomCode ? 'online' : 'offline',
   );
   const [joinCode, setJoinCode] = useState<string>(initialRoomCode ?? '');
-  const [playerCount, setPlayerCount] = useState<3 | 4>(4);
+  const [boardMode, setBoardMode] = useState<BoardMode>('base');
+  const [playerCount, setPlayerCount] = useState<3 | 4 | 5 | 6>(4);
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [mapPreset, setMapPreset] = useState<MapPreset>('classic');
   const [playerColor, setPlayerColor] = useState<PlayerColor>('red');
   const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const availableColors = getAllowedColorsForBoardMode(boardMode);
+  const playerCountOptions: readonly (3 | 4 | 5 | 6)[] =
+    boardMode === 'expansion_5_6' ? ([5, 6] as const) : ([3, 4] as const);
+
+  const handleBoardModeChange = (nextMode: BoardMode) => {
+    setBoardMode(nextMode);
+    setMenuPreviewMode(nextMode);
+    if (nextMode === 'base') {
+      if (playerCount >= 5) setPlayerCount(4);
+      if (playerColor === 'green' || playerColor === 'purple') {
+        setPlayerColor('red');
+      }
+    } else if (playerCount <= 4) {
+      setPlayerCount(6);
+    }
+  };
 
   useEffect(() => {
     if (initialRoomCode) {
@@ -180,6 +206,7 @@ export function MainMenu({
     startNewGame(
       buildGameConfig({
         playerCount,
+        boardMode,
         difficulty,
         mapPreset,
         playerColor,
@@ -287,6 +314,25 @@ export function MainMenu({
                     <span>{t('menu.newGame')}</span>
                   </div>
 
+                  {/* Game Mode: Base 3–4 vs Extension 5–6 */}
+                  <div>
+                    <div className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
+                      <Sparkles className="h-3.5 w-3.5 text-ink-soft" />
+                      <span>{t('menu.gameMode')}</span>
+                    </div>
+                    <BrassSegmentedControl
+                      fullWidth
+                      ariaLabel={t('menu.gameMode')}
+                      value={boardMode}
+                      onChange={handleBoardModeChange}
+                      options={[
+                        { value: 'base' as const, label: t('menu.modeBase') },
+                        { value: 'expansion_5_6' as const, label: t('menu.modeExpansion56') },
+                      ]}
+                      buttonClassName="py-1"
+                    />
+                  </div>
+
                   {/* Player Count */}
                   <div>
                     <div className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
@@ -298,7 +344,7 @@ export function MainMenu({
                       ariaLabel={t('menu.playerCount')}
                       value={playerCount}
                       onChange={setPlayerCount}
-                      options={([3, 4] as const).map((count) => ({
+                      options={playerCountOptions.map((count) => ({
                         value: count,
                         label: t('menu.playerCountOption', { count }),
                       }))}
@@ -344,13 +390,13 @@ export function MainMenu({
                     />
                   </div>
 
-                  {/* Player House Color — 4 Heraldic Shields */}
+                  {/* Player House Color — 4 Shields (Base) or 6 Shields (5–6 Extension) */}
                   <div>
                     <div className="mb-1 font-body text-label-sm font-bold text-ink-soft">
                       {t('menu.playerColor')}
                     </div>
-                    <div className="grid grid-cols-4 gap-2">
-                      {PLAYER_COLOR_ORDER.map((c) => {
+                    <div className={`grid gap-1.5 ${boardMode === 'expansion_5_6' ? 'grid-cols-6' : 'grid-cols-4'}`}>
+                      {availableColors.map((c) => {
                         const style = PLAYER_COLOR_STYLES[c];
                         const selected = playerColor === c;
                         const label = t(style.labelKey);

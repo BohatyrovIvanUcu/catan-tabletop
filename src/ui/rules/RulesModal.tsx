@@ -17,7 +17,7 @@ import {
 } from '../../engine/types.ts';
 import { translate } from '../../i18n/index.ts';
 import { useGameStore } from '../../store/gameStore.ts';
-import { ArtisanPanel, GoldDivider } from '../ArtisanPrimitives.tsx';
+import { ArtisanPanel, GoldDivider, PairedMarkerBadge } from '../ArtisanPrimitives.tsx';
 import {
   DevCardFace,
   DevCardStackFace,
@@ -841,6 +841,124 @@ export function RulesModal({
                     <CalloutNote label={content.noteLabel}>
                       {content.victory.endGameNote}
                     </CalloutNote>
+                  </div>
+                )}
+
+                {chapter === 'expansion56' && (
+                  <div className="space-y-5">
+                    <p className="font-body text-body-md leading-relaxed text-ink">
+                      {content.expansion56.intro}
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                      {content.expansion56.stats.map((stat) => (
+                        <div
+                          key={stat.label}
+                          className="rounded-sm border border-gold/60 bg-forest px-2.5 py-2.5 text-center text-vellum shadow-xs"
+                        >
+                          <div className="font-mono text-[1.1rem] font-bold text-gold-bright tabular-nums">
+                            {stat.value}
+                          </div>
+                          <div className="mt-0.5 font-body text-[0.611rem] text-vellum-deep/90">
+                            {stat.label}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="rounded-sm border border-gold/60 bg-vellum-deep/65 px-4 py-3">
+                      <h3 className="font-headline text-headline-md font-bold text-ink">
+                        {content.expansion56.componentsTitle}
+                      </h3>
+                      <p className="mt-1.5 font-body text-body-md leading-relaxed text-ink">
+                        {content.expansion56.componentsNote}
+                      </p>
+                    </div>
+
+                    <CalloutNote label={content.noteLabel}>
+                      {content.expansion56.robberNote}
+                    </CalloutNote>
+
+                    <div className="rounded-sm border border-gold/60 bg-vellum-deep/65 px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <PairedMarkerBadge marker={1} active size="md" />
+                        <PairedMarkerBadge marker={2} size="md" />
+                        <h3 className="font-headline text-headline-md font-bold text-ink">
+                          {content.expansion56.seatingTitle}
+                        </h3>
+                      </div>
+                      <p className="mt-1.5 font-body text-body-md leading-relaxed text-ink">
+                        {content.expansion56.seatingBody}
+                      </p>
+                    </div>
+
+                    <div>
+                      <h3 className="mb-2 font-headline text-headline-md font-bold text-ink">
+                        {content.expansion56.actionsTitle}
+                      </h3>
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <div className="rounded-sm border-2 border-gold bg-vellum-deep/75 p-3.5">
+                          <div className="mb-2 flex items-center gap-2">
+                            <PairedMarkerBadge marker={1} active size="md" />
+                            <h4 className="font-headline text-title-md font-bold text-ink">
+                              {content.expansion56.firstPlayerTitle}
+                            </h4>
+                          </div>
+                          <ul className="list-disc space-y-1 pl-4 font-body text-body-md text-ink">
+                            {content.expansion56.firstPlayerActions.map((item) => (
+                              <li key={item}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        <div className="rounded-sm border border-gold/65 bg-vellum-deep/60 p-3.5">
+                          <div className="mb-2 flex items-center gap-2">
+                            <PairedMarkerBadge marker={2} size="md" />
+                            <h4 className="font-headline text-title-md font-bold text-ink">
+                              {content.expansion56.secondPlayerTitle}
+                            </h4>
+                          </div>
+                          <ul className="list-disc space-y-1 pl-4 font-body text-body-md text-ink">
+                            {content.expansion56.secondPlayerActions.map((item) => (
+                              <li key={item}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <h3 className="mb-2 font-headline text-headline-md font-bold text-ink">
+                        {content.expansion56.devDeckTitle}
+                      </h3>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                        {content.expansion56.devDeckItems.map((item) => (
+                          <div
+                            key={item.type}
+                            className="flex flex-col items-center rounded-sm border border-gold/55 bg-vellum-deep/75 p-2 text-center"
+                          >
+                            <div className="h-14 w-11 overflow-hidden rounded-[4px] border border-ink/55 shadow-xs">
+                              <DevCardFace type={item.type} className="h-full w-full" />
+                            </div>
+                            <span className="mt-1.5 font-headline text-[0.72rem] font-bold leading-tight text-ink">
+                              {item.label}
+                            </span>
+                            <span className="font-mono text-label-sm font-bold text-crimson tabular-nums">
+                              ×{item.count}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-sm border border-crimson/50 bg-crimson/10 px-4 py-3">
+                      <h3 className="font-headline text-title-md font-bold text-crimson">
+                        {content.expansion56.victoryTitle}
+                      </h3>
+                      <p className="mt-1 font-body text-body-md text-ink">
+                        {content.expansion56.victoryBody}
+                      </p>
+                    </div>
                   </div>
                 )}
               </div>

@@ -13,6 +13,7 @@ import {
   ArtisanPanel,
   HeraldicShield,
   PLAYER_COLOR_STYLES,
+  PairedMarkerBadge,
 } from './ArtisanPrimitives.tsx';
 import {
   groupChronicleEvents,
@@ -340,6 +341,13 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
                             color={player?.color ?? 'white'}
                             className="h-3.5 w-3"
                           />
+                          {block.isSecondaryTurn && (
+                            <PairedMarkerBadge
+                              marker={2}
+                              active={isLive}
+                              title={t('paired.marker2')}
+                            />
+                          )}
                           <span className="truncate font-body text-[0.68rem] font-bold text-ink">
                             {playerName}
                           </span>

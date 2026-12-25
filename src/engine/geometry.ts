@@ -1,4 +1,5 @@
 import type {
+  BoardMode,
   BoardTopology,
   EdgeGeometry,
   HarborSlot,
@@ -22,37 +23,66 @@ const AXIAL_DIRECTIONS: ReadonlyArray<readonly [number, number]> = [
 // 9 fixed coastal harbor positions along the 30-edge clockwise perimeter cycle
 // starting from the top-left edge (k=3 -> k=4) of hex (q=0, r=-2).
 // Gaps between indices are 3,4,3,3,3,4,3,4,3 (no shared vertices).
-const HARBOR_PERIMETER_INDICES = [0, 3, 7, 10, 13, 16, 20, 23, 27] as const;
+const HARBOR_PERIMETER_INDICES_BASE = [0, 3, 7, 10, 13, 16, 20, 23, 27] as const;
 
-let cachedTopology: BoardTopology | null = null;
+// 11 fixed coastal harbor positions along the 38-edge clockwise perimeter cycle
+// of the 30-hex (3-4-5-6-5-4-3) 5-6 player board, starting from the top-left
+// edge (k=3 -> k=4) of hex (q=1, r=-3).
+// Gaps between indices are 3,4,5,4,2,3,3,3,3,3,5 (no shared vertices).
+const HARBOR_PERIMETER_INDICES_5_6 = [0, 3, 7, 12, 16, 18, 21, 24, 27, 30, 33] as const;
+
+// 30-hex axial rows (3-4-5-6-5-4-3) matching the official 5-6 player board
+const EXPANSION_ROW_Q_RANGES: ReadonlyArray<readonly [number, number, number]> = [
+  [-3, 1, 3],
+  [-2, 0, 3],
+  [-1, -1, 3],
+  [0, -2, 3],
+  [1, -2, 2],
+  [2, -2, 1],
+  [3, -2, 0],
+];
+
+const cachedTopologies = new Map<BoardMode, BoardTopology>();
 
 function quantKey(x: number, z: number): string {
   return `${Math.round(x * 1e5)}:${Math.round(z * 1e5)}`;
 }
 
 /**
- * Builds the canonical 19-hex pointy-top Catan board topology:
- * 19 hexes, 54 unique vertices, 72 unique edges, and 9 fixed coastal harbor slots.
+ * Builds the canonical pointy-top Catan board topology:
+ * - `'base'`: 19 hexes, 54 unique vertices, 72 unique edges, 9 fixed coastal harbor slots.
+ * - `'expansion_5_6'`: 30 hexes, 80 unique vertices, 109 unique edges, 11 fixed coastal harbor slots.
  */
-export function buildBoardGeometry(): BoardTopology {
-  if (cachedTopology) {
-    return cachedTopology;
+export function buildBoardGeometry(boardMode: BoardMode = 'base'): BoardTopology {
+  const cached = cachedTopologies.get(boardMode);
+  if (cached) {
+    return cached;
   }
 
+  const isExpansion = boardMode === 'expansion_5_6';
   const axialCoords: Array<{ q: number; r: number }> = [];
-  for (let r = -2; r <= 2; r++) {
-    for (let q = -2; q <= 2; q++) {
-      if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) <= 2) {
+  if (isExpansion) {
+    for (const [r, qMin, qMax] of EXPANSION_ROW_Q_RANGES) {
+      for (let q = qMin; q <= qMax; q++) {
         axialCoords.push({ q, r });
+      }
+    }
+  } else {
+    for (let r = -2; r <= 2; r++) {
+      for (let q = -2; q <= 2; q++) {
+        if (Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) <= 2) {
+          axialCoords.push({ q, r });
+        }
       }
     }
   }
 
+  const qCenterOffset = isExpansion ? -0.5 : 0;
   const hexCenters = axialCoords.map(({ q, r }, id) => ({
     id,
     q,
     r,
-    x: HEX_RADIUS * SQRT3 * (q + r / 2),
+    x: HEX_RADIUS * SQRT3 * (q + r / 2 + qCenterOffset),
     z: HEX_RADIUS * 1.5 * r,
   }));
 
@@ -218,12 +248,13 @@ export function buildBoardGeometry(): BoardTopology {
     };
   });
 
-  // Walk the 30-edge coastal perimeter clockwise starting from top-left edge (k=3->4) of hex (0, -2)
-  const topLeftHexId = coordToHexId.get('0,-2')!;
+  // Walk the coastal perimeter clockwise starting from top-left edge (k=3->4) of the top-left hex
+  const expectedCoastalCount = isExpansion ? 38 : 30;
+  const topLeftHexId = coordToHexId.get(isExpansion ? '1,-3' : '0,-2')!;
   const startVertex = hexes[topLeftHexId].vertexIds[3];
   const perimeterEdgeIds: number[] = [];
   let cursorVertex = startVertex;
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < expectedCoastalCount; i++) {
     const step = coastalNextEdge.get(cursorVertex);
     if (!step) {
       throw new Error(`Broken coastal perimeter cycle at vertex ${cursorVertex}`);
@@ -235,7 +266,8 @@ export function buildBoardGeometry(): BoardTopology {
     throw new Error('Coastal perimeter walk did not close back to start vertex');
   }
 
-  const harborSlots: HarborSlot[] = HARBOR_PERIMETER_INDICES.map((perimIdx, id) => {
+  const harborIndices = isExpansion ? HARBOR_PERIMETER_INDICES_5_6 : HARBOR_PERIMETER_INDICES_BASE;
+  const harborSlots: HarborSlot[] = harborIndices.map((perimIdx, id) => {
     const edgeId = perimeterEdgeIds[perimIdx];
     const edge = edges[edgeId];
     const hexId = edge.hexIds[0];
@@ -252,6 +284,7 @@ export function buildBoardGeometry(): BoardTopology {
     };
   });
 
-  cachedTopology = { hexes, vertices, edges, harborSlots };
-  return cachedTopology;
+  const topology: BoardTopology = { hexes, vertices, edges, harborSlots };
+  cachedTopologies.set(boardMode, topology);
+  return topology;
 }
