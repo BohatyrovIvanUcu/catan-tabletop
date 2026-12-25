@@ -8,7 +8,7 @@ import { CatanRoom, type Env } from './roomDO.ts';
 
 export { CatanRoom };
 
-const APP_VERSION = '0.6.3';
+const APP_VERSION = '0.7.0';
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',

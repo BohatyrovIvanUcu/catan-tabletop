@@ -1,6 +1,6 @@
 [package]
 name = "catan-tabletop"
-version = "0.6.3"
+version = "0.7.0"
 description = "Cozy 3D-diorama desktop Catan tabletop game"
 authors = ["Ivan Bohatyrov"]
 license = "MIT"
