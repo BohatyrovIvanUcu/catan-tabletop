@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { SEAFARERS_SCENARIO_ORDER } from '../../../engine/seafarersScenarios.ts';
+import { BUILDING_COSTS, WONDER_STAGE_COSTS } from '../../../engine/types.ts';
 import {
   getDiceProbability,
   getDiscardAmount,
@@ -57,6 +59,43 @@ describe('rulesContent & interactive rulebook helpers', () => {
         0,
       );
       expect(totalExtDevCards).toBe(34);
+
+      // Seafarers chapter: ship build card, feature cards, wonders gallery, model labels & all 9 scenarios
+      expect(book.seafarers.shipBuild.id).toBe('ship');
+      expect(book.seafarers.shipBuild.stockCount).toBe(15);
+      expect(book.seafarers.shipBuild.cost).toEqual(BUILDING_COSTS.ship);
+      expect(book.seafarers.shipBuild.rules.length).toBeGreaterThanOrEqual(2);
+      expect(book.seafarers.featureCards.map((c) => c.modelId)).toEqual([
+        'pirate',
+        'hex_gold',
+        'hex_fog',
+      ]);
+      for (const card of book.seafarers.featureCards) {
+        expect(card.title.trim().length).toBeGreaterThan(0);
+        expect(card.rules.length).toBeGreaterThanOrEqual(2);
+      }
+      expect(book.seafarers.wondersSection.items.map((w) => w.id)).toEqual([
+        'castle',
+        'great_theater',
+        'monument',
+        'great_wall',
+        'great_bridge',
+      ]);
+      for (const w of book.seafarers.wondersSection.items) {
+        expect(w.cost).toEqual(WONDER_STAGE_COSTS[w.id]);
+        expect(w.prerequisite.trim().length).toBeGreaterThan(0);
+        expect(w.description.trim().length).toBeGreaterThan(0);
+      }
+      for (const modelId of ['ship', 'pirate', 'hex_gold', 'hex_fog'] as const) {
+        expect(book.seafarers.modelLabels[modelId].trim().length).toBeGreaterThan(0);
+      }
+
+      expect(book.seafarers.scenarios.map((s) => s.id)).toEqual([...SEAFARERS_SCENARIO_ORDER]);
+      for (const sc of book.seafarers.scenarios) {
+        expect(sc.paragraphs.length, `${locale} ${sc.id} paragraphs`).toBeGreaterThanOrEqual(2);
+        expect(sc.highlights.length, `${locale} ${sc.id} highlights`).toBeGreaterThanOrEqual(2);
+        expect(sc.shortName.trim().length).toBeGreaterThan(0);
+      }
     }
 
     // No raw RPG dice notation ("2d6") in user-facing text

@@ -1,17 +1,20 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as THREE from 'three';
-import type { HarborType, ResourceType } from '../engine/types.ts';
+import type { HarborType, PlayerColor, ResourceType, WonderId } from '../engine/types.ts';
 import {
   DevCardStackFace,
   RESOURCE_VISUAL_THEMES,
   ResourceCardFace,
+  WonderCardFace,
 } from '../ui/ResourceCardArt.tsx';
 
 const numberTokenCache = new Map<string, THREE.CanvasTexture>();
 const harborSignCache = new Map<HarborType, THREE.CanvasTexture>();
 const harborBannerCache = new Map<HarborType, THREE.CanvasTexture>();
 const bankCardFaceCache = new Map<ResourceType | 'dev_card', THREE.CanvasTexture>();
+const wonderCardCache = new Map<WonderId, THREE.CanvasTexture>();
+const seafarersChitCache = new Map<string, THREE.CanvasTexture>();
 let cardDeckSideCache: THREE.CanvasTexture | null = null;
 
 const HARBOR_BADGE_COLORS: Record<
@@ -667,6 +670,421 @@ export function getCardDeckSideTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+export type SeafarersChitKind =
+  | 'vp'
+  | 'cloth'
+  | 'dev_card'
+  | 'harbor'
+  | 'great_wall'
+  | 'great_bridge'
+  | 'forbidden';
+
+const PLAYER_CLAIM_HEX: Record<PlayerColor, string> = {
+  red: '#B82E26',
+  blue: '#235B91',
+  orange: '#C96A1B',
+  white: '#EDE5D5',
+  green: '#2A6B4A',
+  purple: '#6F3C8A',
+};
+
+/**
+ * Generates and caches a crisp Cozy Artisan medallion texture for Seafarers tabletop chits.
+ */
+export function getSeafarersChitTexture(
+  kind: SeafarersChitKind,
+  playerColor?: PlayerColor,
+): THREE.CanvasTexture {
+  const key = playerColor ? `${kind}:${playerColor}` : kind;
+  const cached = seafarersChitCache.get(key);
+  if (cached) return cached;
+
+  const size = 512;
+  const canvas = createCanvas(size);
+  if (!canvas) {
+    return new THREE.CanvasTexture(new Uint8Array([250, 241, 222, 255]) as unknown as HTMLCanvasElement);
+  }
+
+  const ctx = canvas.getContext('2d')!;
+  const cx = size / 2;
+  const cy = size / 2;
+
+  ctx.clearRect(0, 0, size, size);
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.48, 0, Math.PI * 2);
+  ctx.fillStyle = kind === 'forbidden' ? '#8C231D' : '#1B2E24';
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, size * 0.44, 0, Math.PI * 2);
+  ctx.fillStyle = playerColor
+    ? PLAYER_CLAIM_HEX[playerColor]
+    : kind === 'cloth'
+      ? '#6E3B7E'
+      : kind === 'dev_card'
+        ? '#8C231D'
+        : kind === 'harbor'
+          ? '#235B91'
+          : kind === 'great_wall' || kind === 'great_bridge'
+            ? '#263F32'
+            : kind === 'forbidden'
+              ? '#8C231D'
+              : '#FAF1DE';
+  ctx.fill();
+
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = '#C8963E';
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  if (kind === 'vp') {
+    ctx.fillStyle = '#1B2E24';
+    ctx.font = '900 264px "PT Sans", "Source Code Pro", sans-serif';
+    ctx.fillText('+1', cx - 6, cy + 12);
+  } else {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(2, 2);
+    ctx.translate(-128, -128);
+    const sCx = 128;
+    const sCy = 128;
+    switch (kind) {
+      case 'cloth': {
+        // Rich deep plum backdrop gradient for high contrast
+        const bgGrad = ctx.createRadialGradient(sCx - 12, sCy - 18, 12, sCx, sCy, 96);
+        bgGrad.addColorStop(0, '#7F4494');
+        bgGrad.addColorStop(1, '#49215A');
+        ctx.fillStyle = bgGrad;
+        ctx.beginPath();
+        ctx.arc(sCx, sCy, 92, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Stylized rolled bolt of woven silk/cloth with draped tail & golden fringe
+        ctx.save();
+        ctx.translate(sCx, sCy - 2);
+        ctx.rotate(-0.28);
+
+        // Draped ribbon tail unfurling downward in an S-wave
+        const tailGrad = ctx.createLinearGradient(-44, 0, 26, 62);
+        tailGrad.addColorStop(0, '#E8D2A6');
+        tailGrad.addColorStop(0.55, '#FAF1DE');
+        tailGrad.addColorStop(1, '#DFC48F');
+        ctx.fillStyle = tailGrad;
+        ctx.beginPath();
+        ctx.moveTo(-40, 2);
+        ctx.quadraticCurveTo(-50, 28, -32, 48);
+        ctx.quadraticCurveTo(-4, 58, 22, 42);
+        ctx.quadraticCurveTo(32, 26, 20, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#241912';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Crimson & gold woven stripe along draped tail
+        ctx.strokeStyle = '#9E2A22';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(-36, 26);
+        ctx.quadraticCurveTo(-10, 36, 22, 22);
+        ctx.stroke();
+        ctx.strokeStyle = '#D6A03E';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-34, 34);
+        ctx.quadraticCurveTo(-8, 44, 21, 30);
+        ctx.stroke();
+
+        // 5 short golden fringe tassels along bottom hem
+        ctx.strokeStyle = '#E8BE6B';
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+        for (let i = -2; i <= 2; i++) {
+          const fx = -5 + i * 10;
+          const fy = 47 + Math.abs(i) * -1.8;
+          ctx.beginPath();
+          ctx.moveTo(fx, fy);
+          ctx.lineTo(fx + 1, fy + 10);
+          ctx.stroke();
+        }
+
+        // Cylindrical cloth roll body
+        const rollGrad = ctx.createLinearGradient(0, -34, 0, 12);
+        rollGrad.addColorStop(0, '#FAF1DE');
+        rollGrad.addColorStop(0.65, '#F0DFBA');
+        rollGrad.addColorStop(1, '#CFAF78');
+        ctx.fillStyle = rollGrad;
+        ctx.beginPath();
+        ctx.moveTo(-50, -32);
+        ctx.lineTo(34, -32);
+        ctx.lineTo(34, 12);
+        ctx.lineTo(-50, 12);
+        ctx.ellipse(-50, -10, 13, 22, 0, Math.PI / 2, (3 * Math.PI) / 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#241912';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Two rich decorative woven bands around the roll
+        ctx.fillStyle = '#9E2A22';
+        ctx.fillRect(-30, -31, 10, 42);
+        ctx.fillRect(0, -31, 8, 42);
+        ctx.fillStyle = '#D6A03E';
+        ctx.fillRect(-20, -31, 4, 42);
+        ctx.fillRect(8, -31, 4, 42);
+
+        // Spiral rolled end face on the right
+        ctx.fillStyle = '#EBD7B0';
+        ctx.beginPath();
+        ctx.ellipse(34, -10, 14, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#241912';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.strokeStyle = '#7A4C2A';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        for (let a = 0; a <= Math.PI * 4.4; a += 0.25) {
+          const r = 1.6 + a * 0.85;
+          const sx = 34 + Math.cos(a) * r * 0.65;
+          const sy = -10 + Math.sin(a) * r * 1.05;
+          if (a === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+
+        ctx.restore();
+        break;
+      }
+      case 'dev_card':
+        ctx.fillStyle = '#E8BE6B';
+        ctx.font = '900 116px "Cormorant Garamond", "Georgia", serif';
+        ctx.fillText('?', sCx, sCy + 6);
+        break;
+      case 'harbor':
+        ctx.strokeStyle = '#FAF1DE';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.arc(sCx, sCy - 36, 16, 0, Math.PI * 2);
+        ctx.moveTo(sCx, sCy - 20);
+        ctx.lineTo(sCx, sCy + 44);
+        ctx.moveTo(sCx - 28, sCy + 4);
+        ctx.lineTo(sCx + 28, sCy + 4);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sCx, sCy + 10, 42, 0.2 * Math.PI, 0.8 * Math.PI);
+        ctx.stroke();
+        break;
+      case 'great_wall':
+        ctx.fillStyle = '#E8BE6B';
+        ctx.fillRect(sCx - 52, sCy - 4, 104, 48);
+        ctx.fillRect(sCx - 52, sCy - 26, 24, 24);
+        ctx.fillRect(sCx - 12, sCy - 26, 24, 24);
+        ctx.fillRect(sCx + 28, sCy - 26, 24, 24);
+        break;
+      case 'great_bridge':
+        ctx.strokeStyle = '#E8BE6B';
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.moveTo(sCx - 58, sCy + 28);
+        ctx.quadraticCurveTo(sCx, sCy - 52, sCx + 58, sCy + 28);
+        ctx.moveTo(sCx - 58, sCy - 2);
+        ctx.lineTo(sCx + 58, sCy - 2);
+        ctx.stroke();
+        break;
+      case 'forbidden':
+        ctx.fillStyle = '#FAF1DE';
+        ctx.font = '900 132px "Cormorant Garamond", "Georgia", serif';
+        ctx.fillText('!', sCx, sCy + 8);
+        break;
+    }
+    ctx.restore();
+  }
+
+  const tex = finalizeTexture(canvas);
+  seafarersChitCache.set(key, tex);
+  return tex;
+}
+
+const WONDER_FALLBACK_COLORS: Record<WonderId, string> = {
+  castle: '#5E1D1E',
+  great_theater: '#472259',
+  monument: '#1C3459',
+  great_wall: '#874818',
+  great_bridge: '#184C54',
+};
+
+function renderWonderCardFaceSvg(id: WonderId, size: number): string {
+  const raw = renderToStaticMarkup(React.createElement(WonderCardFace, { id }));
+  const idMap = new Map<string, string>();
+  const sanitizeId = (orig: string): string => {
+    const existing = idMap.get(orig);
+    if (existing) return existing;
+    const clean = `wonder-${id}-${idMap.size}-${orig.replace(/[^A-Za-z0-9_-]/g, '')}`;
+    idMap.set(orig, clean);
+    return clean;
+  };
+  const withSafeIds = raw
+    .replace(/id="([^"]+)"/g, (_, orig: string) => `id="${sanitizeId(orig)}"`)
+    .replace(/url\(#([^)]+)\)/g, (_, orig: string) => `url(#${sanitizeId(orig)})`);
+  return withSafeIds.replace(
+    '<svg ',
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" `,
+  );
+}
+
+/**
+ * Generates a crisp 512×512 square tabletop card texture for a Wonder of Catan
+ * combining the Cozy Artisan `WonderCardFace` art with a recessed 4-stage track
+ * and an upper-right claim medallion matching the 3D token anchors.
+ */
+export function getWonderTabletopCardTexture(id: WonderId): THREE.CanvasTexture {
+  const cached = wonderCardCache.get(id);
+  if (cached) {
+    return cached;
+  }
+
+  const s = 512;
+  const canvas = createCanvas(s, s);
+  if (!canvas) {
+    return new THREE.CanvasTexture(
+      new Uint8Array([250, 241, 222, 255]) as unknown as HTMLCanvasElement,
+    );
+  }
+
+  const ctx = canvas.getContext('2d')!;
+
+  const drawOverlayAndFrame = () => {
+    // Bottom recessed 4-stage progress track aligned with 3D token positions:
+    // local x = -0.465 + i * 0.31, local z = +0.48 on a 1.62×1.62 world card
+    const trackY = 360;
+    const trackH = 98;
+    ctx.fillStyle = '#1B2E24';
+    ctx.beginPath();
+    ctx.roundRect(44, trackY, s - 88, trackH, 16);
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#C8963E';
+    ctx.stroke();
+
+    const cellCentersX = [109, 207, 305, 403];
+    const cellCy = 408;
+    const cellSize = 78;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 34px "Source Code Pro", "Georgia", monospace';
+
+    cellCentersX.forEach((cx, idx) => {
+      const half = cellSize / 2;
+      ctx.fillStyle = '#EFE0C4';
+      ctx.beginPath();
+      ctx.roundRect(cx - half, cellCy - half, cellSize, cellSize, 12);
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#C8963E';
+      ctx.stroke();
+
+      ctx.fillStyle = '#5C493A';
+      ctx.fillText(String(idx + 1), cx, cellCy + 2);
+    });
+
+    // Upper-right ornate claim medallion aligned with stage-0 token anchor (local +0.50, -0.46)
+    const medX = 414;
+    const medY = 111;
+    ctx.save();
+    ctx.fillStyle = 'rgba(27, 46, 36, 0.84)';
+    ctx.beginPath();
+    ctx.arc(medX, medY, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#E8BE6B';
+    ctx.stroke();
+    ctx.setLineDash([7, 6]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(232, 190, 107, 0.72)';
+    ctx.beginPath();
+    ctx.arc(medX, medY, 24, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Outer double antique-gold bezel & corner pearl rivets
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#C8963E';
+    ctx.beginPath();
+    ctx.roundRect(14, 14, s - 28, s - 28, 28);
+    ctx.stroke();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(232, 190, 107, 0.55)';
+    ctx.beginPath();
+    ctx.roundRect(26, 26, s - 52, s - 52, 20);
+    ctx.stroke();
+
+    for (const [rx, ry] of [
+      [38, 38],
+      [s - 38, 38],
+      [38, s - 38],
+      [s - 38, s - 38],
+    ]) {
+      ctx.fillStyle = '#E8BE6B';
+      ctx.beginPath();
+      ctx.arc(rx, ry, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+
+  // Warm parchment cardstock base
+  ctx.fillStyle = '#FAF1DE';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, s, s, 32);
+  ctx.fill();
+
+  // Jewel-toned fallback fill while SVG rasterizes
+  ctx.fillStyle = WONDER_FALLBACK_COLORS[id];
+  ctx.beginPath();
+  ctx.roundRect(22, 22, s - 44, 328, 20);
+  ctx.fill();
+  drawOverlayAndFrame();
+
+  const tex = finalizeTexture(canvas);
+  wonderCardCache.set(id, tex);
+
+  if (typeof Image !== 'undefined') {
+    const svg = renderWonderCardFaceSvg(id, 468);
+    const img = new Image();
+    img.onload = () => {
+      ctx.fillStyle = '#FAF1DE';
+      ctx.beginPath();
+      ctx.roundRect(0, 0, s, s, 32);
+      ctx.fill();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(22, 22, s - 44, 328, 20);
+      ctx.clip();
+      // Draw the square Wonder illustration centered across the upper showcase band
+      ctx.drawImage(img, 22, -48, s - 44, s - 44);
+      ctx.restore();
+
+      // Subtle gilded bottom divider under art window
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#C8963E';
+      ctx.beginPath();
+      ctx.roundRect(22, 22, s - 44, 328, 20);
+      ctx.stroke();
+
+      drawOverlayAndFrame();
+      tex.needsUpdate = true;
+    };
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }
+
+  return tex;
+}
+
 export function disposeSceneTextures(): void {
   for (const tex of numberTokenCache.values()) {
     tex.dispose();
@@ -684,6 +1102,14 @@ export function disposeSceneTextures(): void {
     tex.dispose();
   }
   bankCardFaceCache.clear();
+  for (const tex of wonderCardCache.values()) {
+    tex.dispose();
+  }
+  wonderCardCache.clear();
+  for (const tex of seafarersChitCache.values()) {
+    tex.dispose();
+  }
+  seafarersChitCache.clear();
   if (cardDeckSideCache) {
     cardDeckSideCache.dispose();
     cardDeckSideCache = null;

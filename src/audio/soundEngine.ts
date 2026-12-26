@@ -1,8 +1,17 @@
+import { buildCueWavBuffer } from './wavSynth.ts';
+
 export type SoundId =
   | 'diceRoll'
   | 'placeSettlement'
   | 'placeCity'
   | 'placeRoad'
+  | 'placeShip'
+  | 'moveShip'
+  | 'pirateMove'
+  | 'fogReveal'
+  | 'goldClink'
+  | 'cannonRaid'
+  | 'wonderStage'
   | 'cardRustle'
   | 'cardSteal'
   | 'tradeChime'
@@ -101,6 +110,22 @@ function resolveHtmlAudioConstructor(): HtmlAudioConstructor | null {
   return typeof win.Audio === 'function' ? win.Audio : null;
 }
 
+function isLinuxWebKitGtk(): boolean {
+  if (typeof navigator === 'undefined' || typeof navigator.userAgent !== 'string') {
+    return false;
+  }
+  const ua = navigator.userAgent;
+  return /Linux/i.test(ua) && /AppleWebKit/i.test(ua) && !/Chrome|Chromium|Edg/i.test(ua);
+}
+
+function canCreateObjectUrl(): boolean {
+  return (
+    typeof Blob === 'function' &&
+    typeof URL !== 'undefined' &&
+    typeof URL.createObjectURL === 'function'
+  );
+}
+
 function playTone(
   ctx: AudioContext,
   destination: AudioNode,
@@ -169,7 +194,7 @@ function playNoiseBurst(
 }
 
 function synthesizeSound(ctx: AudioContext, destination: AudioNode, id: SoundId): void {
-  const now = ctx.currentTime;
+  const now = ctx.currentTime + 0.006;
 
   switch (id) {
     case 'diceRoll': {
@@ -205,6 +230,44 @@ function synthesizeSound(ctx: AudioContext, destination: AudioNode, id: SoundId)
     case 'placeRoad': {
       playTone(ctx, destination, now, 0.075, 250, 115, 0.2, 'triangle');
       playNoiseBurst(ctx, destination, now, 0.022, 'bandpass', 950, 1.4, 0.09);
+      break;
+    }
+    case 'placeShip': {
+      playTone(ctx, destination, now, 0.11, 210, 120, 0.2, 'triangle');
+      playNoiseBurst(ctx, destination, now + 0.02, 0.14, 'bandpass', 720, 0.9, 0.11);
+      break;
+    }
+    case 'moveShip': {
+      playNoiseBurst(ctx, destination, now, 0.16, 'bandpass', 620, 1.1, 0.12);
+      playTone(ctx, destination, now + 0.04, 0.12, 260, 195, 0.1, 'sine');
+      break;
+    }
+    case 'pirateMove': {
+      playTone(ctx, destination, now, 0.24, 98, 52, 0.24, 'sawtooth');
+      playNoiseBurst(ctx, destination, now, 0.12, 'lowpass', 380, 1.4, 0.14);
+      break;
+    }
+    case 'fogReveal': {
+      playNoiseBurst(ctx, destination, now, 0.18, 'highpass', 1800, 0.7, 0.08);
+      playTone(ctx, destination, now + 0.03, 0.24, 392, 587.33, 0.14, 'sine');
+      playTone(ctx, destination, now + 0.12, 0.3, 587.33, 783.99, 0.13, 'triangle');
+      break;
+    }
+    case 'goldClink': {
+      playTone(ctx, destination, now, 0.18, 1318.5, 1318.5, 0.11, 'sine');
+      playTone(ctx, destination, now + 0.055, 0.22, 1760, 1760, 0.1, 'triangle');
+      break;
+    }
+    case 'cannonRaid': {
+      playNoiseBurst(ctx, destination, now, 0.22, 'lowpass', 280, 0.8, 0.26);
+      playTone(ctx, destination, now, 0.28, 110, 34, 0.3, 'sine');
+      break;
+    }
+    case 'wonderStage': {
+      const notes = [392, 493.88, 587.33, 783.99];
+      notes.forEach((freq, idx) => {
+        playTone(ctx, destination, now + idx * 0.08, 0.36, freq, freq, 0.14, 'triangle');
+      });
       break;
     }
     case 'cardRustle': {
@@ -297,12 +360,48 @@ export function createSoundEngine(options: SoundEngineOptions = {}): SoundEngine
 
   let ctx: AudioContext | null = null;
   let sfxGain: GainNode | null = null;
+  let webAudioDead = false;
+  let webAudioClockChecked = false;
+  const wavUrlCache = new Map<SoundId, string>();
 
   let musicAudio: HTMLAudioElement | null = null;
   let musicWanted = false;
+  let musicNeedsUnlock = false;
   let currentTrackIndex = 0;
   let consecutiveTrackErrors = 0;
   let unlockListenersAttached = false;
+
+  const getWavCueUrl = (id: SoundId): string | null => {
+    const cached = wavUrlCache.get(id);
+    if (cached) return cached;
+    if (!canCreateObjectUrl()) return null;
+    try {
+      const wav = buildCueWavBuffer(id);
+      const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+      wavUrlCache.set(id, url);
+      return url;
+    } catch {
+      return null;
+    }
+  };
+
+  const playWavCue = (id: SoundId): boolean => {
+    const AudioCtor = resolveHtmlAudioConstructor();
+    if (!AudioCtor) return false;
+    const url = getWavCueUrl(id);
+    if (!url) return false;
+    try {
+      const audio = new AudioCtor(url);
+      audio.volume = clampVolume(sfxVolume, DEFAULT_SFX_VOLUME);
+      const res = audio.play();
+      if (res && typeof res.catch === 'function') {
+        void res.catch(() => {});
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   const syncSfxGain = (): void => {
     if (sfxGain) {
@@ -331,9 +430,25 @@ export function createSoundEngine(options: SoundEngineOptions = {}): SoundEngine
     }
   };
 
+  const maybeDetachUnlockListeners = (): void => {
+    const ctxNeedsUnlock = Boolean(ctx && ctx.state === 'suspended');
+    if (!musicNeedsUnlock && !ctxNeedsUnlock) {
+      removeUnlockListeners();
+    }
+  };
+
   const handleUserGestureUnlock = (): void => {
-    removeUnlockListeners();
-    syncMusicPlayback();
+    if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+      void ctx
+        .resume()
+        .then(() => maybeDetachUnlockListeners())
+        .catch(() => {});
+    }
+    if (musicNeedsUnlock) {
+      musicNeedsUnlock = false;
+      syncMusicPlayback();
+    }
+    maybeDetachUnlockListeners();
   };
 
   const attachUnlockListeners = (): void => {
@@ -395,7 +510,8 @@ export function createSoundEngine(options: SoundEngineOptions = {}): SoundEngine
         });
         audio.addEventListener('playing', () => {
           consecutiveTrackErrors = 0;
-          removeUnlockListeners();
+          musicNeedsUnlock = false;
+          maybeDetachUnlockListeners();
         });
         audio.addEventListener('error', () => {
           consecutiveTrackErrors += 1;
@@ -415,7 +531,8 @@ export function createSoundEngine(options: SoundEngineOptions = {}): SoundEngine
   const syncMusicPlayback = (forcePlay = false): void => {
     const shouldPlay = musicWanted && !muted && musicVolume > 0 && tracks.length > 0;
     if (!shouldPlay) {
-      removeUnlockListeners();
+      musicNeedsUnlock = false;
+      maybeDetachUnlockListeners();
       if (musicAudio) {
         try {
           musicAudio.volume = 0;
@@ -441,16 +558,19 @@ export function createSoundEngine(options: SoundEngineOptions = {}): SoundEngine
       if (playResult && typeof playResult.then === 'function') {
         void playResult
           .then(() => {
-            removeUnlockListeners();
+            musicNeedsUnlock = false;
+            maybeDetachUnlockListeners();
           })
           .catch(() => {
             if (musicWanted && !muted && musicVolume > 0) {
+              musicNeedsUnlock = true;
               attachUnlockListeners();
             }
           });
       }
     } catch {
       if (musicWanted && !muted && musicVolume > 0) {
+        musicNeedsUnlock = true;
         attachUnlockListeners();
       }
     }
@@ -461,19 +581,53 @@ export function createSoundEngine(options: SoundEngineOptions = {}): SoundEngine
       if (muted || sfxVolume <= 0) {
         return;
       }
+      if (isLinuxWebKitGtk() || webAudioDead) {
+        if (playWavCue(id)) {
+          return;
+        }
+      }
       const ensured = ensureContext();
       if (!ensured) {
+        playWavCue(id);
         return;
       }
       try {
         const { audioCtx, masterGain } = ensured;
         syncSfxGain();
         if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
-          void audioCtx.resume().catch(() => {});
+          attachUnlockListeners();
+          void audioCtx
+            .resume()
+            .then(() => {
+              if (audioCtx.state === 'running') {
+                maybeDetachUnlockListeners();
+                synthesizeSound(audioCtx, masterGain, id);
+              } else {
+                playWavCue(id);
+              }
+            })
+            .catch(() => {
+              playWavCue(id);
+            });
+          return;
         }
         synthesizeSound(audioCtx, masterGain, id);
+        if (
+          !webAudioClockChecked &&
+          typeof setTimeout === 'function' &&
+          resolveHtmlAudioConstructor() &&
+          canCreateObjectUrl()
+        ) {
+          webAudioClockChecked = true;
+          const t0 = audioCtx.currentTime;
+          setTimeout(() => {
+            if (audioCtx.state === 'running' && audioCtx.currentTime === t0) {
+              webAudioDead = true;
+            }
+          }, 250);
+        }
       } catch {
-        // Keep audio playback strictly non-fatal
+        playWavCue(id);
       }
     },
 

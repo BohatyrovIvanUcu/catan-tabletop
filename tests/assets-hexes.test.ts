@@ -10,6 +10,7 @@ const BIOME_HEXES = [
   'hex_fields',
   'hex_mountains',
   'hex_desert',
+  'hex_gold',
 ] as const;
 
 const MODELS_DIR = path.resolve(__dirname, '../public/models');
@@ -62,5 +63,25 @@ describe('Biome Hex Diorama Assets', () => {
         expect(matName, `${name} duplicate material suffix`).not.toMatch(/\.\d{3}$/);
       }
     }
+  });
+
+  it('hex_sea.glb and hex_fog.glb match pointy-top hex footprints and resting planes', () => {
+    const sea = inspectGlb(path.join(MODELS_DIR, 'hex_sea.glb'));
+    expect(sea.min[1]).toBeGreaterThanOrEqual(-0.005);
+    expect(sea.min[1]).toBeLessThanOrEqual(0.005);
+    expect(sea.max[1]).toBeGreaterThanOrEqual(0.07);
+    expect(sea.max[1]).toBeLessThanOrEqual(0.11);
+    expect(sea.max[2]).toBeGreaterThanOrEqual(0.98);
+    expect(sea.max[2]).toBeLessThanOrEqual(1.01);
+    expect(sea.materialNames).toContain('sea_water');
+
+    const fog = inspectGlb(path.join(MODELS_DIR, 'hex_fog.glb'));
+    expect(fog.min[1]).toBeGreaterThanOrEqual(-0.005);
+    expect(fog.min[1]).toBeLessThanOrEqual(0.005);
+    expect(fog.max[1]).toBeGreaterThanOrEqual(0.20);
+    expect(fog.max[1]).toBeLessThanOrEqual(0.36);
+    expect(fog.max[2]).toBeGreaterThanOrEqual(0.97);
+    expect(fog.max[2]).toBeLessThanOrEqual(1.01);
+    expect(fog.materialNames.length).toBeGreaterThanOrEqual(2);
   });
 });

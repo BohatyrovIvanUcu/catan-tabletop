@@ -6,9 +6,12 @@ import {
   Route,
   X,
 } from 'lucide-react';
+import { generateSeafarersBoard } from '../../engine/seafarersScenarios.ts';
 import {
   RESOURCE_TYPES,
+  type HarborType,
   type ResourceType,
+  type SeafarersScenarioId,
   type TerrainType,
 } from '../../engine/types.ts';
 import { translate, type Locale } from '../../i18n/index.ts';
@@ -38,6 +41,9 @@ const TERRAIN_FILLS: Record<TerrainType, { fill: string; stroke: string }> = {
   grain: { fill: '#E8B844', stroke: '#876010' },
   ore: { fill: '#7D8B9B', stroke: '#343F4C' },
   desert: { fill: '#E0C795', stroke: '#8E7342' },
+  gold: { fill: '#D9A738', stroke: '#7D5710' },
+  sea: { fill: '#2B6E9B', stroke: '#184260' },
+  fog: { fill: '#BAC7CC', stroke: '#5F7179' },
 };
 
 /* -------------------------------------------------------------------------- */
@@ -51,6 +57,7 @@ export function TerrainHexSvgGroup({
   terrain,
   stroke,
   strokeWidth = 3.5,
+  showRobberOnDesert = true,
 }: {
   cx: number;
   cy: number;
@@ -58,6 +65,7 @@ export function TerrainHexSvgGroup({
   terrain: TerrainType;
   stroke?: string;
   strokeWidth?: number;
+  showRobberOnDesert?: boolean;
 }): React.JSX.Element {
   const palette = TERRAIN_FILLS[terrain];
   const scale = r / 43;
@@ -77,7 +85,7 @@ export function TerrainHexSvgGroup({
         points={hexPolygonPoints(cx, cy, r * 0.89)}
         fill="none"
         stroke="rgba(255, 248, 224, 0.34)"
-        strokeWidth={Math.max(1, 1.4 * scale)}
+        strokeWidth={1.4 * scale}
       />
 
       <g transform={`translate(${cx}, ${cy}) scale(${scale}) translate(-50, -50)`}>
@@ -188,11 +196,89 @@ export function TerrainHexSvgGroup({
           <g>
             <path d="M15 58 Q36 38 60 54 Q72 48 84 58 L78 72 L22 72 Z" fill="#C9A86A" opacity="0.65" />
             <path d="M22 70 Q50 56 78 70" fill="none" stroke="#9B7B42" strokeWidth="2" opacity="0.6" />
-            <g transform="translate(50, 48)">
-              <path d="M-9 18 L-6 3 A6.5 6.5 0 1 1 6 3 L9 18 Z" fill="#3B3532" stroke="#241912" strokeWidth="1.6" />
-              <circle cx="0" cy="-3" r="5" fill="#3B3532" stroke="#241912" strokeWidth="1.5" />
-              <rect x="-7.5" y="7" width="15" height="2.6" rx="1" fill="#C8963E" />
+            {showRobberOnDesert ? (
+              <g transform="translate(50, 48)">
+                <path d="M-9 18 L-6 3 A6.5 6.5 0 1 1 6 3 L9 18 Z" fill="#3B3532" stroke="#241912" strokeWidth="1.6" />
+                <circle cx="0" cy="-3" r="5" fill="#3B3532" stroke="#241912" strokeWidth="1.5" />
+                <rect x="-7.5" y="7" width="15" height="2.6" rx="1" fill="#C8963E" />
+              </g>
+            ) : (
+              <g>
+                <path d="M24 50 Q42 36 62 46 Q74 42 82 52" fill="none" stroke="#B49152" strokeWidth="1.8" opacity="0.7" />
+                {/* Small desert cactus accent */}
+                <g fill="#5F8748" stroke="#2F4A20" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round">
+                  <rect x="65" y="34" width="6" height="20" rx="3" />
+                  <path d="M65 44 H59 V38" fill="none" stroke="#2F4A20" strokeWidth="4.2" />
+                  <path d="M65 44 H59 V38" fill="none" stroke="#5F8748" strokeWidth="2.2" />
+                  <path d="M71 42 H76 V36" fill="none" stroke="#2F4A20" strokeWidth="4.2" />
+                  <path d="M71 42 H76 V36" fill="none" stroke="#5F8748" strokeWidth="2.2" />
+                </g>
+              </g>
+            )}
+          </g>
+        )}
+
+        {terrain === 'gold' && (
+          <g>
+            {/* Sunlit golden-ochre banks */}
+            <path d="M12 52 Q36 30 62 44 Q76 38 88 50 L82 76 L18 76 Z" fill="#C48F22" opacity="0.6" />
+            <path d="M18 38 Q36 22 56 32 Q72 24 84 36 L78 48 L22 48 Z" fill="#E9BC4F" opacity="0.5" />
+            {/* Winding turquoise river */}
+            <path
+              d="M15 62 C28 32 42 74 58 34 C66 18 78 26 86 42"
+              fill="none"
+              stroke="#1E6A8F"
+              strokeWidth="18"
+              strokeLinecap="round"
+            />
+            <path
+              d="M15 62 C28 32 42 74 58 34 C66 18 78 26 86 42"
+              fill="none"
+              stroke="#3DA5D9"
+              strokeWidth="12.5"
+              strokeLinecap="round"
+            />
+            <path
+              d="M17 61 C30 33 43 72 58 35 C66 20 77 28 84 42"
+              fill="none"
+              stroke="#A9E5FA"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray="10 8"
+              opacity="0.9"
+            />
+            {/* Gleaming golden nuggets & sparkles along banks */}
+            <g stroke="#6D4707" strokeWidth="1.4" strokeLinejoin="round">
+              <polygon points="24,36 31,32 37,37 33,43 26,42" fill="#FFE066" />
+              <polygon points="62,61 70,56 77,62 72,68 64,67" fill="#FFD43B" />
+              <polygon points="48,68 54,64 59,69 55,74 49,73" fill="#FFF0A8" />
             </g>
+            <g fill="#FFF9DC">
+              <path d="M31 24 L32.5 28 L36.5 29.5 L32.5 31 L31 35 L29.5 31 L25.5 29.5 L29.5 28 Z" />
+              <path d="M74 48 L75.2 51 L78.2 52.2 L75.2 53.4 L74 56.4 L72.8 53.4 L69.8 52.2 L72.8 51 Z" />
+            </g>
+          </g>
+        )}
+
+        {terrain === 'fog' && (
+          <g stroke="#5F7179" strokeWidth="1.6" strokeLinejoin="round">
+            <path
+              d="M18 58 C18 46 30 40 40 44 C46 32 66 32 72 44 C82 44 86 52 82 60 C78 68 24 68 18 58 Z"
+              fill="#DCE6EA"
+            />
+            <path
+              d="M20 46 C20 35 32 28 42 33 C48 22 68 22 74 34 C82 35 84 44 79 50 C74 57 25 56 20 46 Z"
+              fill="#EFF4F6"
+            />
+            <path
+              d="M28 54 C36 48 48 56 60 50 C68 46 74 52 72 58"
+              fill="none"
+              stroke="#8FA3AC"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+            <circle cx="38" cy="39" r="9" fill="#FAFDFE" stroke="none" opacity="0.85" />
+            <circle cx="56" cy="36" r="11" fill="#FAFDFE" stroke="none" opacity="0.85" />
           </g>
         )}
       </g>
@@ -1412,6 +1498,470 @@ export function LongestRoadComparisonDiagram({
           </svg>
         </div>
       </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Procedural Cartographic Map Preview for Seafarers Scenarios                */
+/* -------------------------------------------------------------------------- */
+
+const HARBOR_DOT_COLOR: Record<HarborType, string> = {
+  generic: '#3C6E94',
+  lumber: '#2F6343',
+  brick: '#B95F3C',
+  wool: '#6F9F3E',
+  grain: '#C8922E',
+  ore: '#5A6573',
+};
+
+const PLAYER_START_HEX_COLORS = ['#B82E26', '#2B5B84', '#D47B1E', '#EDE4D3'] as const;
+
+export function SeafarersScenarioMapSvg({
+  scenarioId,
+  playerCount,
+  locale,
+}: {
+  scenarioId: SeafarersScenarioId;
+  playerCount: 3 | 4;
+  locale: Locale;
+}): React.JSX.Element {
+  const board = useMemo(
+    () =>
+      generateSeafarersBoard(
+        {
+          scenarioId,
+          mapVariant: 'official',
+          newWorldGoldRivers: true,
+        },
+        playerCount,
+        42,
+      ),
+    [scenarioId, playerCount],
+  );
+
+  const hexR = 0.98;
+  const { minX, minZ, width, height } = useMemo(() => {
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let z0 = Infinity;
+    let z1 = -Infinity;
+    for (const h of board.hexes) {
+      x0 = Math.min(x0, h.x - 1.05);
+      x1 = Math.max(x1, h.x + 1.05);
+      z0 = Math.min(z0, h.z - 1.05);
+      z1 = Math.max(z1, h.z + 1.05);
+    }
+    const pad = 0.72;
+    return {
+      minX: x0 - pad,
+      minZ: z0 - pad,
+      width: x1 - x0 + pad * 2,
+      height: z1 - z0 + pad * 2,
+    };
+  }, [board]);
+
+  const patrolPoints = useMemo(() => {
+    const loop = board.piratePatrolHexIds;
+    if (!loop || loop.length < 2) return null;
+    return loop
+      .map((hid) => board.hexes[hid])
+      .filter(Boolean)
+      .map((h) => `${h.x.toFixed(2)},${h.z.toFixed(2)}`)
+      .join(' ');
+  }, [board]);
+
+  const foreignPerimeterEdges = useMemo(() => {
+    const hexById = new Map(board.hexes.map((h) => [h.id, h]));
+    const vertexById = new Map(board.vertices.map((v) => [v.id, v]));
+    const segs: Array<{ id: number; x1: number; y1: number; x2: number; y2: number }> = [];
+    for (const edge of board.edges) {
+      let foreignCount = 0;
+      for (const hid of edge.hexIds) {
+        const h = hexById.get(hid);
+        if (h && h.isForeignZone && h.terrain !== 'sea' && h.terrain !== 'fog') {
+          foreignCount++;
+        }
+      }
+      if (foreignCount === 1) {
+        const v0 = vertexById.get(edge.vertexIds[0]);
+        const v1 = vertexById.get(edge.vertexIds[1]);
+        if (v0 && v1) {
+          segs.push({ id: edge.id, x1: v0.x, y1: v0.z, x2: v1.x, y2: v1.z });
+        }
+      }
+    }
+    return segs;
+  }, [board]);
+
+  const legendItems = useMemo(() => {
+    const items: Array<{ color: string; label: string; shape?: 'circle' | 'dashed' | 'line' | 'text'; text?: string }> = [];
+    const ua = locale === 'ua';
+    if (board.hexes.some((h) => h.terrain === 'fog')) {
+      items.push({ color: '#BAC7CC', label: ua ? 'Туман' : 'Fog tile' });
+    }
+    if (foreignPerimeterEdges.length > 0) {
+      items.push({ color: '#DC2626', shape: 'line', label: ua ? 'Чужі острови' : 'Foreign islands' });
+    }
+    if (board.vertices.some((v) => v.tribeGift)) {
+      items.push({ color: '#C8963E', shape: 'text', text: '+1', label: ua ? 'Дар ПО' : 'VP gift' });
+      items.push({ color: '#1F4172', shape: 'text', text: '?', label: ua ? 'Карта розвитку' : 'Dev card' });
+      items.push({ color: '#3C6E94', shape: 'text', text: '⚓', label: ua ? 'Подарований порт' : 'Gift harbor' });
+    }
+    if (board.vertices.some((v) => v.nativeVillage)) {
+      items.push({ color: '#6E3B7E', label: ua ? 'Село з тканиною' : 'Native village (cloth)' });
+    }
+    if (board.vertices.some((v) => v.pirateFortress)) {
+      items.push({ color: '#241912', label: ua ? 'Піратська фортеця' : 'Pirate fortress' });
+      items.push({ color: '#B82E26', shape: 'dashed', label: ua ? 'Маршрут флоту' : 'Patrol loop' });
+    }
+    if (board.vertices.some((v) => v.wonderSite)) {
+      items.push({ color: '#C8963E', shape: 'text', text: 'W', label: ua ? 'Майданчик чуда' : 'Wonder site' });
+    }
+    if (board.vertices.some((v) => v.forbiddenSetup)) {
+      items.push({ color: '#B82E26', shape: 'text', text: '!', label: ua ? 'Старт заборонено' : 'No setup' });
+    }
+    return items;
+  }, [board, foreignPerimeterEdges.length, locale]);
+
+  return (
+    <div className="rounded-sm border-2 border-gold bg-[#3E2716] p-2 shadow-sm">
+      <div className="overflow-hidden rounded-[2px] border border-gold/60 bg-[#1B5780]">
+        <svg
+          viewBox={`${minX.toFixed(2)} ${minZ.toFixed(2)} ${width.toFixed(2)} ${height.toFixed(2)}`}
+          className="h-auto max-h-[20rem] w-full"
+          role="img"
+          aria-label={scenarioId}
+        >
+          <rect
+            x={minX}
+            y={minZ}
+            width={width}
+            height={height}
+            fill="#1B5780"
+          />
+
+          {/* Land & sea hexes */}
+          {board.hexes.map((hex) => {
+            const pts: string[] = [];
+            for (let i = 0; i < 6; i++) {
+              const a = (Math.PI / 180) * (60 * i + 30);
+              pts.push(
+                `${(hex.x + hexR * Math.cos(a)).toFixed(2)},${(hex.z + hexR * Math.sin(a)).toFixed(2)}`,
+              );
+            }
+            const pal = TERRAIN_FILLS[hex.terrain];
+            const isLand = hex.terrain !== 'sea' && hex.terrain !== 'fog';
+            return (
+              <g key={`mhex-${hex.id}`}>
+                {hex.terrain === 'fog' ? (
+                  <TerrainHexSvgGroup
+                    cx={hex.x}
+                    cy={hex.z}
+                    r={hexR}
+                    terrain="fog"
+                    stroke="#143B57"
+                    strokeWidth={0.04}
+                  />
+                ) : (
+                  <polygon
+                    points={pts.join(' ')}
+                    fill={isLand ? '#E6D2A2' : pal.fill}
+                    stroke="#143B57"
+                    strokeWidth={0.04}
+                    strokeLinejoin="round"
+                  />
+                )}
+                {isLand && (
+                  <TerrainHexSvgGroup
+                    cx={hex.x}
+                    cy={hex.z}
+                    r={hexR * 0.87}
+                    terrain={hex.terrain}
+                    strokeWidth={0.035}
+                    showRobberOnDesert={false}
+                  />
+                )}
+                {hex.number !== null && (
+                  <g>
+                    <circle
+                      cx={hex.x}
+                      cy={hex.z}
+                      r={0.3}
+                      fill="#FAF1DE"
+                      stroke="#241912"
+                      strokeWidth={0.045}
+                    />
+                    <text
+                      x={hex.x}
+                      y={hex.z + 0.025}
+                      textAnchor="middle"
+                      dominantBaseline="middle"
+                      fontSize="0.31"
+                      fontWeight="800"
+                      fill={hex.number === 6 || hex.number === 8 ? '#B82E26' : '#241912'}
+                    >
+                      {hex.number}
+                    </text>
+                  </g>
+                )}
+              </g>
+            );
+          })}
+
+          {/* Crisp red perimeter outline around foreign islands */}
+          {foreignPerimeterEdges.length > 0 && (
+            <g pointerEvents="none">
+              {foreignPerimeterEdges.map((seg) => (
+                <line
+                  key={`fpc-${seg.id}`}
+                  x1={seg.x1}
+                  y1={seg.y1}
+                  x2={seg.x2}
+                  y2={seg.y2}
+                  stroke="#FFF4DC"
+                  strokeWidth={0.19}
+                  strokeLinecap="round"
+                  opacity={0.78}
+                />
+              ))}
+              {foreignPerimeterEdges.map((seg) => (
+                <line
+                  key={`fp-${seg.id}`}
+                  x1={seg.x1}
+                  y1={seg.y1}
+                  x2={seg.x2}
+                  y2={seg.y2}
+                  stroke="#DC2626"
+                  strokeWidth={0.115}
+                  strokeLinecap="round"
+                />
+              ))}
+            </g>
+          )}
+
+          {/* S7 Pirate Patrol Loop */}
+          {patrolPoints && (
+            <polygon
+              points={patrolPoints}
+              fill="none"
+              stroke="#E8655B"
+              strokeWidth={0.11}
+              strokeDasharray="0.28 0.22"
+              strokeLinejoin="round"
+              opacity={0.9}
+            />
+          )}
+
+          {/* Harbors */}
+          {board.harbors.map((h) => {
+            const hx = h.x + Math.cos(h.angleRad) * 0.28;
+            const hz = h.z + Math.sin(h.angleRad) * 0.28;
+            return (
+              <g key={`mharb-${h.id}`}>
+                <circle
+                  cx={hx}
+                  cy={hz}
+                  r={0.26}
+                  fill={HARBOR_DOT_COLOR[h.type]}
+                  stroke="#FAF1DE"
+                  strokeWidth={0.05}
+                />
+                <text
+                  x={hx}
+                  y={hz + 0.02}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fontSize="0.18"
+                  fontWeight="800"
+                  fill="#FAF1DE"
+                >
+                  {h.type === 'generic' ? '3:1' : '2:1'}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Pre-placed starting buildings (S7) */}
+          {board.vertices.map((v) =>
+            v.building ? (
+              <circle
+                key={`mb-${v.id}`}
+                cx={v.x}
+                cy={v.z}
+                r={0.23}
+                fill={PLAYER_START_HEX_COLORS[v.building.playerId] ?? '#B82E26'}
+                stroke="#FAF1DE"
+                strokeWidth={0.06}
+              />
+            ) : null,
+          )}
+
+          {/* Special Scenario Vertex Markers */}
+          {board.vertices.map((v) => (
+            <React.Fragment key={`mv-${v.id}`}>
+              {v.tribeGift && (
+                <g>
+                  <circle
+                    cx={v.x}
+                    cy={v.z}
+                    r={0.3}
+                    fill={
+                      v.tribeGift.kind === 'vp'
+                        ? '#FAF1DE'
+                        : v.tribeGift.kind === 'dev_card'
+                          ? '#1F4172'
+                          : '#3C6E94'
+                    }
+                    stroke="#C8963E"
+                    strokeWidth={0.06}
+                  />
+                  <text
+                    x={v.x}
+                    y={v.z + 0.02}
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    fontSize={v.tribeGift.kind === 'vp' ? '0.26' : '0.3'}
+                    fontWeight="900"
+                    fill={v.tribeGift.kind === 'vp' ? '#1B2E24' : '#FAF1DE'}
+                  >
+                    {v.tribeGift.kind === 'vp' ? '+1' : v.tribeGift.kind === 'dev_card' ? '?' : '⚓'}
+                  </text>
+                </g>
+              )}
+
+              {v.nativeVillage && (
+                <g>
+                  <circle
+                    cx={v.x}
+                    cy={v.z}
+                    r={0.28}
+                    fill="#6E3B7E"
+                    stroke="#E8BE6B"
+                    strokeWidth={0.055}
+                  />
+                  <text
+                    x={v.x}
+                    y={v.z + 0.02}
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    fontSize="0.25"
+                    fontWeight="800"
+                    fill="#FAF1DE"
+                  >
+                    {v.nativeVillage.number}
+                  </text>
+                </g>
+              )}
+
+              {v.pirateFortress && (
+                <g>
+                  <circle
+                    cx={v.x}
+                    cy={v.z}
+                    r={0.3}
+                    fill="#241912"
+                    stroke={PLAYER_START_HEX_COLORS[v.pirateFortress.ownerPlayerId] ?? '#E8BE6B'}
+                    strokeWidth={0.08}
+                  />
+                  <text
+                    x={v.x}
+                    y={v.z + 0.02}
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    fontSize="0.26"
+                    fontWeight="900"
+                    fill="#FAF1DE"
+                  >
+                    3
+                  </text>
+                </g>
+              )}
+
+              {v.wonderSite && (
+                <g>
+                  <circle
+                    cx={v.x}
+                    cy={v.z}
+                    r={0.26}
+                    fill="#1B2E24"
+                    stroke="#E8BE6B"
+                    strokeWidth={0.06}
+                  />
+                  <text
+                    x={v.x}
+                    y={v.z + 0.02}
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    fontSize="0.23"
+                    fontWeight="900"
+                    fill="#E8BE6B"
+                  >
+                    W
+                  </text>
+                </g>
+              )}
+
+              {v.forbiddenSetup && !v.wonderSite && (
+                <g>
+                  <circle
+                    cx={v.x}
+                    cy={v.z}
+                    r={0.23}
+                    fill="#8C231D"
+                    stroke="#FAF1DE"
+                    strokeWidth={0.05}
+                  />
+                  <text
+                    x={v.x}
+                    y={v.z + 0.02}
+                    textAnchor="middle"
+                    dominantBaseline="middle"
+                    fontSize="0.28"
+                    fontWeight="900"
+                    fill="#FAF1DE"
+                  >
+                    !
+                  </text>
+                </g>
+              )}
+            </React.Fragment>
+          ))}
+        </svg>
+      </div>
+
+      {legendItems.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 font-body text-[0.611rem] font-bold text-vellum">
+          {legendItems.map((item) => (
+            <span key={item.label} className="inline-flex items-center gap-1.5">
+              {item.shape === 'dashed' ? (
+                <span
+                  className="inline-block h-0.5 w-4 border-t-2 border-dashed"
+                  style={{ borderColor: item.color }}
+                />
+              ) : item.shape === 'line' ? (
+                <span
+                  className="inline-block h-0.5 w-4 rounded-full"
+                  style={{ backgroundColor: item.color }}
+                />
+              ) : item.shape === 'text' ? (
+                <span
+                  className="inline-flex h-4 w-4 items-center justify-center rounded-sm border border-gold text-[0.556rem] font-black text-vellum"
+                  style={{ backgroundColor: item.color }}
+                >
+                  {item.text}
+                </span>
+              ) : (
+                <span
+                  className="inline-block h-3 w-3 rounded-[2px] border border-gold/80"
+                  style={{ backgroundColor: item.color }}
+                />
+              )}
+              <span>{item.label}</span>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

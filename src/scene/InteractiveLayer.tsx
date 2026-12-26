@@ -1,12 +1,14 @@
 import { Html, useGLTF } from '@react-three/drei';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { Anchor } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { TILE_HEIGHT } from '../engine/geometry.ts';
 import { getLegalActions } from '../engine/rules.ts';
 import type { GameAction, PlayerColor, ResourceType } from '../engine/types.ts';
 import { useGameStore } from '../store/gameStore.ts';
-import { BUILDING_BASE_SCALE, ROAD_BASE_SCALE } from './BoardScene.tsx';
+import { ResourceBadgeIcon } from '../ui/ResourceCardArt.tsx';
+import { BUILDING_BASE_SCALE, ROAD_BASE_SCALE, SHIP_BASE_SCALE } from './BoardScene.tsx';
 import {
   PLAYER_COLOR_HEX,
   RESOURCE_COLOR_HEX,
@@ -69,6 +71,9 @@ export function InteractiveLayer(): React.JSX.Element | null {
   const gameState = useGameStore((s) => s.gameState);
   const localPlayerId = useGameStore((s) => s.localPlayerId);
   const interactionMode = useGameStore((s) => s.interactionMode);
+  const selectedMoveShipEdgeId = useGameStore((s) => s.selectedMoveShipEdgeId);
+  const selectMoveShipSource = useGameStore((s) => s.selectMoveShipSource);
+  const setupEdgeChoice = useGameStore((s) => s.setupEdgeChoice);
   const floatingGains = useGameStore((s) => s.floatingGains);
   const dispatchHumanAction = useGameStore((s) => s.dispatchHumanAction);
 
@@ -78,7 +83,9 @@ export function InteractiveLayer(): React.JSX.Element | null {
   const { scene: settlementScene } = useGLTF('/models/settlement.glb');
   const { scene: cityScene } = useGLTF('/models/city.glb');
   const { scene: roadScene } = useGLTF('/models/road.glb');
+  const { scene: shipScene } = useGLTF('/models/ship.glb');
   const { scene: robberScene } = useGLTF('/models/robber.glb');
+  const { scene: pirateScene } = useGLTF('/models/pirate.glb');
 
   const activePlayer = gameState?.players[gameState.currentPlayerIndex] ?? null;
   const isHumanTurn =
@@ -101,6 +108,10 @@ export function InteractiveLayer(): React.JSX.Element | null {
     () => clonePlayerPiece(roadScene, humanColor, { ghost: true }),
     [roadScene, humanColor],
   );
+  const ghostShip = useMemo(
+    () => clonePlayerPiece(shipScene, humanColor, { ghost: true }),
+    [shipScene, humanColor],
+  );
   const ghostRobber = useMemo(() => {
     const ghostMat = getGhostMaterial(humanColor);
     return cloneModelWithMaterials(robberScene, {
@@ -109,14 +120,34 @@ export function InteractiveLayer(): React.JSX.Element | null {
       mapMaterial: () => ghostMat,
     });
   }, [robberScene, humanColor]);
+  const ghostPirate = useMemo(() => {
+    const ghostMat = getGhostMaterial(humanColor);
+    return cloneModelWithMaterials(pirateScene, {
+      castShadow: false,
+      receiveShadow: false,
+      mapMaterial: () => ghostMat,
+    });
+  }, [pirateScene, humanColor]);
 
   const legalTargets = useMemo(() => {
     const vertexActions = new Map<number, GameAction>();
     const edgeActions = new Map<number, GameAction>();
+    const shipEdgeActions = new Map<number, GameAction>();
+    const moveSourceEdgeIds = new Set<number>();
     const hexActions = new Map<number, GameAction>();
+    const pirateHexActions = new Map<number, GameAction>();
+    let pirateFrameAction: GameAction | null = null;
 
     if (!isHumanTurn || !gameState || interactionMode === 'idle') {
-      return { vertexActions, edgeActions, hexActions };
+      return {
+        vertexActions,
+        edgeActions,
+        shipEdgeActions,
+        moveSourceEdgeIds,
+        hexActions,
+        pirateHexActions,
+        pirateFrameAction,
+      };
     }
 
     const actions = getLegalActions(gameState);
@@ -128,18 +159,75 @@ export function InteractiveLayer(): React.JSX.Element | null {
         vertexActions.set(action.vertexId, action);
       } else if (interactionMode === 'build_city' && action.type === 'BUILD_CITY') {
         vertexActions.set(action.vertexId, action);
+      } else if (interactionMode === 'build_road' || interactionMode === 'road_building') {
+        const isSetupOrRb = gameState.phase === 'SETUP_ROAD' || gameState.phase === 'ROAD_BUILDING';
+        if (
+          (action.type === 'PLACE_SETUP_ROAD' || action.type === 'BUILD_ROAD') &&
+          (!isSetupOrRb || setupEdgeChoice !== 'ship')
+        ) {
+          edgeActions.set(action.edgeId, action);
+        } else if (
+          isSetupOrRb &&
+          setupEdgeChoice === 'ship' &&
+          (action.type === 'PLACE_SETUP_SHIP' || action.type === 'BUILD_SHIP')
+        ) {
+          shipEdgeActions.set(action.edgeId, action);
+        }
       } else if (
-        (interactionMode === 'build_road' || interactionMode === 'road_building') &&
-        (action.type === 'PLACE_SETUP_ROAD' || action.type === 'BUILD_ROAD')
+        interactionMode === 'build_ship' &&
+        (action.type === 'PLACE_SETUP_SHIP' || action.type === 'BUILD_SHIP')
       ) {
-        edgeActions.set(action.edgeId, action);
-      } else if (interactionMode === 'move_robber' && action.type === 'MOVE_ROBBER') {
-        hexActions.set(action.hexId, action);
+        shipEdgeActions.set(action.edgeId, action);
+      } else if (interactionMode === 'move_ship_select' && action.type === 'MOVE_SHIP') {
+        moveSourceEdgeIds.add(action.fromEdgeId);
+      } else if (
+        interactionMode === 'move_ship_target' &&
+        action.type === 'MOVE_SHIP' &&
+        action.fromEdgeId === selectedMoveShipEdgeId
+      ) {
+        shipEdgeActions.set(action.toEdgeId, action);
+      } else if (interactionMode === 'place_tribe_harbor' && action.type === 'PLACE_TRIBE_HARBOR') {
+        if (!vertexActions.has(action.vertexId)) {
+          vertexActions.set(action.vertexId, action);
+        }
+      } else if (interactionMode === 'move_robber') {
+        if (action.type === 'MOVE_ROBBER') {
+          hexActions.set(action.hexId, action);
+        } else if (action.type === 'MOVE_PIRATE') {
+          if (action.hexId === null) {
+            pirateFrameAction = action;
+          } else {
+            pirateHexActions.set(action.hexId, action);
+          }
+        }
       }
     }
 
-    return { vertexActions, edgeActions, hexActions };
-  }, [isHumanTurn, gameState, interactionMode]);
+    // Auto-fallback during setup/road building if chosen edge kind has 0 legal targets
+    if (
+      (interactionMode === 'build_road' || interactionMode === 'road_building') &&
+      edgeActions.size === 0 &&
+      shipEdgeActions.size === 0
+    ) {
+      for (const action of actions) {
+        if (action.type === 'PLACE_SETUP_ROAD' || action.type === 'BUILD_ROAD') {
+          edgeActions.set(action.edgeId, action);
+        } else if (action.type === 'PLACE_SETUP_SHIP' || action.type === 'BUILD_SHIP') {
+          shipEdgeActions.set(action.edgeId, action);
+        }
+      }
+    }
+
+    return {
+      vertexActions,
+      edgeActions,
+      shipEdgeActions,
+      moveSourceEdgeIds,
+      hexActions,
+      pirateHexActions,
+      pirateFrameAction,
+    };
+  }, [isHumanTurn, gameState, interactionMode, selectedMoveShipEdgeId, setupEdgeChoice]);
 
   useEffect(() => {
     setHovered(null);
@@ -204,11 +292,14 @@ export function InteractiveLayer(): React.JSX.Element | null {
           const facingY = Math.atan2(vertex.x, vertex.z);
           const ghostObj = interactionMode === 'build_city' ? ghostCity : ghostSettlement;
 
+          const isHarborSpot =
+            interactionMode === 'place_tribe_harbor' && action.type === 'PLACE_TRIBE_HARBOR';
+
           return (
             <group key={`v-spot-${vertexId}`} position={[vertex.x, TILE_HEIGHT, vertex.z]}>
               {/* Invisible comfortable hit volume */}
               <mesh
-                position={[0, 0.08, 0]}
+                position={[0, isHarborSpot ? 0.20 : 0.08, 0]}
                 onPointerOver={(e) => {
                   e.stopPropagation();
                   setHovered({ kind: 'vertex', id: vertexId });
@@ -221,16 +312,18 @@ export function InteractiveLayer(): React.JSX.Element | null {
                 }}
                 onClick={(e) => handleSelect(e, action)}
               >
-                <cylinderGeometry args={[0.21, 0.21, 0.18, 16]} />
+                <cylinderGeometry
+                  args={isHarborSpot ? [0.30, 0.30, 0.42, 16] : [0.21, 0.21, 0.18, 16]}
+                />
                 <meshBasicMaterial transparent opacity={0} depthWrite={false} />
               </mesh>
 
               {/* Subtle dark outer contrast ring so golden spot pops on pale sand/wheat */}
               <mesh
-                position={[0, 0.01, 0]}
+                position={[0, isHarborSpot ? 0.02 : 0.01, 0]}
                 rotation={[-Math.PI / 2, 0, 0]}
               >
-                <ringGeometry args={[0.19, 0.23, 28]} />
+                <ringGeometry args={isHarborSpot ? [0.32, 0.38, 32] : [0.19, 0.23, 28]} />
                 <meshBasicMaterial
                   color="#1E1510"
                   transparent
@@ -242,23 +335,57 @@ export function InteractiveLayer(): React.JSX.Element | null {
               {/* Glowing placement ring */}
               <mesh
                 name="spot-marker"
-                position={[0, 0.014, 0]}
+                position={[0, isHarborSpot ? 0.025 : 0.014, 0]}
                 rotation={[-Math.PI / 2, 0, 0]}
               >
-                <ringGeometry args={[0.13, 0.195, 28]} />
+                <ringGeometry args={isHarborSpot ? [0.24, 0.34, 32] : [0.13, 0.195, 28]} />
                 <meshStandardMaterial
-                  color={isHovered ? '#FFFDF0' : '#FFE680'}
-                  emissive={isHovered ? '#FFE694' : '#F5AE28'}
-                  emissiveIntensity={isHovered ? 1.3 : 0.88}
+                  color={isHarborSpot ? (isHovered ? '#FFE680' : '#67D8FF') : isHovered ? '#FFFDF0' : '#FFE680'}
+                  emissive={isHarborSpot ? (isHovered ? '#F5AE28' : '#2BA6D6') : isHovered ? '#FFE694' : '#F5AE28'}
+                  emissiveIntensity={isHovered ? 1.3 : 0.92}
                   transparent
-                  opacity={isHovered ? 0.98 : 0.88}
+                  opacity={isHovered ? 0.98 : 0.9}
                   roughness={0.28}
                   depthWrite={false}
                 />
               </mesh>
 
+              {/* Floating upright harbor placement badge above eligible coastal settlement */}
+              {isHarborSpot && (
+                <Html position={[0, 0.54, 0]} center zIndexRange={[15, 0]}>
+                  <button
+                    type="button"
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      setHovered(null);
+                      dispatchHumanAction(action);
+                    }}
+                    className={`pointer-events-auto flex cursor-pointer items-center gap-1 rounded-sm border-2 px-1.5 py-0.5 font-mono text-[0.62rem] font-bold shadow-md transition-transform hover:scale-110 ${
+                      isHovered
+                        ? 'border-gold-bright bg-forest text-gold-bright'
+                        : 'border-gold bg-vellum text-ink'
+                    }`}
+                  >
+                    {action.harborType === 'generic' ? (
+                      <>
+                        <Anchor className="h-3 w-3 shrink-0 text-player-blue" />
+                        <span>3:1</span>
+                      </>
+                    ) : (
+                      <>
+                        <ResourceBadgeIcon
+                          resource={action.harborType}
+                          className="h-3.5 w-3.5 rounded-[2px]"
+                        />
+                        <span>2:1</span>
+                      </>
+                    )}
+                  </button>
+                </Html>
+              )}
+
               {/* Translucent 3D ghost preview */}
-              {isHovered && (
+              {isHovered && !isHarborSpot && (
                 <group rotation={[0, facingY, 0]} scale={BUILDING_BASE_SCALE}>
                   <primitive object={ghostObj} />
                 </group>
@@ -357,6 +484,101 @@ export function InteractiveLayer(): React.JSX.Element | null {
           );
         })}
 
+        {/* Legal Seafarers ship build / move target edges */}
+        {Array.from(legalTargets.shipEdgeActions.entries()).map(([edgeId, action]) => {
+          const edge = board.edges[edgeId];
+          if (!edge) return null;
+          const isHovered = hovered?.kind === 'edge' && hovered.id === edgeId;
+
+          return (
+            <group
+              key={`sh-spot-${edgeId}`}
+              position={[edge.x, 0.086, edge.z]}
+              rotation={[0, -edge.angleRad, 0]}
+            >
+              <mesh
+                position={[0, 0.1, 0]}
+                onPointerOver={(e) => {
+                  e.stopPropagation();
+                  setHovered({ kind: 'edge', id: edgeId });
+                }}
+                onPointerOut={(e) => {
+                  e.stopPropagation();
+                  setHovered((curr) =>
+                    curr?.kind === 'edge' && curr.id === edgeId ? null : curr,
+                  );
+                }}
+                onClick={(e) => handleSelect(e, action)}
+              >
+                <boxGeometry args={[0.72, 0.24, 0.34]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+              <mesh name="spot-road-pad" position={[0, 0.022, 0]}>
+                <boxGeometry args={[0.62, 0.022, 0.18]} />
+                <meshStandardMaterial
+                  color={isHovered ? '#FAF1DE' : '#6FE3E0'}
+                  emissive={isHovered ? '#E8BE6B' : '#1E96A8'}
+                  emissiveIntensity={isHovered ? 1.7 : 1.15}
+                  roughness={0.22}
+                />
+              </mesh>
+              {isHovered && (
+                <group scale={SHIP_BASE_SCALE}>
+                  <primitive object={ghostShip} />
+                </group>
+              )}
+            </group>
+          );
+        })}
+
+        {/* Legal Seafarers ship move SOURCE edges */}
+        {Array.from(legalTargets.moveSourceEdgeIds.values()).map((edgeId) => {
+          const edge = board.edges[edgeId];
+          if (!edge) return null;
+          const isHovered = hovered?.kind === 'edge' && hovered.id === edgeId;
+
+          return (
+            <group
+              key={`sh-src-${edgeId}`}
+              position={[edge.x, 0.086, edge.z]}
+              rotation={[0, -edge.angleRad, 0]}
+            >
+              <mesh
+                position={[0, 0.16, 0]}
+                onPointerOver={(e) => {
+                  e.stopPropagation();
+                  setHovered({ kind: 'edge', id: edgeId });
+                }}
+                onPointerOut={(e) => {
+                  e.stopPropagation();
+                  setHovered((curr) =>
+                    curr?.kind === 'edge' && curr.id === edgeId ? null : curr,
+                  );
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setHovered(null);
+                  selectMoveShipSource(edgeId);
+                }}
+              >
+                <boxGeometry args={[0.74, 0.34, 0.36]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+              <mesh name="spot-marker" position={[0, 0.018, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                <ringGeometry args={[0.28, 0.36, 24]} />
+                <meshStandardMaterial
+                  color={isHovered ? '#FAF1DE' : '#FFE680'}
+                  emissive={isHovered ? '#E8BE6B' : '#32B3C4'}
+                  emissiveIntensity={isHovered ? 1.5 : 1.0}
+                  transparent
+                  opacity={0.9}
+                  depthWrite={false}
+                />
+              </mesh>
+            </group>
+          );
+        })}
+
         {/* Legal robber hex targets */}
         {Array.from(legalTargets.hexActions.entries()).map(([hexId, action]) => {
           const hex = board.hexes[hexId];
@@ -412,6 +634,101 @@ export function InteractiveLayer(): React.JSX.Element | null {
             </group>
           );
         })}
+
+        {/* Legal Seafarers pirate sea-hex targets */}
+        {Array.from(legalTargets.pirateHexActions.entries()).map(([hexId, action]) => {
+          const hex = board.hexes[hexId];
+          if (!hex) return null;
+          const isHovered = hovered?.kind === 'hex' && hovered.id === hexId;
+
+          return (
+            <group key={`ph-spot-${hexId}`} position={[hex.x, 0.086, hex.z]}>
+              <mesh
+                position={[0, 0.08, 0]}
+                onPointerOver={(e) => {
+                  e.stopPropagation();
+                  setHovered({ kind: 'hex', id: hexId });
+                }}
+                onPointerOut={(e) => {
+                  e.stopPropagation();
+                  setHovered((curr) =>
+                    curr?.kind === 'hex' && curr.id === hexId ? null : curr,
+                  );
+                }}
+                onClick={(e) => handleSelect(e, action)}
+              >
+                <cylinderGeometry args={[0.74, 0.74, 0.18, 6]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+
+              <mesh
+                name="spot-marker"
+                position={[0, 0.024, 0]}
+                rotation={[-Math.PI / 2, 0, 0]}
+              >
+                <ringGeometry args={[0.30, 0.39, 32]} />
+                <meshStandardMaterial
+                  color={isHovered ? '#FAF1DE' : '#6EDCE0'}
+                  emissive={isHovered ? '#1FA2B5' : '#146A7D'}
+                  emissiveIntensity={isHovered ? 1.25 : 0.78}
+                  transparent
+                  opacity={isHovered ? 0.94 : 0.76}
+                  roughness={0.35}
+                  depthWrite={false}
+                />
+              </mesh>
+
+              {isHovered && (
+                <group scale={1.15}>
+                  <primitive object={ghostPirate} />
+                </group>
+              )}
+            </group>
+          );
+        })}
+
+        {/* Legal Seafarers outer sea-frame anchor for parking Pirate (hexId: null) */}
+        {legalTargets.pirateFrameAction && (() => {
+          const anchor = board.pirateFrameAnchor ?? [-(board.hexes.length >= 49 ? 8.58 : board.hexes.length >= 42 ? 7.71 : 6.84), -4.8];
+          const isHovered = hovered?.kind === 'hex' && hovered.id === -1;
+          return (
+            <group position={[anchor[0], 0.086, anchor[1]]}>
+              <mesh
+                position={[0, 0.08, 0]}
+                onPointerOver={(e) => {
+                  e.stopPropagation();
+                  setHovered({ kind: 'hex', id: -1 });
+                }}
+                onPointerOut={(e) => {
+                  e.stopPropagation();
+                  setHovered((curr) =>
+                    curr?.kind === 'hex' && curr.id === -1 ? null : curr,
+                  );
+                }}
+                onClick={(e) => handleSelect(e, legalTargets.pirateFrameAction!)}
+              >
+                <cylinderGeometry args={[0.56, 0.56, 0.18, 24]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+              <mesh name="spot-marker" position={[0, 0.028, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                <ringGeometry args={[0.26, 0.36, 28]} />
+                <meshStandardMaterial
+                  color={isHovered ? '#FAF1DE' : '#6EDCE0'}
+                  emissive={isHovered ? '#1FA2B5' : '#146A7D'}
+                  emissiveIntensity={isHovered ? 1.25 : 0.85}
+                  transparent
+                  opacity={0.86}
+                  depthWrite={false}
+                />
+              </mesh>
+              {isHovered && (
+                <group scale={1.15}>
+                  <primitive object={ghostPirate} />
+                </group>
+              )}
+            </group>
+          );
+        })()}
       </group>
 
       {/* Floating +1 / +2 resource gain badges over rolled hexes */}

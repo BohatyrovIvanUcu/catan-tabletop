@@ -1,0 +1,7 @@
+# Turned bevelled medallion chit for bonus VP tokens & S6 cloth stacks (r = 0.215, h = 0.042)
+chit_rim = cyl(0.215, 0.042, segs=28, z0=0) | bevel(top_rim, 0.008, segs=1)
+  | cut(cyl(0.185, 0.02, z0=0.036, segs=28))
+  | mat("chit_rim", color=(0.76, 0.56, 0.24), metallic=0.35, roughness=0.40)
+
+chit_face = cyl(0.184, 0.037, segs=28, z0=0.001)
+  | mat("chit_face", color=(0.94, 0.89, 0.77), metallic=0.0, roughness=0.62)

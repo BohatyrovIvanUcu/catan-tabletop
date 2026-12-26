@@ -15,6 +15,7 @@ import { IncomingTradeBar } from './ui/IncomingTradeBar.tsx';
 import { MainMenu } from './ui/MainMenu.tsx';
 import { OnlineLobby } from './ui/OnlineLobby.tsx';
 import { RulesModal } from './ui/rules/RulesModal.tsx';
+import { SeafarersHud } from './ui/SeafarersHud.tsx';
 import { TopBar } from './ui/TopBar.tsx';
 import { TradeModal } from './ui/TradeModal.tsx';
 import { TurnOrderIntro } from './ui/TurnOrderIntro.tsx';
@@ -157,6 +158,9 @@ export function App(): React.JSX.Element {
       if (
         gameState?.phase === 'MAIN' &&
         (interactionMode === 'build_road' ||
+          interactionMode === 'build_ship' ||
+          interactionMode === 'move_ship_select' ||
+          interactionMode === 'move_ship_target' ||
           interactionMode === 'build_settlement' ||
           interactionMode === 'build_city')
       ) {
@@ -217,7 +221,10 @@ export function App(): React.JSX.Element {
             onOpenPauseMenu={() => setPauseMenuOpen(true)}
             onOpenRules={() => setRulesOpen(true)}
           />
-          <EventFeedAndCostCard />
+          <div className="pointer-events-none fixed right-3 top-[5.2rem] z-20 flex flex-col items-end gap-2 sm:right-4 sm:top-[5.5rem]">
+            <SeafarersHud />
+            <EventFeedAndCostCard />
+          </div>
           <HandAndActions
             onOpenYearOfPlenty={() => setActiveDevModal('year_of_plenty')}
             onOpenMonopoly={() => setActiveDevModal('monopoly')}

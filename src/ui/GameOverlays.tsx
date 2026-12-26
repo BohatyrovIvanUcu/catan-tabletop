@@ -15,13 +15,15 @@ import {
   Plus,
   RotateCcw,
   Settings,
+  Shield,
+  Swords,
   Trophy,
   Users,
   X,
 } from 'lucide-react';
 import {
+  getLegalActions,
   getPlayerResourceCount,
-  getRobberStealVictims,
   getTotalResourceCount,
   getTotalVP,
 } from '../engine/rules.ts';
@@ -87,6 +89,8 @@ export function GameOverlays({
   const locale = useGameStore((s) => s.locale);
   const stealNotice = useGameStore((s) => s.stealNotice);
   const monopolyNotice = useGameStore((s) => s.monopolyNotice);
+  const pirateRaidNotice = useGameStore((s) => s.pirateRaidNotice);
+  const goldPickModalDelayed = useGameStore((s) => s.goldPickModalDelayed);
   const dispatchHumanAction = useGameStore((s) => s.dispatchHumanAction);
   const startNewGame = useGameStore((s) => s.startNewGame);
   const returnToMenu = useGameStore((s) => s.returnToMenu);
@@ -95,6 +99,7 @@ export function GameOverlays({
   const leaveOnlineRoom = useGameStore((s) => s.leaveOnlineRoom);
 
   const [discardBundle, setDiscardBundle] = useState<ResourceBundle>(createZeroBundle);
+  const [goldBundle, setGoldBundle] = useState<ResourceBundle>(createZeroBundle);
   const [yopSelected, setYopSelected] = useState<ResourceType[]>([]);
   const [monopolyResource, setMonopolyResource] = useState<ResourceType>('lumber');
   const [pauseCostsOpen, setPauseCostsOpen] = useState(false);
@@ -106,6 +111,7 @@ export function GameOverlays({
 
   useEffect(() => {
     setDiscardBundle(createZeroBundle());
+    setGoldBundle(createZeroBundle());
   }, [gameState?.phase, gameState?.turnNumber]);
 
   useEffect(() => {
@@ -137,10 +143,32 @@ export function GameOverlays({
       gameState.players[gameState.currentPlayerIndex]?.id === human.id,
   );
 
-  const stealVictims = useMemo(() => {
-    if (!gameState || !human || !humanStealActive) return [];
-    return getRobberStealVictims(gameState, human.id, gameState.robberHexId);
+  const humanGoldPickNeeded =
+    gameState && human && gameState.phase === 'GOLD_PICK'
+      ? (gameState.pendingGoldPicks?.[human.id] ?? 0)
+      : 0;
+  const waitingForGoldPick =
+    Boolean(gameState && gameState.phase === 'GOLD_PICK' && humanGoldPickNeeded <= 0);
+
+  const stealActionsByVictim = useMemo(() => {
+    const map = new Map<number, Array<'resource' | 'cloth'>>();
+    if (!gameState || !human || !humanStealActive) return map;
+    const actions = getLegalActions(gameState);
+    for (const a of actions) {
+      if (a.type === 'STEAL_CARD') {
+        const list = map.get(a.victimId) ?? [];
+        const kind = a.stealKind ?? 'resource';
+        if (!list.includes(kind)) list.push(kind);
+        map.set(a.victimId, list);
+      }
+    }
+    return map;
   }, [gameState, human, humanStealActive]);
+
+  const stealVictims = useMemo(
+    () => Array.from(stealActionsByVictim.keys()),
+    [stealActionsByVictim],
+  );
 
   if (!gameState || !human) return null;
 
@@ -339,8 +367,9 @@ export function GameOverlays({
           </div>
         ))}
 
-      {/* Animated Toast Banners (Steal & Monopoly) */}
-      {!isGameOver && (stealNotice !== null || monopolyNotice !== null) && (
+      {/* Animated Toast Banners (Steal, Monopoly & Pirate Fleet Raid) */}
+      {!isGameOver &&
+        (stealNotice !== null || monopolyNotice !== null || pirateRaidNotice !== null) && (
         <div className="pointer-events-none fixed left-1/2 top-24 z-30 flex -translate-x-1/2 flex-col items-center gap-2">
           {stealNotice !== null && (() => {
             const otherPlayerId = stealNotice.isHumanThief
@@ -477,6 +506,267 @@ export function GameOverlays({
               </div>
             );
           })()}
+
+          {pirateRaidNotice !== null && (() => {
+            const isLoss = pirateRaidNotice.outcome === 'loss';
+            const isWin = pirateRaidNotice.outcome === 'win';
+            const lostEntries = RESOURCE_TYPES.flatMap((res) => {
+              const count = pirateRaidNotice.lostResources?.[res] ?? 0;
+              return count > 0 ? [{ res, count }] : [];
+            });
+            const lostSummary = lostEntries
+              .map(({ res, count }) => `${count} ${t(`resource.${res}`)}`)
+              .join(', ');
+            const previewRes = lostEntries[0]?.res ?? null;
+
+            const titleText = isLoss
+              ? t('pirateRaid.lossTitle')
+              : isWin
+                ? t('pirateRaid.winTitle')
+                : t('pirateRaid.tieTitle');
+            const detailText = isLoss
+              ? lostSummary
+                ? t('pirateRaid.lostCards', { resources: lostSummary })
+                : pirateRaidNotice.lostCount > 0
+                  ? `−${pirateRaidNotice.lostCount}`
+                  : t('pirateRaid.lostNone')
+              : isWin
+                ? t('pirateRaid.winReward')
+                : t('pirateRaid.tieSafe');
+            const strengthText = t('pirateRaid.strengthCompare', {
+              player: pirateRaidNotice.playerStrength,
+              pirate: pirateRaidNotice.pirateStrength,
+            });
+
+            return (
+              <div
+                key={`pirate-raid-${pirateRaidNotice.id}`}
+                role="status"
+                aria-live="polite"
+              >
+                <ArtisanPanel
+                  activeRing={isWin}
+                  outerClassName="animate-steal-ping"
+                  innerClassName="flex items-center gap-3.5 px-3.5 py-2.5"
+                >
+                  {isLoss && previewRes ? (
+                    <div className="relative flex h-14 w-12 shrink-0 items-center">
+                      <div className="h-14 w-11 -rotate-3 overflow-hidden rounded-sm border-2 border-gold shadow-lg">
+                        <ResourceCardFace resource={previewRes} className="h-full w-full" />
+                      </div>
+                      {lostEntries.length > 1 && (
+                        <span className="absolute -bottom-1 -right-1 rounded-sm border border-gold-bright/70 bg-forest px-1 py-[1px] font-mono text-[0.528rem] font-bold text-gold-bright tabular-nums">
+                          +{lostEntries.length - 1}
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <div
+                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-sm border-2 ${
+                        isLoss
+                          ? 'border-gold-bright/70 bg-crimson text-vellum'
+                          : isWin
+                            ? 'border-gold-bright bg-forest text-gold-bright'
+                            : 'border-gold/60 bg-vellum-deep text-ink'
+                      }`}
+                    >
+                      {isWin ? (
+                        <Shield className="h-6 w-6" />
+                      ) : (
+                        <Swords className="h-6 w-6" />
+                      )}
+                    </div>
+                  )}
+
+                  <div className="min-w-0 pr-1">
+                    <div className="flex items-center gap-1.5">
+                      {isLoss && pirateRaidNotice.lostCount > 0 && (
+                        <span className="rounded-sm border border-gold-bright/70 bg-crimson px-1.5 py-0.5 font-mono text-label-sm font-bold text-vellum tabular-nums">
+                          −{pirateRaidNotice.lostCount}
+                        </span>
+                      )}
+                      {isWin && (
+                        <span className="rounded-sm border border-gold/60 bg-forest px-1.5 py-0.5 font-mono text-label-sm font-bold text-gold-bright tabular-nums">
+                          +1
+                        </span>
+                      )}
+                      <span className="font-headline text-title-md font-bold text-ink">
+                        {titleText}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 font-body text-[0.611rem] font-bold text-ink-soft">
+                      {detailText}
+                    </div>
+                    <div className="mt-0.5 font-mono text-[0.556rem] font-semibold text-ink-soft/85 tabular-nums">
+                      {strengthText}
+                    </div>
+                  </div>
+                </ArtisanPanel>
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {/* GOLD_PICK Modal (Seafarers parallel resource picker) */}
+      {humanGoldPickNeeded > 0 && !goldPickModalDelayed && (() => {
+        const requiredPick = Math.min(humanGoldPickNeeded, totalBank);
+        const picked = getTotalResourceCount(goldBundle);
+        const remaining = requiredPick - picked;
+        const canConfirm = picked === requiredPick;
+        const isSinglePick = requiredPick === 1;
+        return (
+          <div className="fixed inset-0 z-40 flex items-center justify-center bg-walnut/65 p-4 backdrop-blur-[2px]">
+            <ArtisanPanel
+              as="section"
+              aria-label={t('goldPick.title')}
+              outerClassName="animate-soft-in w-full max-w-xl"
+              innerClassName="artisan-scroll max-h-[88vh] overflow-y-auto p-5 sm:p-6"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-headline text-headline-md font-bold text-ink">
+                    {t('goldPick.title')}
+                  </h2>
+                  <p className="mt-1 font-body text-label-sm text-ink-soft">
+                    {t('goldPick.prompt', { count: requiredPick })}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-sm border border-gold/60 bg-forest px-2.5 py-1 font-mono text-label-sm font-bold text-gold-bright tabular-nums">
+                  {picked}/{requiredPick}
+                </span>
+              </div>
+              <GoldDivider className="my-3.5" />
+              <div className="grid grid-cols-5 gap-2.5">
+                {RESOURCE_TYPES.map((r) => {
+                  const meta = RESOURCE_CARD_META[r];
+                  const bankLeft = gameState.bank[r] ?? 0;
+                  const count = goldBundle[r];
+                  const selected = count > 0;
+                  const canAdd = remaining > 0 && count < bankLeft;
+                  const outOfStock = bankLeft <= 0;
+
+                  if (isSinglePick) {
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        disabled={outOfStock}
+                        aria-pressed={selected}
+                        onClick={() =>
+                          setGoldBundle({ ...createZeroBundle(), [r]: 1 })
+                        }
+                        className={`relative flex flex-col items-center rounded-sm border-2 p-2.5 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson ${
+                          outOfStock
+                            ? 'cursor-not-allowed border-gold/30 bg-vellum-deep/45 opacity-45'
+                            : selected
+                              ? 'bevel-vellum cursor-pointer border-forest bg-vellum ring-1 ring-forest/45'
+                              : 'cursor-pointer border-gold/55 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'
+                        }`}
+                      >
+                        <div className="h-20 w-14 overflow-hidden rounded-sm border border-ink/50 shadow-xs sm:h-24 sm:w-16">
+                          <ResourceCardFace resource={r} className="h-full w-full" />
+                        </div>
+                        <span className="mt-2 truncate font-headline text-[0.76rem] font-bold text-ink">
+                          {t(meta.labelKey)}
+                        </span>
+                        <span className="font-mono text-[0.556rem] font-bold text-ink-soft tabular-nums">
+                          {t('hud.bank')}: {bankLeft}
+                        </span>
+                      </button>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={r}
+                      className={`relative flex flex-col items-center rounded-sm border-2 p-2.5 transition-all ${
+                        outOfStock
+                          ? 'border-gold/30 bg-vellum-deep/45 opacity-45'
+                          : selected
+                            ? 'bevel-vellum border-forest bg-vellum ring-1 ring-forest/45'
+                            : 'border-gold/55 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'
+                      }`}
+                    >
+                      {count > 0 && (
+                        <span className="absolute right-1.5 top-1.5 rounded-sm border border-gold/60 bg-forest px-1.5 py-0.5 font-mono text-[0.556rem] font-bold leading-none text-gold-bright tabular-nums shadow-xs">
+                          ×{count}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        disabled={!canAdd}
+                        onClick={() =>
+                          setGoldBundle((b) => ({ ...b, [r]: b[r] + 1 }))
+                        }
+                        className="flex w-full cursor-pointer flex-col items-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson disabled:cursor-not-allowed"
+                      >
+                        <div className="h-20 w-14 overflow-hidden rounded-sm border border-ink/50 shadow-xs sm:h-24 sm:w-16">
+                          <ResourceCardFace resource={r} className="h-full w-full" />
+                        </div>
+                        <span className="mt-2 truncate font-headline text-[0.76rem] font-bold text-ink">
+                          {t(meta.labelKey)}
+                        </span>
+                        <span className="font-mono text-[0.556rem] font-bold text-ink-soft tabular-nums">
+                          {t('hud.bank')}: {bankLeft}
+                        </span>
+                      </button>
+                      <div className="mt-2 flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={count <= 0}
+                          onClick={() =>
+                            setGoldBundle((b) => ({ ...b, [r]: Math.max(0, b[r] - 1) }))
+                          }
+                          aria-label={`- ${t(meta.labelKey)}`}
+                          className="artisan-btn-vellum flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <Minus className="h-3 w-3" />
+                        </button>
+                        <span className="w-5 text-center font-mono text-label-sm font-bold text-ink tabular-nums">
+                          {count}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={!canAdd}
+                          onClick={() =>
+                            setGoldBundle((b) => ({ ...b, [r]: b[r] + 1 }))
+                          }
+                          aria-label={`+ ${t(meta.labelKey)}`}
+                          className="artisan-btn-vellum flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                disabled={!canConfirm}
+                onClick={() => {
+                  dispatchHumanAction({
+                    type: 'PICK_GOLD_RESOURCES',
+                    playerId: human.id,
+                    resources: { ...goldBundle },
+                  });
+                  setGoldBundle(createZeroBundle());
+                }}
+                className="artisan-btn-forest mt-4 w-full cursor-pointer rounded-sm py-2.5 font-headline text-title-md font-bold focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {t('goldPick.confirm')} ({picked}/{requiredPick})
+              </button>
+            </ArtisanPanel>
+          </div>
+        );
+      })()}
+
+      {waitingForGoldPick && (
+        <div className="pointer-events-none fixed left-1/2 top-[5.4rem] z-30 -translate-x-1/2 px-3">
+          <ArtisanPanel innerClassName="px-3.5 py-2 font-body text-label-sm font-bold text-ink">
+            {t('goldPick.waiting')}
+          </ArtisanPanel>
         </div>
       )}
 
@@ -655,12 +945,67 @@ export function GameOverlays({
               {stealVictims.map((vid) => {
                 const victim = gameState.players[vid];
                 const cardsCount = getPlayerResourceCount(victim);
+                const kinds = stealActionsByVictim.get(vid) ?? ['resource'];
+                const hasClothChoice = kinds.includes('cloth') && kinds.includes('resource');
+                if (hasClothChoice) {
+                  return (
+                    <div
+                      key={vid}
+                      className="rounded-sm border border-gold/60 bg-vellum-deep/75 p-2.5"
+                    >
+                      <div className="mb-2 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <HeraldicShield color={victim.color} className="h-5 w-4.5" />
+                          <span className="font-headline text-title-md font-bold text-ink">
+                            {getPlayerDisplayName(victim, locale, localPlayerId, gameMode)}
+                          </span>
+                        </div>
+                        <span className="font-mono text-label-sm font-bold text-ink-soft tabular-nums">
+                          {t('steal.cardsInHand', { count: cardsCount })}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            dispatchHumanAction({
+                              type: 'STEAL_CARD',
+                              victimId: vid,
+                              stealKind: 'resource',
+                            })
+                          }
+                          className="artisan-btn-vellum cursor-pointer rounded-sm px-2 py-1.5 font-headline text-[0.72rem] font-bold"
+                        >
+                          {t('steal.resourceLabel')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            dispatchHumanAction({
+                              type: 'STEAL_CARD',
+                              victimId: vid,
+                              stealKind: 'cloth',
+                            })
+                          }
+                          className="artisan-btn-forest cursor-pointer rounded-sm px-2 py-1.5 font-headline text-[0.72rem] font-bold"
+                        >
+                          {t('steal.clothLabel')}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
+                const onlyKind = kinds[0] ?? 'resource';
                 return (
                   <button
                     key={vid}
                     type="button"
                     onClick={() =>
-                      dispatchHumanAction({ type: 'STEAL_CARD', victimId: vid })
+                      dispatchHumanAction({
+                        type: 'STEAL_CARD',
+                        victimId: vid,
+                        ...(onlyKind === 'cloth' ? { stealKind: 'cloth' as const } : {}),
+                      })
                     }
                     className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-between rounded-sm px-3.5 py-2.5 text-left"
                   >
@@ -671,7 +1016,9 @@ export function GameOverlays({
                       </span>
                     </div>
                     <span className="font-mono text-label-sm font-bold text-ink-soft tabular-nums">
-                      {t('steal.cardsInHand', { count: cardsCount })}
+                      {onlyKind === 'cloth'
+                        ? t('steal.clothLabel')
+                        : t('steal.cardsInHand', { count: cardsCount })}
                     </span>
                   </button>
                 );
@@ -992,6 +1339,11 @@ export function GameOverlays({
                         {(
                           [
                             { id: 'road', titleKey: 'piece.road', costKey: 'costs.road' },
+                            ...(gameState.board.boardMode === 'seafarers'
+                              ? ([
+                                  { id: 'ship', titleKey: 'piece.ship', costKey: 'costs.ship' },
+                                ] as const)
+                              : ([] as const)),
                             {
                               id: 'settlement',
                               titleKey: 'piece.settlement',

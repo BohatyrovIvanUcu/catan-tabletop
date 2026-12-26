@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Castle, Home, Route, Sparkles, X } from 'lucide-react';
+import { Castle, Home, Landmark, Route, Sailboat, Sparkles, X } from 'lucide-react';
 import { BUILDING_COSTS, RESOURCE_TYPES, type ResourceType } from '../engine/types.ts';
 import { ArtisanPanel } from './ArtisanPrimitives.tsx';
 import { RESOURCE_VISUAL_THEMES, ResourceEmblemSvg } from './ResourceCardArt.tsx';
 
-export type RadialBuildOptionId = 'road' | 'settlement' | 'city' | 'dev_card';
+export type RadialBuildOptionId = 'road' | 'ship' | 'settlement' | 'city' | 'wonder' | 'dev_card';
 
 export interface RadialBuildItem {
   id: RadialBuildOptionId;
   label: string;
   costText: string;
   costNode?: React.ReactNode;
+  costDots?: ResourceType[];
+  actionBadge?: string;
   limitBadge?: string;
   limitHint?: string;
   available: boolean;
@@ -20,33 +22,43 @@ export interface RadialBuildItem {
 
 interface BuildRadialMenuProps {
   open: boolean;
-  items: Record<RadialBuildOptionId, RadialBuildItem>;
+  items: Partial<Record<RadialBuildOptionId, RadialBuildItem>> &
+    Record<'road' | 'settlement' | 'city' | 'dev_card', RadialBuildItem>;
   closeLabel: string;
   onClose: () => void;
 }
 
-const CX = 136;
-const CY = 136;
-const R_OUT = 124;
-const R_IN = 42;
-const GAP_DEG = 3.2;
+const SIZE = 344;
+const CX = 172;
+const CY = 172;
+const R_OUT = 160;
+const R_IN = 44;
+const HALF_GAP = 2.6;
 
 /**
- * Computes an SVG annular sector path from startDeg to endDeg (0° = East, -90° = North).
+ * Computes an SVG annular sector path with exact parallel straight-channel gaps
+ * of constant width (2 * HALF_GAP) from inner ring to outer bezel.
  */
 function describeWedge(startDeg: number, endDeg: number): string {
-  const s = ((startDeg + GAP_DEG / 2) * Math.PI) / 180;
-  const e = ((endDeg - GAP_DEG / 2) * Math.PI) / 180;
+  const startRad = (startDeg * Math.PI) / 180;
+  const endRad = (endDeg * Math.PI) / 180;
+  const dOut = Math.asin(HALF_GAP / R_OUT);
+  const dIn = Math.asin(HALF_GAP / R_IN);
 
-  const ox1 = CX + R_OUT * Math.cos(s);
-  const oy1 = CY + R_OUT * Math.sin(s);
-  const ox2 = CX + R_OUT * Math.cos(e);
-  const oy2 = CY + R_OUT * Math.sin(e);
+  const sOut = startRad + dOut;
+  const eOut = endRad - dOut;
+  const sIn = startRad + dIn;
+  const eIn = endRad - dIn;
 
-  const ix2 = CX + R_IN * Math.cos(e);
-  const iy2 = CY + R_IN * Math.sin(e);
-  const ix1 = CX + R_IN * Math.cos(s);
-  const iy1 = CY + R_IN * Math.sin(s);
+  const ox1 = CX + R_OUT * Math.cos(sOut);
+  const oy1 = CY + R_OUT * Math.sin(sOut);
+  const ox2 = CX + R_OUT * Math.cos(eOut);
+  const oy2 = CY + R_OUT * Math.sin(eOut);
+
+  const ix2 = CX + R_IN * Math.cos(eIn);
+  const iy2 = CY + R_IN * Math.sin(eIn);
+  const ix1 = CX + R_IN * Math.cos(sIn);
+  const iy1 = CY + R_IN * Math.sin(sIn);
 
   return [
     `M ${ox1.toFixed(2)} ${oy1.toFixed(2)}`,
@@ -67,13 +79,13 @@ interface SectorLayout {
   hoverDy: number;
 }
 
-const SECTORS: readonly SectorLayout[] = [
+const SECTORS_4: readonly SectorLayout[] = [
   {
     id: 'settlement',
     startDeg: -135,
     endDeg: -45,
     labelX: CX,
-    labelY: CY - 82,
+    labelY: CY - 104,
     hoverDx: 0,
     hoverDy: -4,
   },
@@ -81,7 +93,7 @@ const SECTORS: readonly SectorLayout[] = [
     id: 'city',
     startDeg: -45,
     endDeg: 45,
-    labelX: CX + 79,
+    labelX: CX + 102,
     labelY: CY,
     hoverDx: 4,
     hoverDy: 0,
@@ -91,7 +103,7 @@ const SECTORS: readonly SectorLayout[] = [
     startDeg: 45,
     endDeg: 135,
     labelX: CX,
-    labelY: CY + 82,
+    labelY: CY + 104,
     hoverDx: 0,
     hoverDy: 4,
   },
@@ -99,15 +111,51 @@ const SECTORS: readonly SectorLayout[] = [
     id: 'road',
     startDeg: 135,
     endDeg: 225,
-    labelX: CX - 79,
+    labelX: CX - 102,
     labelY: CY,
     hoverDx: -4,
     hoverDy: 0,
   },
 ] as const;
 
-function getCostDots(id: RadialBuildOptionId): ResourceType[] {
-  const bundle = BUILDING_COSTS[id];
+const SECTORS_5: readonly SectorLayout[] = (
+  ['settlement', 'city', 'dev_card', 'ship', 'road'] as const
+).map((id, idx) => {
+  const startDeg = -126 + idx * 72;
+  const endDeg = startDeg + 72;
+  const midRad = (((startDeg + endDeg) / 2) * Math.PI) / 180;
+  return {
+    id,
+    startDeg,
+    endDeg,
+    labelX: CX + 106 * Math.cos(midRad),
+    labelY: CY + 106 * Math.sin(midRad),
+    hoverDx: Math.round(4 * Math.cos(midRad)),
+    hoverDy: Math.round(4 * Math.sin(midRad)),
+  };
+});
+
+const SECTORS_6: readonly SectorLayout[] = (
+  ['settlement', 'city', 'wonder', 'dev_card', 'ship', 'road'] as const
+).map((id, idx) => {
+  const startDeg = -120 + idx * 60;
+  const endDeg = startDeg + 60;
+  const midRad = (((startDeg + endDeg) / 2) * Math.PI) / 180;
+  return {
+    id,
+    startDeg,
+    endDeg,
+    labelX: CX + 110 * Math.cos(midRad),
+    labelY: CY + 110 * Math.sin(midRad),
+    hoverDx: Math.round(4 * Math.cos(midRad)),
+    hoverDy: Math.round(4 * Math.sin(midRad)),
+  };
+});
+
+function getCostDots(item: RadialBuildItem): ResourceType[] {
+  if (item.costDots) return item.costDots;
+  if (item.id === 'wonder') return [];
+  const bundle = BUILDING_COSTS[item.id];
   const dots: ResourceType[] = [];
   for (const res of RESOURCE_TYPES) {
     for (let i = 0; i < bundle[res]; i++) {
@@ -127,10 +175,14 @@ function SectorIcon({
   switch (id) {
     case 'road':
       return <Route className={className} />;
+    case 'ship':
+      return <Sailboat className={className} />;
     case 'settlement':
       return <Home className={className} />;
     case 'city':
       return <Castle className={className} />;
+    case 'wonder':
+      return <Landmark className={className} />;
     case 'dev_card':
       return <Sparkles className={className} />;
   }
@@ -161,7 +213,9 @@ export function BuildRadialMenu({
 
   if (!open) return null;
 
-  const hoveredItem = hoveredId ? items[hoveredId] : null;
+  const sectors = items.wonder ? SECTORS_6 : items.ship ? SECTORS_5 : SECTORS_4;
+  const isSixSlice = sectors.length === 6;
+  const hoveredItem = hoveredId ? items[hoveredId] ?? null : null;
 
   return (
     <>
@@ -200,10 +254,14 @@ export function BuildRadialMenu({
           )}
         </div>
 
-        <div className="relative h-[16.9rem] w-[16.9rem] select-none drop-shadow-[0_14px_26px_rgba(18,12,8,0.48)]">
+        <div
+          className={`relative select-none drop-shadow-[0_14px_26px_rgba(18,12,8,0.48)] ${
+            isSixSlice ? 'h-[21.4rem] w-[21.4rem]' : 'h-[20.4rem] w-[20.4rem]'
+          }`}
+        >
           {/* Interactive SVG radial sectors */}
           <svg
-            viewBox="0 0 272 272"
+            viewBox={`0 0 ${SIZE} ${SIZE}`}
             className="h-full w-full overflow-visible"
           >
             {/* Outer dark forest bezel with antique gold rim */}
@@ -226,8 +284,8 @@ export function BuildRadialMenu({
               strokeWidth="1"
             />
 
-            {SECTORS.map((sec) => {
-              const item = items[sec.id];
+            {sectors.map((sec) => {
+              const item = items[sec.id]!;
               const isHovered = hoveredId === sec.id;
               const isInteractive = item.available || item.active;
               const pathD = describeWedge(sec.startDeg, sec.endDeg);
@@ -281,11 +339,11 @@ export function BuildRadialMenu({
           </svg>
 
           {/* Crisp HTML icon + Cormorant Garamond label + resource emblem cost badges */}
-          {SECTORS.map((sec) => {
-            const item = items[sec.id];
+          {sectors.map((sec) => {
+            const item = items[sec.id]!;
             const isHovered = hoveredId === sec.id;
             const isInteractive = item.available || item.active;
-            const costDots = getCostDots(sec.id);
+            const costDots = getCostDots(item);
             const tx = isInteractive && isHovered ? sec.hoverDx : 0;
             const ty = isInteractive && isHovered ? sec.hoverDy : 0;
 
@@ -293,12 +351,14 @@ export function BuildRadialMenu({
               <div
                 key={sec.id}
                 style={{
-                  left: `${(sec.labelX / 272) * 100}%`,
-                  top: `${(sec.labelY / 272) * 100}%`,
+                  left: `${(sec.labelX / SIZE) * 100}%`,
+                  top: `${(sec.labelY / SIZE) * 100}%`,
                   transform: `translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px))`,
                   transition: 'transform 140ms ease-out',
                 }}
-                className={`pointer-events-none absolute flex w-[5.2rem] flex-col items-center text-center ${
+                className={`pointer-events-none absolute flex flex-col items-center text-center ${
+                  isSixSlice ? 'w-[5.2rem]' : 'w-[6.2rem]'
+                } ${
                   item.active
                     ? 'text-vellum'
                     : item.available
@@ -308,31 +368,47 @@ export function BuildRadialMenu({
               >
                 <SectorIcon
                   id={sec.id}
-                  className={`h-5 w-5 ${
+                  className={`${isSixSlice ? 'h-4.5 w-4.5' : 'h-5.5 w-5.5'} ${
                     item.active
                       ? 'text-gold-bright'
                       : item.available
                         ? sec.id === 'dev_card'
                           ? 'text-crimson'
-                          : 'text-forest'
+                          : sec.id === 'wonder'
+                            ? 'text-gold'
+                            : 'text-forest'
                         : 'text-ink-soft/65'
                   }`}
                 />
-                <span className="mt-1 w-full truncate font-headline text-[0.722rem] font-bold leading-tight tracking-tight">
+                <span
+                  className={`mt-1 w-full truncate font-headline font-bold leading-tight tracking-tight ${
+                    isSixSlice ? 'text-[0.69rem]' : 'text-[0.76rem]'
+                  }`}
+                >
                   {item.label}
                 </span>
                 {item.limitBadge && !item.active ? (
                   <span className="mt-1 rounded-sm border border-crimson/55 bg-crimson/14 px-1.5 py-[1px] font-body text-[0.556rem] font-extrabold leading-tight tracking-[0.03em] text-crimson uppercase">
                     {item.limitBadge}
                   </span>
+                ) : item.actionBadge && costDots.length === 0 ? (
+                  <span className="mt-1 rounded-sm border border-gold bg-forest px-1.5 py-[1px] font-body text-[0.556rem] font-extrabold leading-tight tracking-[0.03em] text-gold-bright uppercase">
+                    {item.actionBadge}
+                  </span>
                 ) : (
-                  <div className="mt-1 flex items-center justify-center gap-[0.1rem]">
+                  <div
+                    className={`mt-1 flex items-center justify-center ${
+                      isSixSlice ? 'gap-[0.1rem]' : 'gap-[0.14rem]'
+                    }`}
+                  >
                     {costDots.map((res, idx) => {
                       const theme = RESOURCE_VISUAL_THEMES[res];
                       return (
                         <span
                           key={`${res}-${idx}`}
-                          className={`inline-flex h-[0.86rem] w-[0.86rem] shrink-0 items-center justify-center overflow-hidden rounded-[2px] border shadow-2xs ${
+                          className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[2px] border shadow-2xs ${
+                            isSixSlice ? 'h-[0.76rem] w-[0.76rem]' : 'h-[0.9rem] w-[0.9rem]'
+                          } ${
                             item.active
                               ? 'border-gold-bright/90'
                               : item.available
@@ -362,7 +438,7 @@ export function BuildRadialMenu({
             }}
             aria-label={closeLabel}
             title={closeLabel}
-            className="bg-forest-tapestry bevel-gold absolute left-1/2 top-1/2 flex h-[4.33rem] w-[4.33rem] -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-gold text-vellum transition-all hover:scale-105 hover:border-gold-bright hover:text-gold-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
+            className="bg-forest-tapestry bevel-gold absolute left-1/2 top-1/2 flex h-[4.65rem] w-[4.65rem] -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-gold text-vellum transition-all hover:scale-105 hover:border-gold-bright hover:text-gold-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
           >
             <X className="h-5 w-5" />
           </button>

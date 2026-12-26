@@ -1,0 +1,4 @@
+# Pointy-top ocean hex matching sea_frame water height (z = 0..0.086)
+# Slight +0.0005 overlap removes dark hairline seams between adjacent ocean tiles
+sea_water = cyl(1.0005, 0.086, segs=6, z0=0) | rot(0, 0, 30)
+  | mat("sea_water", color=(0.11, 0.44, 0.66), metallic=0.04, roughness=0.22)

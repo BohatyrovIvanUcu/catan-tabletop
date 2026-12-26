@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
 import type { PlayerColor, ResourceType } from '../engine/types.ts';
 import type { I18nKey } from '../i18n/index.ts';
 
@@ -333,6 +334,306 @@ export function GoldDivider({
       <span className="h-2 w-2 rotate-45 border border-gold bg-gold-bright/70 shadow-xs" />
       <span className="h-px flex-1 bg-gradient-to-l from-transparent via-gold/75 to-gold" />
     </div>
+  );
+}
+
+export interface ArtisanSelectOption<T extends string> {
+  value: T;
+  label: string;
+  badge?: string;
+}
+
+interface ArtisanSelectProps<T extends string> {
+  id?: string;
+  ariaLabel?: string;
+  value: T;
+  options: readonly ArtisanSelectOption<T>[];
+  onChange: (value: T) => void;
+  className?: string;
+}
+
+/**
+ * Custom Cozy Artisan dropdown replacing native `<select>` for identical appearance
+ * across all browsers and WebViews, with full ARIA combobox/listbox keyboard navigation.
+ */
+export function ArtisanSelect<T extends string>({
+  id,
+  ariaLabel,
+  value,
+  options,
+  onChange,
+  className = '',
+}: ArtisanSelectProps<T>): React.JSX.Element {
+  const autoId = useId();
+  const controlId = id ?? autoId;
+  const listboxId = `${controlId}-listbox`;
+
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(() =>
+    Math.max(
+      0,
+      options.findIndex((opt) => opt.value === value),
+    ),
+  );
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+
+  const selectedOption = options.find((opt) => opt.value === value) ?? options[0];
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const idx = Math.max(
+      0,
+      optionsRef.current.findIndex((opt) => opt.value === value),
+    );
+    setActiveIndex(idx);
+    requestAnimationFrame(() => {
+      optionRefs.current[idx]?.scrollIntoView({ block: 'nearest' });
+    });
+  }, [open, value]);
+
+  const commit = (nextValue: T) => {
+    onChange(nextValue);
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (options.length === 0) return;
+
+    if (!open) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setOpen(true);
+      }
+      return;
+    }
+
+    switch (e.key) {
+      case 'ArrowDown':
+        e.preventDefault();
+        setActiveIndex((prev) => {
+          const next = (prev + 1) % options.length;
+          optionRefs.current[next]?.scrollIntoView({ block: 'nearest' });
+          return next;
+        });
+        break;
+      case 'ArrowUp':
+        e.preventDefault();
+        setActiveIndex((prev) => {
+          const next = (prev - 1 + options.length) % options.length;
+          optionRefs.current[next]?.scrollIntoView({ block: 'nearest' });
+          return next;
+        });
+        break;
+      case 'Home':
+        e.preventDefault();
+        setActiveIndex(0);
+        optionRefs.current[0]?.scrollIntoView({ block: 'nearest' });
+        break;
+      case 'End':
+        e.preventDefault();
+        setActiveIndex(options.length - 1);
+        optionRefs.current[options.length - 1]?.scrollIntoView({ block: 'nearest' });
+        break;
+      case 'Enter':
+      case ' ':
+        e.preventDefault();
+        if (options[activeIndex]) {
+          commit(options[activeIndex].value);
+        }
+        break;
+      case 'Escape':
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+        break;
+      case 'Tab':
+        setOpen(false);
+        break;
+    }
+  };
+
+  return (
+    <div ref={containerRef} className={`relative w-full ${className}`}>
+      <button
+        ref={triggerRef}
+        id={controlId}
+        type="button"
+        role="combobox"
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={listboxId}
+        aria-activedescendant={
+          open && options[activeIndex] ? `${controlId}-opt-${activeIndex}` : undefined
+        }
+        onClick={() => setOpen((v) => !v)}
+        onKeyDown={handleKeyDown}
+        className="bevel-vellum flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm border-2 border-gold bg-vellum px-2.5 py-1.5 text-left text-ink transition-colors hover:border-crimson/70 hover:bg-vellum-deep focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson"
+      >
+        <span className="truncate font-headline text-[0.84rem] font-bold leading-tight text-ink">
+          {selectedOption?.label}
+        </span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          {selectedOption?.badge && (
+            <span className="rounded-sm border border-gold/60 bg-forest px-1.5 py-0.5 font-mono text-[0.556rem] font-bold leading-none text-gold-bright tabular-nums">
+              {selectedOption.badge}
+            </span>
+          )}
+          <ChevronDown
+            className={`h-4 w-4 text-ink-soft transition-transform duration-150 ${
+              open ? 'rotate-180 text-crimson' : ''
+            }`}
+            aria-hidden="true"
+          />
+        </span>
+      </button>
+
+      {open && (
+        <div
+          id={listboxId}
+          role="listbox"
+          aria-labelledby={ariaLabel ? undefined : controlId}
+          aria-label={ariaLabel}
+          onKeyDown={handleKeyDown}
+          className="bg-forest-tapestry bevel-gold animate-soft-in absolute inset-x-0 top-full z-40 mt-1 rounded-md border-2 border-gold p-gutter-xs shadow-[0_14px_28px_rgba(18,12,8,0.48)]"
+        >
+          <ul className="bg-parchment-tapestry artisan-scroll max-h-60 overflow-y-auto rounded-sm border border-gold/60 p-1">
+            {options.map((opt, idx) => {
+              const selected = opt.value === value;
+              const isActive = idx === activeIndex;
+              return (
+                <li key={opt.value} role="none">
+                  <button
+                    id={`${controlId}-opt-${idx}`}
+                    ref={(el) => {
+                      optionRefs.current[idx] = el;
+                    }}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={() => commit(opt.value)}
+                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2.5 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gold-bright ${
+                      selected
+                        ? 'bg-forest-tapestry border border-gold-bright/70 text-vellum'
+                        : isActive
+                          ? 'border border-gold/60 bg-vellum-deep text-ink'
+                          : 'border border-transparent text-ink hover:bg-vellum-deep/80'
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <Check
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          selected ? 'text-gold-bright opacity-100' : 'opacity-0'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span
+                        className={`truncate font-headline text-[0.82rem] leading-tight ${
+                          selected ? 'font-bold text-vellum' : 'font-semibold text-ink'
+                        }`}
+                      >
+                        {opt.label}
+                      </span>
+                    </span>
+                    {opt.badge && (
+                      <span
+                        className={`shrink-0 rounded-sm border px-1.5 py-0.5 font-mono text-[0.528rem] font-bold leading-none tabular-nums ${
+                          selected
+                            ? 'border-gold-bright/70 bg-gold text-gold-ink'
+                            : 'border-gold/50 bg-forest/90 text-gold-bright'
+                        }`}
+                      >
+                        {opt.badge}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export interface ArtisanCheckboxProps {
+  id?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: React.ReactNode;
+  disabled?: boolean;
+  className?: string;
+}
+
+/**
+ * Cozy Artisan checkbox wrapping a native `<input type="checkbox">` so keyboard Space,
+ * form semantics, and screen readers stay native while the visual check box matches the theme.
+ */
+export function ArtisanCheckbox({
+  id,
+  checked,
+  onChange,
+  label,
+  disabled = false,
+  className = '',
+}: ArtisanCheckboxProps): React.JSX.Element {
+  const autoId = useId();
+  const inputId = id ?? autoId;
+
+  return (
+    <label
+      htmlFor={inputId}
+      className={`flex min-h-[2.35rem] w-full select-none items-center gap-2.5 rounded-sm border border-gold/55 bg-vellum/80 px-2.5 py-1.5 transition-colors ${
+        disabled
+          ? 'cursor-not-allowed opacity-50'
+          : 'cursor-pointer hover:border-gold hover:bg-vellum'
+      } ${className}`}
+    >
+      <input
+        id={inputId}
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+        className="peer sr-only"
+      />
+      <span
+        aria-hidden="true"
+        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border-2 transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-crimson ${
+          checked
+            ? 'border-gold-bright bg-forest shadow-[inset_0_1px_0_rgba(232,190,107,0.28)]'
+            : 'border-gold bg-vellum-deep shadow-[inset_0_1px_2px_rgba(36,25,18,0.18)]'
+        }`}
+      >
+        <Check
+          className={`h-3.5 w-3.5 stroke-[3] text-gold-bright motion-safe:transition-transform motion-safe:duration-150 ${
+            checked ? 'scale-100' : 'scale-0'
+          }`}
+        />
+      </span>
+      <span className="font-body text-label-sm font-bold leading-snug text-ink">
+        {label}
+      </span>
+    </label>
   );
 }
 

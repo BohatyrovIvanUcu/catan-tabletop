@@ -1,0 +1,34 @@
+# 4-compartment wooden Seafarers player piece tray (~2.89 x 0.90 x 0.14, resting at z0 = 0)
+# Pockets: Settlements (-1.035), Cities (-0.345), Roads (+0.345), Ships (+1.035)
+_outer = box(2.89, 0.90, 0.14, z0=0)
+  | bevel(vertical, 0.07, segs=3)
+  | bevel(top_rim, 0.014, segs=2)
+
+_pocket = box(0.63, 0.74, 0.14) | bevel(vertical, 0.04, segs=2)
+_pocket_cuts = [
+  _pocket | move(-1.035, 0, 0.105),
+  _pocket | move(-0.345, 0, 0.105),
+  _pocket | move( 0.345, 0, 0.105),
+  _pocket | move( 1.035, 0, 0.105),
+]
+
+_scoop = cyl(0.10, 0.20, segs=16) | rot(90, 0, 0)
+_scoop_cuts = [
+  _scoop | move(-1.035, -0.42, 0.145),
+  _scoop | move(-0.345, -0.42, 0.145),
+  _scoop | move( 0.345, -0.42, 0.145),
+  _scoop | move( 1.035, -0.42, 0.145),
+]
+
+tray_wood = _outer
+  | cut(_pocket_cuts)
+  | cut(_scoop_cuts)
+  | mat("tray_wood", color=(0.40, 0.26, 0.15), metallic=0.02, roughness=0.58)
+
+_liner = box(0.60, 0.71, 0.016) | bevel(vertical, 0.03, segs=2)
+tray_felt = union([
+  _liner | move(-1.035, 0, 0.038),
+  _liner | move(-0.345, 0, 0.038),
+  _liner | move( 0.345, 0, 0.038),
+  _liner | move( 1.035, 0, 0.038),
+]) | mat("tray_felt", color=(0.21, 0.30, 0.23), metallic=0.0, roughness=0.92)

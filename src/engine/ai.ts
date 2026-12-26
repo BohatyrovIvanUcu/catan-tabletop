@@ -1,5 +1,6 @@
 import type { SeededRng } from './rng.ts';
 import { canAfford, getTotalResourceCount } from './rules.ts';
+import { chooseSeafarersBotAction } from './seafarersAi.ts';
 import {
   BUILDING_COSTS,
   RESOURCE_TYPES,
@@ -59,11 +60,31 @@ function isValidSettlementOnView(
 ): boolean {
   const vertex = board.vertices[vertexId];
   if (!vertex || vertex.building !== null) return false;
+  if (vertex.pirateFortress || vertex.nativeVillage) return false;
+  if (board.boardMode === 'seafarers') {
+    const touchesLand = vertex.hexIds.some((hid) => {
+      const t = board.hexes[hid].terrain;
+      return t !== 'sea' && t !== 'fog';
+    });
+    if (!touchesLand) return false;
+    if (board.scenarioId === 'forgotten_tribe' || board.scenarioId === 'cloth_for_catan') {
+      const touchesMain = vertex.hexIds.some((hid) => {
+        const h = board.hexes[hid];
+        return h.terrain !== 'sea' && h.terrain !== 'fog' && !h.noProduction;
+      });
+      if (!touchesMain) return false;
+    }
+    if (board.scenarioId === 'pirate_islands' && vertex.setupAllowed !== true && vertex.colorClaimPlayerId !== playerId) {
+      return false;
+    }
+  }
   for (const adjId of vertex.adjacentVertexIds) {
     if (board.vertices[adjId].building !== null) return false;
   }
-  if (isSetup) return true;
-  return vertex.edgeIds.some((eid) => board.edges[eid].roadPlayerId === playerId);
+  if (isSetup) return !vertex.forbiddenSetup && vertex.setupAllowed !== false;
+  return vertex.edgeIds.some(
+    (eid) => board.edges[eid].roadPlayerId === playerId || board.edges[eid].shipPlayerId === playerId,
+  );
 }
 
 function isValidRoadOnView(
@@ -73,7 +94,8 @@ function isValidRoadOnView(
   setupVertexId: number | null,
 ): boolean {
   const edge = board.edges[edgeId];
-  if (!edge || edge.roadPlayerId !== null) return false;
+  if (!edge || edge.roadPlayerId !== null || (edge.shipPlayerId ?? null) !== null) return false;
+  if (board.boardMode === 'seafarers' && edge.edgeKind === 'sea') return false;
   if (setupVertexId !== null) {
     return edge.vertexIds[0] === setupVertexId || edge.vertexIds[1] === setupVertexId;
   }
@@ -82,6 +104,7 @@ function isValidRoadOnView(
     if (vertex.building?.playerId === playerId) return true;
     if (
       vertex.building === null &&
+      !vertex.nativeVillage &&
       vertex.edgeIds.some(
         (otherEid) => otherEid !== edgeId && board.edges[otherEid].roadPlayerId === playerId,
       )
@@ -216,7 +239,14 @@ function getPlayerProduction(
     for (const hid of v.hexIds) {
       if (hid === robberHexId) continue;
       const h = board.hexes[hid];
-      if (h.terrain === 'desert') continue;
+      if (
+        h.terrain === 'desert' ||
+        h.terrain === 'sea' ||
+        h.terrain === 'fog' ||
+        h.terrain === 'gold'
+      ) {
+        continue;
+      }
       prod[h.terrain] += h.pips * mult;
     }
   }
@@ -546,7 +576,14 @@ function scoreVertexExpansion(
 
   for (const hid of vertex.hexIds) {
     const h = view.board.hexes[hid];
-    if (h.terrain === 'desert') continue;
+    if (
+      h.terrain === 'desert' ||
+      h.terrain === 'sea' ||
+      h.terrain === 'fog' ||
+      h.terrain === 'gold'
+    ) {
+      continue;
+    }
     pipSum += h.pips;
     newResources.add(h.terrain);
 
@@ -1289,6 +1326,11 @@ export function chooseBotAction(
   rng: SeededRng,
   _tradeContext?: BotTurnTradeContext,
 ): GameAction {
+  if (view.boardMode === 'seafarers' && view.phase !== 'GAME_OVER' && view.phase !== 'DISCARD') {
+    const sfAction = chooseSeafarersBotAction(view, difficulty, rng);
+    if (sfAction) return sfAction;
+  }
+
   switch (view.phase) {
     case 'SETUP_SETTLEMENT':
       return chooseSetupSettlement(view, difficulty, rng);
@@ -1301,6 +1343,13 @@ export function chooseBotAction(
 
     case 'DISCARD':
       return chooseDiscardAction(view, difficulty, rng);
+
+    case 'GOLD_PICK':
+    case 'PLACE_HARBOR': {
+      const sfFallback = chooseSeafarersBotAction(view, difficulty, rng);
+      if (sfFallback) return sfFallback;
+      throw new Error(`No bot action available for phase ${view.phase}`);
+    }
 
     case 'MOVE_ROBBER':
       return chooseMoveRobberAction(view, difficulty, rng);

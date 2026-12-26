@@ -15,18 +15,26 @@ import {
   WifiOff,
 } from 'lucide-react';
 import {
+  SEAFARERS_SCENARIO_META,
+  SEAFARERS_SCENARIO_ORDER,
+} from '../engine/seafarersScenarios.ts';
+import {
   getAllowedColorsForBoardMode,
   getBoardModeForPlayerCount,
   type BoardMode,
   type Difficulty,
   type MapPreset,
+  type SeafarersConfig,
+  type SeafarersScenarioId,
 } from '../engine/types.ts';
 import { translate, type I18nKey } from '../i18n/index.ts';
 import { buildInviteUrl } from '../multiplayer/config.ts';
 import { useGameStore } from '../store/gameStore.ts';
 import {
   ArtisanPanel,
+  ArtisanSelect,
   BrassSegmentedControl,
+  ArtisanCheckbox,
   GoldDivider,
   HeraldicShield,
   PLAYER_COLOR_STYLES,
@@ -48,17 +56,8 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
   const kickLobbyPlayer = useGameStore((s) => s.kickLobbyPlayer);
   const startOnlineMatch = useGameStore((s) => s.startOnlineMatch);
   const leaveOnlineRoom = useGameStore((s) => s.leaveOnlineRoom);
-  const setMenuPreviewMode = useGameStore((s) => s.setMenuPreviewMode);
 
   const [copiedTarget, setCopiedTarget] = useState<'code' | 'link' | null>(null);
-
-  const previewBoardMode: BoardMode = mpRoom
-    ? (mpRoom.settings.boardMode ?? getBoardModeForPlayerCount(mpRoom.settings.playerCount))
-    : 'base';
-
-  useEffect(() => {
-    setMenuPreviewMode(previewBoardMode);
-  }, [previewBoardMode, setMenuPreviewMode]);
 
   useEffect(() => {
     if (!copiedTarget) return;
@@ -348,9 +347,66 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
                   options={[
                     { value: 'base' as const, label: t('menu.modeBase') },
                     { value: 'expansion_5_6' as const, label: t('menu.modeExpansion56') },
+                    { value: 'seafarers' as const, label: t('menu.modeSeafarers') },
                   ]}
+                  buttonClassName="text-[0.667rem]"
                 />
               </div>
+
+              {boardMode === 'seafarers' && (() => {
+                const sf: SeafarersConfig = mpRoom.settings.seafarers ?? {
+                  scenarioId: 'heading_for_new_shores',
+                  mapVariant: 'official',
+                  newWorldGoldRivers: true,
+                };
+                const meta = SEAFARERS_SCENARIO_META[sf.scenarioId];
+                return (
+                  <div className="space-y-1.5 rounded-sm border border-gold/60 bg-vellum-deep/70 p-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-body text-label-sm font-bold text-ink-soft">
+                        {t('seafarers.scenarioLabel')}
+                      </span>
+                      <span className="rounded-sm border border-gold bg-forest px-1.5 py-0.5 font-mono text-[0.556rem] font-bold text-gold-bright tabular-nums">
+                        {t('seafarers.vpGoal', { vp: meta.vpToWin })}
+                      </span>
+                    </div>
+                    <ArtisanSelect<SeafarersScenarioId>
+                      ariaLabel={t('seafarers.scenarioLabel')}
+                      value={sf.scenarioId}
+                      onChange={(nextId) =>
+                        updateLobbySettings({
+                          seafarers: {
+                            ...sf,
+                            scenarioId: nextId,
+                            mapVariant:
+                              nextId === 'pirate_islands'
+                                ? 'official'
+                                : mpRoom.settings.mapPreset === 'random_balanced'
+                                  ? 'random'
+                                  : 'official',
+                          },
+                        })
+                      }
+                      options={SEAFARERS_SCENARIO_ORDER.map((id) => ({
+                        value: id,
+                        label: t(`seafarers.scenario.${id}.name` as I18nKey),
+                        badge: `${SEAFARERS_SCENARIO_META[id].vpToWin} ${locale === 'ua' ? 'ПО' : 'VP'}`,
+                      }))}
+                    />
+                    {sf.scenarioId === 'new_world' && (
+                      <ArtisanCheckbox
+                        checked={sf.newWorldGoldRivers ?? true}
+                        onChange={(checked) =>
+                          updateLobbySettings({
+                            seafarers: { ...sf, newWorldGoldRivers: checked },
+                          })
+                        }
+                        label={t('seafarers.goldRiversToggle')}
+                      />
+                    )}
+                  </div>
+                );
+              })()}
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
@@ -426,8 +482,19 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
               <div className="col-span-2 rounded-sm border border-gold/50 bg-vellum-deep/75 px-2.5 py-1.5">
                 <span className="text-ink-soft">{t('menu.gameMode')}: </span>
                 <span className="font-bold text-ink">
-                  {t(boardMode === 'expansion_5_6' ? 'menu.modeExpansion56' : 'menu.modeBase')}
+                  {t(
+                    boardMode === 'expansion_5_6'
+                      ? 'menu.modeExpansion56'
+                      : boardMode === 'seafarers'
+                        ? 'menu.modeSeafarers'
+                        : 'menu.modeBase',
+                  )}
                 </span>
+                {boardMode === 'seafarers' && mpRoom.settings.seafarers && (
+                  <div className="mt-0.5 font-body text-[0.611rem] text-ink-soft">
+                    {t(`seafarers.scenario.${mpRoom.settings.seafarers.scenarioId}.name` as I18nKey)}
+                  </div>
+                )}
               </div>
               <div className="rounded-sm border border-gold/50 bg-vellum-deep/75 px-2.5 py-1.5">
                 <span className="text-ink-soft">{t('menu.playerCount')}: </span>

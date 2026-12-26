@@ -17,6 +17,10 @@ import {
   X,
 } from 'lucide-react';
 import {
+  SEAFARERS_SCENARIO_META,
+  SEAFARERS_SCENARIO_ORDER,
+} from '../engine/seafarersScenarios.ts';
+import {
   BASE_PLAYER_COLORS,
   EXPANSION_PLAYER_COLORS,
   getAllowedColorsForBoardMode,
@@ -27,6 +31,8 @@ import {
   type PlayerColor,
   type PlayerConfig,
   type PlayerState,
+  type SeafarersConfig,
+  type SeafarersScenarioId,
 } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { isValidRoomCode, normalizeRoomCode } from '../multiplayer/protocol.ts';
@@ -34,8 +40,10 @@ import { useGameStore, type GameMode } from '../store/gameStore.ts';
 import { exitApp, isTauriRuntime } from './fullscreen.ts';
 import {
   ArtisanPanel,
+  ArtisanSelect,
   BrassSegmentedControl,
   GoldDivider,
+  ArtisanCheckbox,
   HeraldicShield,
   PLAYER_COLOR_STYLES,
   type PlayerColorStyle,
@@ -82,6 +90,7 @@ export function createMatchSeed(): number {
 export function buildGameConfig(options: {
   playerCount: 3 | 4 | 5 | 6;
   boardMode?: BoardMode;
+  seafarers?: SeafarersConfig;
   difficulty: Difficulty;
   mapPreset: MapPreset;
   playerColor: PlayerColor;
@@ -116,6 +125,14 @@ export function buildGameConfig(options: {
     players,
     mapPreset,
     boardMode,
+    ...(boardMode === 'seafarers' && options.seafarers
+      ? {
+          seafarers:
+            options.seafarers.scenarioId === 'pirate_islands'
+              ? { ...options.seafarers, mapVariant: 'official' }
+              : { ...options.seafarers },
+        }
+      : {}),
     seed: createMatchSeed(),
     rollForTurnOrder: true,
   };
@@ -140,7 +157,13 @@ export function MainMenu({
   const hasSavedMatch = useGameStore((s) => s.hasSavedMatch);
   const startNewGame = useGameStore((s) => s.startNewGame);
   const continueSavedGame = useGameStore((s) => s.continueSavedGame);
+  const clearSavedGame = useGameStore((s) => s.clearSavedGame);
+  const menuPreviewMode = useGameStore((s) => s.menuPreviewMode);
+  const menuPreviewPlayerCount = useGameStore((s) => s.menuPreviewPlayerCount);
   const setMenuPreviewMode = useGameStore((s) => s.setMenuPreviewMode);
+  const setMenuPreviewPlayerCount = useGameStore((s) => s.setMenuPreviewPlayerCount);
+  const menuPreviewSeafarers = useGameStore((s) => s.menuPreviewSeafarers);
+  const setMenuPreviewSeafarers = useGameStore((s) => s.setMenuPreviewSeafarers);
   const nickname = useGameStore((s) => s.nickname);
   const setNickname = useGameStore((s) => s.setNickname);
   const mpStatus = useGameStore((s) => s.mpStatus);
@@ -156,10 +179,14 @@ export function MainMenu({
     initialRoomCode ? 'online' : 'offline',
   );
   const [joinCode, setJoinCode] = useState<string>(initialRoomCode ?? '');
-  const [boardMode, setBoardMode] = useState<BoardMode>('base');
-  const [playerCount, setPlayerCount] = useState<3 | 4 | 5 | 6>(4);
+  const [boardMode, setBoardMode] = useState<BoardMode>(menuPreviewMode);
+  const [playerCount, setPlayerCount] = useState<3 | 4 | 5 | 6>(menuPreviewPlayerCount);
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
-  const [mapPreset, setMapPreset] = useState<MapPreset>('classic');
+  const [mapPreset, setMapPreset] = useState<MapPreset>(
+    menuPreviewMode === 'seafarers' && menuPreviewSeafarers.mapVariant === 'random'
+      ? 'random_balanced'
+      : 'classic',
+  );
   const [playerColor, setPlayerColor] = useState<PlayerColor>('red');
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -168,15 +195,42 @@ export function MainMenu({
     boardMode === 'expansion_5_6' ? ([5, 6] as const) : ([3, 4] as const);
 
   const handleBoardModeChange = (nextMode: BoardMode) => {
+    const nextCount: 3 | 4 | 5 | 6 =
+      nextMode === 'expansion_5_6'
+        ? playerCount <= 4
+          ? 6
+          : playerCount
+        : playerCount >= 5
+          ? 4
+          : playerCount;
     setBoardMode(nextMode);
-    setMenuPreviewMode(nextMode);
-    if (nextMode === 'base') {
-      if (playerCount >= 5) setPlayerCount(4);
+    setPlayerCount(nextCount);
+    setMenuPreviewPlayerCount(nextCount);
+    if (nextMode === 'seafarers') {
+      setMenuPreviewSeafarers({
+        mapVariant: mapPreset === 'random_balanced' ? 'random' : 'official',
+      });
+    } else {
+      setMenuPreviewMode(nextMode);
+    }
+    if (nextMode === 'base' || nextMode === 'seafarers') {
       if (playerColor === 'green' || playerColor === 'purple') {
         setPlayerColor('red');
       }
-    } else if (playerCount <= 4) {
-      setPlayerCount(6);
+    }
+  };
+
+  const handlePlayerCountChange = (nextCount: 3 | 4 | 5 | 6) => {
+    setPlayerCount(nextCount);
+    setMenuPreviewPlayerCount(nextCount);
+  };
+
+  const handleMapPresetChange = (nextPreset: MapPreset) => {
+    setMapPreset(nextPreset);
+    if (boardMode === 'seafarers') {
+      setMenuPreviewSeafarers({
+        mapVariant: nextPreset === 'random_balanced' ? 'random' : 'official',
+      });
     }
   };
 
@@ -207,6 +261,13 @@ export function MainMenu({
       buildGameConfig({
         playerCount,
         boardMode,
+        seafarers:
+          boardMode === 'seafarers'
+            ? {
+                ...menuPreviewSeafarers,
+                mapVariant: mapPreset === 'random_balanced' ? 'random' : 'official',
+              }
+            : undefined,
         difficulty,
         mapPreset,
         playerColor,
@@ -286,11 +347,11 @@ export function MainMenu({
               <>
                 {/* Continue Saved Match */}
                 {hasSavedMatch && (
-                  <div className="mt-2.5">
+                  <div className="mt-2.5 flex items-stretch gap-1.5">
                     <button
                       type="button"
                       onClick={() => void continueSavedGame()}
-                      className="artisan-btn-vellum flex w-full cursor-pointer items-center justify-between gap-3 rounded-sm border-2 border-gold px-3 py-1.5 text-left"
+                      className="artisan-btn-vellum flex flex-1 cursor-pointer items-center justify-between gap-3 rounded-sm border-2 border-gold px-3 py-1.5 text-left"
                     >
                       <div className="min-w-0">
                         <div className="font-headline text-title-md font-bold text-ink">
@@ -303,6 +364,15 @@ export function MainMenu({
                       <span className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-sm border border-gold bg-forest text-gold-bright">
                         <Play className="h-3.5 w-3.5 fill-current" />
                       </span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t('menu.deleteSavedGame')}
+                      title={t('menu.deleteSavedGame')}
+                      onClick={() => void clearSavedGame()}
+                      className="artisan-btn-vellum cursor-pointer rounded-sm px-2.5 text-ink-soft hover:border-crimson/70 hover:text-crimson"
+                    >
+                      <X className="h-4 w-4" />
                     </button>
                   </div>
                 )}
@@ -328,10 +398,58 @@ export function MainMenu({
                       options={[
                         { value: 'base' as const, label: t('menu.modeBase') },
                         { value: 'expansion_5_6' as const, label: t('menu.modeExpansion56') },
+                        { value: 'seafarers' as const, label: t('menu.modeSeafarers') },
                       ]}
-                      buttonClassName="py-1"
+                      buttonClassName="py-1 text-[0.667rem]"
                     />
                   </div>
+
+                  {/* Seafarers Scenario Picker */}
+                  {boardMode === 'seafarers' && (() => {
+                    const scenarioId = menuPreviewSeafarers.scenarioId;
+                    const meta = SEAFARERS_SCENARIO_META[scenarioId];
+                    return (
+                      <div className="space-y-1.5 rounded-sm border border-gold/60 bg-vellum-deep/70 p-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="sf-scenario-select"
+                            className="font-body text-label-sm font-bold text-ink-soft"
+                          >
+                            {t('seafarers.scenarioLabel')}
+                          </label>
+                          <span className="rounded-sm border border-gold bg-forest px-1.5 py-0.5 font-mono text-[0.556rem] font-bold text-gold-bright tabular-nums">
+                            {t('seafarers.vpGoal', { vp: meta.vpToWin })}
+                          </span>
+                        </div>
+                        <ArtisanSelect<SeafarersScenarioId>
+                          id="sf-scenario-select"
+                          ariaLabel={t('seafarers.scenarioLabel')}
+                          value={scenarioId}
+                          onChange={(nextId) =>
+                            setMenuPreviewSeafarers({ scenarioId: nextId })
+                          }
+                          options={SEAFARERS_SCENARIO_ORDER.map((id) => ({
+                            value: id,
+                            label: t(`seafarers.scenario.${id}.name` as I18nKey),
+                            badge: `${SEAFARERS_SCENARIO_META[id].vpToWin} ${locale === 'ua' ? 'ПО' : 'VP'}`,
+                          }))}
+                        />
+                        <p className="font-body text-[0.611rem] leading-snug text-ink-soft">
+                          {t(`seafarers.scenario.${scenarioId}.desc` as I18nKey)}
+                        </p>
+
+                        {scenarioId === 'new_world' && (
+                          <ArtisanCheckbox
+                            checked={menuPreviewSeafarers.newWorldGoldRivers ?? true}
+                            onChange={(checked) =>
+                              setMenuPreviewSeafarers({ newWorldGoldRivers: checked })
+                            }
+                            label={t('seafarers.goldRiversToggle')}
+                          />
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* Player Count */}
                   <div>
@@ -343,7 +461,7 @@ export function MainMenu({
                       fullWidth
                       ariaLabel={t('menu.playerCount')}
                       value={playerCount}
-                      onChange={setPlayerCount}
+                      onChange={handlePlayerCountChange}
                       options={playerCountOptions.map((count) => ({
                         value: count,
                         label: t('menu.playerCountOption', { count }),
@@ -381,7 +499,7 @@ export function MainMenu({
                       fullWidth
                       ariaLabel={t('menu.mapPreset')}
                       value={mapPreset}
-                      onChange={setMapPreset}
+                      onChange={handleMapPresetChange}
                       options={(['classic', 'random_balanced'] as const).map((preset) => ({
                         value: preset,
                         label: t(preset === 'classic' ? 'map.classic' : 'map.randomBalanced'),
@@ -569,37 +687,35 @@ export function MainMenu({
               </div>
             )}
 
-            {/* Footer Controls: Rules + Settings + (Tauri-only) Exit Game */}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gold/40 pt-2.5">
-              <div className="flex flex-wrap items-center gap-2">
+            {/* Footer Controls: Settings + Rules + (Tauri-only) Exit Game */}
+            <div className="mt-3 flex flex-nowrap items-center gap-1.5 border-t border-gold/40 pt-2.5">
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                className="artisan-btn-vellum inline-flex min-w-0 flex-auto cursor-pointer items-center justify-center gap-1 rounded-sm px-2 py-1.5 font-headline text-[0.76rem] font-bold whitespace-nowrap text-ink"
+              >
+                <Settings className="h-3.5 w-3.5 shrink-0 text-ink-soft" />
+                <span>{t('controls.settings')}</span>
+              </button>
+
+              {onOpenRules && (
                 <button
                   type="button"
-                  onClick={() => setSettingsOpen(true)}
-                  className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 font-headline text-title-md font-bold text-ink"
+                  onClick={onOpenRules}
+                  className="artisan-btn-vellum inline-flex min-w-0 flex-auto cursor-pointer items-center justify-center gap-1 rounded-sm px-2 py-1.5 font-headline text-[0.76rem] font-bold whitespace-nowrap text-ink"
                 >
-                  <Settings className="h-3.5 w-3.5 text-ink-soft" />
-                  <span>{t('controls.settings')}</span>
+                  <BookOpen className="h-3.5 w-3.5 shrink-0 text-crimson" />
+                  <span>{t('menu.rulesShort')}</span>
                 </button>
-
-                {onOpenRules && (
-                  <button
-                    type="button"
-                    onClick={onOpenRules}
-                    className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 font-headline text-title-md font-bold text-ink"
-                  >
-                    <BookOpen className="h-3.5 w-3.5 text-crimson" />
-                    <span>{t('menu.rulesShort')}</span>
-                  </button>
-                )}
-              </div>
+              )}
 
               {isTauri && (
                 <button
                   type="button"
                   onClick={() => void exitApp()}
-                  className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 font-headline text-title-md font-bold text-crimson hover:border-crimson/70"
+                  className="artisan-btn-vellum inline-flex min-w-0 flex-auto cursor-pointer items-center justify-center gap-1 rounded-sm px-2 py-1.5 font-headline text-[0.76rem] font-bold whitespace-nowrap text-crimson hover:border-crimson/70"
                 >
-                  <LogOut className="h-3.5 w-3.5" />
+                  <LogOut className="h-3.5 w-3.5 shrink-0" />
                   <span>{t('menu.exitGame')}</span>
                 </button>
               )}

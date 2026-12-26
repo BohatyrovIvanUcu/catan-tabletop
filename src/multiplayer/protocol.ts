@@ -5,10 +5,15 @@ import {
   type GameAction,
   type GameEvent,
   type GameState,
+  type HarborType,
   type MapPreset,
   type PlayerColor,
   type ResourceBundle,
   type ResourceType,
+  type SeafarersConfig,
+  type SeafarersMapVariant,
+  type SeafarersScenarioId,
+  type WonderId,
 } from '../engine/types.ts';
 
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -16,10 +21,30 @@ export const ROOM_CODE_LENGTH = 6;
 const ROOM_CODE_REGEX = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
 
 const VALID_COLORS = new Set<string>(['red', 'blue', 'orange', 'white', 'green', 'purple']);
-const VALID_BOARD_MODES = new Set<string>(['base', 'expansion_5_6']);
+const VALID_BOARD_MODES = new Set<string>(['base', 'expansion_5_6', 'seafarers']);
 const VALID_DIFFICULTIES = new Set<string>(['easy', 'medium', 'hard']);
 const VALID_MAP_PRESETS = new Set<string>(['classic', 'random_balanced']);
 const VALID_RESOURCES = new Set<string>(RESOURCE_TYPES);
+const VALID_HARBOR_TYPES = new Set<string>(['generic', ...RESOURCE_TYPES]);
+const VALID_SEAFARERS_SCENARIOS = new Set<string>([
+  'heading_for_new_shores',
+  'four_islands',
+  'fog_islands',
+  'through_the_desert',
+  'forgotten_tribe',
+  'cloth_for_catan',
+  'pirate_islands',
+  'wonders_of_catan',
+  'new_world',
+]);
+const VALID_SEAFARERS_VARIANTS = new Set<string>(['official', 'random']);
+const VALID_WONDER_IDS = new Set<string>([
+  'castle',
+  'great_theater',
+  'monument',
+  'great_wall',
+  'great_bridge',
+]);
 const VALID_SERVER_TYPES = new Set<string>([
   'WELCOME',
   'ROOM_STATE',
@@ -32,6 +57,7 @@ export type RoomStatus = 'lobby' | 'playing' | 'finished';
 
 export interface LobbySettings {
   boardMode?: BoardMode;
+  seafarers?: SeafarersConfig;
   playerCount: 3 | 4 | 5 | 6;
   mapPreset: MapPreset;
   botDifficulty: Difficulty;
@@ -85,6 +111,7 @@ export type ClientMessage =
   | {
       type: 'UPDATE_LOBBY';
       boardMode?: BoardMode;
+      seafarers?: SeafarersConfig;
       playerCount?: 3 | 4 | 5 | 6;
       mapPreset?: MapPreset;
       botDifficulty?: Difficulty;
@@ -172,22 +199,30 @@ function parseGameAction(value: unknown): GameAction | null {
     case 'PLACE_SETUP_SETTLEMENT':
     case 'BUILD_SETTLEMENT':
     case 'BUILD_CITY':
-      return isNonNegativeInt(value.vertexId, 200)
+      return isNonNegativeInt(value.vertexId, 250)
         ? { type: value.type, vertexId: value.vertexId }
         : null;
     case 'PLACE_SETUP_ROAD':
+    case 'PLACE_SETUP_SHIP':
     case 'BUILD_ROAD':
-      return isNonNegativeInt(value.edgeId, 200)
+    case 'BUILD_SHIP':
+      return isNonNegativeInt(value.edgeId, 350)
         ? { type: value.type, edgeId: value.edgeId }
+        : null;
+    case 'MOVE_SHIP':
+      return isNonNegativeInt(value.fromEdgeId, 350) && isNonNegativeInt(value.toEdgeId, 350)
+        ? { type: 'MOVE_SHIP', fromEdgeId: value.fromEdgeId, toEdgeId: value.toEdgeId }
         : null;
     case 'ROLL_DICE':
     case 'BUY_DEV_CARD':
+    case 'ATTACK_PIRATE_FORTRESS':
     case 'END_TURN':
       return { type: value.type };
     case 'DISCARD_RESOURCES':
+    case 'PICK_GOLD_RESOURCES':
       return isNonNegativeInt(value.playerId, 5) && isValidResourceBundle(value.resources)
         ? {
-            type: 'DISCARD_RESOURCES',
+            type: value.type,
             playerId: value.playerId,
             resources: { ...value.resources },
           }
@@ -196,12 +231,39 @@ function parseGameAction(value: unknown): GameAction | null {
       return isNonNegativeInt(value.hexId, 50)
         ? { type: 'MOVE_ROBBER', hexId: value.hexId }
         : null;
+    case 'MOVE_PIRATE':
+      return value.hexId === null || isNonNegativeInt(value.hexId, 50)
+        ? { type: 'MOVE_PIRATE', hexId: value.hexId }
+        : null;
     case 'STEAL_CARD':
-      return isNonNegativeInt(value.victimId, 5)
-        ? { type: 'STEAL_CARD', victimId: value.victimId }
+      if (!isNonNegativeInt(value.victimId, 5)) return null;
+      if (value.stealKind !== undefined && value.stealKind !== 'resource' && value.stealKind !== 'cloth') {
+        return null;
+      }
+      return value.stealKind !== undefined
+        ? { type: 'STEAL_CARD', victimId: value.victimId, stealKind: value.stealKind }
+        : { type: 'STEAL_CARD', victimId: value.victimId };
+    case 'PLACE_TRIBE_HARBOR':
+      return isNonNegativeInt(value.vertexId, 250) &&
+        typeof value.harborType === 'string' &&
+        VALID_HARBOR_TYPES.has(value.harborType)
+        ? {
+            type: 'PLACE_TRIBE_HARBOR',
+            vertexId: value.vertexId,
+            harborType: value.harborType as HarborType,
+          }
+        : null;
+    case 'CLAIM_WONDER':
+    case 'BUILD_WONDER_STAGE':
+      return typeof value.wonderId === 'string' && VALID_WONDER_IDS.has(value.wonderId)
+        ? { type: value.type, wonderId: value.wonderId as WonderId }
         : null;
     case 'PLAY_DEV_CARD': {
-      if (value.card === 'knight' || value.card === 'road_building') {
+      if (
+        value.card === 'knight' ||
+        value.card === 'victory_point' ||
+        value.card === 'road_building'
+      ) {
         return { type: 'PLAY_DEV_CARD', card: value.card };
       }
       if (value.card === 'year_of_plenty') {
@@ -281,6 +343,24 @@ export function parseClientMessage(raw: string): ClientMessage | null {
           return null;
         }
         msg.boardMode = parsed.boardMode as BoardMode;
+      }
+      if (parsed.seafarers !== undefined) {
+        if (!isPlainRecord(parsed.seafarers)) return null;
+        const { scenarioId, mapVariant, newWorldGoldRivers } = parsed.seafarers;
+        if (typeof scenarioId !== 'string' || !VALID_SEAFARERS_SCENARIOS.has(scenarioId)) {
+          return null;
+        }
+        if (typeof mapVariant !== 'string' || !VALID_SEAFARERS_VARIANTS.has(mapVariant)) {
+          return null;
+        }
+        if (newWorldGoldRivers !== undefined && typeof newWorldGoldRivers !== 'boolean') {
+          return null;
+        }
+        msg.seafarers = {
+          scenarioId: scenarioId as SeafarersScenarioId,
+          mapVariant: mapVariant as SeafarersMapVariant,
+          ...(newWorldGoldRivers !== undefined ? { newWorldGoldRivers } : {}),
+        };
       }
       if (parsed.playerCount !== undefined) {
         if (

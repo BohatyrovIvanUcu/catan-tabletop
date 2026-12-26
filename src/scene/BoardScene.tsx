@@ -10,23 +10,39 @@ import type {
   PlayerColor,
   TerrainType,
   VertexNode,
+  WonderState,
 } from '../engine/types.ts';
-import { useGameStore } from '../store/gameStore.ts';
+import { useGameStore, type FogRevealAnimation } from '../store/gameStore.ts';
 import { BankCardTrays } from './BankCardTrays.tsx';
 import {
   HARBOR_BOAT_PIVOT_GLTF,
   WINDMILL_AXIS_GLTF,
   WINDMILL_PIVOT_GLTF,
+  computeFogRevealMotion,
   computeHarborBoatMotion,
   computeSheepPose,
   computeWindmillAngle,
 } from './boardAnimationMath.ts';
-import { cloneModelWithMaterials, clonePlayerPiece } from './materials.ts';
+import {
+  PLAYER_COLOR_HEX,
+  cloneModelWithMaterials,
+  clonePlayerPiece,
+} from './materials.ts';
 import { createSeaTimeUniform, enhanceSeaFrameModel } from './seaShaders.ts';
 import {
+  COASTAL_KIT_MODEL_PATHS,
+  computeSeafarersShorelinePieces,
+  getCoastalShipRenderOffset,
+  type CoastalKitKind,
+} from './seafarersShoreline.ts';
+import {
+  getBankCardFaceTexture,
+  getCardDeckSideTexture,
   getHarborBannerTexture,
   getHarborSignTexture,
   getNumberTokenTexture,
+  getSeafarersChitTexture,
+  getWonderTabletopCardTexture,
 } from './textures.ts';
 import { useBoardAnimationsEnabled } from './useBoardAnimations.ts';
 
@@ -37,7 +53,14 @@ const TERRAIN_MODEL_PATH: Record<TerrainType, string> = {
   grain: '/models/hex_fields.glb',
   ore: '/models/hex_mountains.glb',
   desert: '/models/hex_desert.glb',
+  gold: '/models/hex_gold.glb',
+  sea: '/models/hex_sea.glb',
+  fog: '/models/hex_fog.glb',
 };
+
+const SEA_WATER_Y = 0.086;
+const CHIT_HEIGHT = 0.042;
+const LAIR_DISC_HEIGHT = 0.052;
 
 interface TraySlot {
   position: [number, number, number];
@@ -61,21 +84,42 @@ const TRAY_SLOTS_5_6: ReadonlyArray<TraySlot> = [
   { position: [8.0, 0, 3.35], rotationY: -Math.PI / 2, markerOffset: [0, -1.45] },
 ];
 
+const TRAY_SLOTS_SF35: ReadonlyArray<TraySlot> = [
+  { position: [0, 0, 8.25], rotationY: 0, markerOffset: [1.8, 0] },
+  { position: [0, 0, -8.25], rotationY: Math.PI, markerOffset: [-1.8, 0] },
+  { position: [-9.35, 0, 2.85], rotationY: Math.PI / 2, markerOffset: [0, -1.8] },
+  { position: [9.35, 0, 3.15], rotationY: -Math.PI / 2, markerOffset: [0, -1.8] },
+];
+
+const TRAY_SLOTS_SF42: ReadonlyArray<TraySlot> = [
+  { position: [0, 0, 8.3], rotationY: 0, markerOffset: [1.8, 0] },
+  { position: [0, 0, -8.3], rotationY: Math.PI, markerOffset: [-1.8, 0] },
+  { position: [-10.25, 0, 2.85], rotationY: Math.PI / 2, markerOffset: [0, -1.8] },
+  { position: [10.25, 0, 3.15], rotationY: -Math.PI / 2, markerOffset: [0, -1.8] },
+];
+
+const TRAY_SLOTS_SF49: ReadonlyArray<TraySlot> = [
+  { position: [0, 0, 8.35], rotationY: 0, markerOffset: [1.8, 0] },
+  { position: [0, 0, -8.35], rotationY: Math.PI, markerOffset: [-1.8, 0] },
+  { position: [-11.15, 0, 2.85], rotationY: Math.PI / 2, markerOffset: [0, -1.8] },
+  { position: [11.15, 0, 3.15], rotationY: -Math.PI / 2, markerOffset: [0, -1.8] },
+];
+
 const MENU_PREVIEW_PLAYERS: ReadonlyArray<{
   id: number;
   color: PlayerColor;
-  remainingPieces: { settlement: number; city: number; road: number };
+  remainingPieces: { settlement: number; city: number; road: number; ship?: number };
 }> = [
-  { id: 0, color: 'red', remainingPieces: { settlement: 5, city: 4, road: 15 } },
-  { id: 1, color: 'blue', remainingPieces: { settlement: 5, city: 4, road: 15 } },
-  { id: 2, color: 'orange', remainingPieces: { settlement: 5, city: 4, road: 15 } },
-  { id: 3, color: 'white', remainingPieces: { settlement: 5, city: 4, road: 15 } },
+  { id: 0, color: 'red', remainingPieces: { settlement: 5, city: 4, road: 15, ship: 15 } },
+  { id: 1, color: 'blue', remainingPieces: { settlement: 5, city: 4, road: 15, ship: 15 } },
+  { id: 2, color: 'orange', remainingPieces: { settlement: 5, city: 4, road: 15, ship: 15 } },
+  { id: 3, color: 'white', remainingPieces: { settlement: 5, city: 4, road: 15, ship: 15 } },
 ];
 
 const MENU_PREVIEW_PLAYERS_5_6: ReadonlyArray<{
   id: number;
   color: PlayerColor;
-  remainingPieces: { settlement: number; city: number; road: number };
+  remainingPieces: { settlement: number; city: number; road: number; ship?: number };
 }> = [
   ...MENU_PREVIEW_PLAYERS,
   { id: 4, color: 'green', remainingPieces: { settlement: 5, city: 4, road: 15 } },
@@ -150,27 +194,21 @@ const PastureFlock = React.memo(function PastureFlock({
 
 const CoastalSeaFrameMesh = React.memo(function CoastalSeaFrameMesh({
   modelPath,
-  animationsEnabled,
+  timeUniform,
 }: {
   modelPath: string;
-  animationsEnabled: boolean;
+  timeUniform: { value: number };
 }): React.JSX.Element {
   const { scene: seaScene } = useGLTF(modelPath);
   const seaModel = useMemo(
     () => cloneModelWithMaterials(seaScene, { castShadow: true, receiveShadow: true }),
     [seaScene],
   );
-  const timeUniform = useMemo(() => createSeaTimeUniform(), []);
 
   useEffect(() => {
     const dispose = enhanceSeaFrameModel(seaModel, timeUniform);
     return dispose;
   }, [seaModel, timeUniform]);
-
-  useFrame((_, delta) => {
-    if (!animationsEnabled) return;
-    timeUniform.value += Math.min(delta, 0.05);
-  });
 
   return <primitive object={seaModel} />;
 });
@@ -231,16 +269,25 @@ interface HexTileMeshProps {
   hex: HexTile;
   isHighlighted: boolean;
   animationsEnabled: boolean;
+  seaTimeUniform: { value: number };
+  revealKey?: number | null;
+  revealDurationMs?: number;
 }
 
 const HexTileMesh = React.memo(function HexTileMesh({
   hex,
   isHighlighted,
   animationsEnabled,
+  seaTimeUniform,
+  revealKey = null,
+  revealDurationMs = 1350,
 }: HexTileMeshProps): React.JSX.Element {
   const { scene } = useGLTF(TERRAIN_MODEL_PATH[hex.terrain]);
   const { model, rotorPivot } = useMemo(() => {
-    const cloned = cloneModelWithMaterials(scene, { castShadow: true, receiveShadow: true });
+    const cloned = cloneModelWithMaterials(scene, {
+      castShadow: hex.terrain !== 'sea',
+      receiveShadow: true,
+    });
     let pivot: THREE.Group | null = null;
 
     if (hex.terrain === 'grain') {
@@ -275,11 +322,65 @@ const HexTileMesh = React.memo(function HexTileMesh({
     return { model: cloned, rotorPivot: pivot };
   }, [scene, hex.terrain]);
 
+  useEffect(() => {
+    if (hex.terrain !== 'sea') return;
+    return enhanceSeaFrameModel(model, seaTimeUniform);
+  }, [hex.terrain, model, seaTimeUniform]);
+
   const elapsedRef = useRef(0);
+  const innerGroupRef = useRef<THREE.Group | null>(null);
+  const revealAnimRef = useRef<{
+    active: boolean;
+    elapsed: number;
+    durationSec: number;
+    lastKey: number | null;
+  }>({
+    active: false,
+    elapsed: 0,
+    durationSec: 1.35,
+    lastKey: null,
+  });
+
+  useLayoutEffect(() => {
+    const grp = innerGroupRef.current;
+    if (!grp) return;
+    if (
+      revealKey !== null &&
+      revealKey !== revealAnimRef.current.lastKey &&
+      hex.terrain !== 'sea' &&
+      hex.terrain !== 'fog'
+    ) {
+      revealAnimRef.current = {
+        active: true,
+        elapsed: 0,
+        durationSec: Math.max(0.2, revealDurationMs / 1000),
+        lastKey: revealKey,
+      };
+      const m = computeFogRevealMotion(0, true);
+      grp.position.y = m.hexY;
+      grp.scale.setScalar(m.hexScale);
+    } else if (!revealAnimRef.current.active) {
+      grp.position.y = 0;
+      grp.scale.setScalar(1);
+    }
+  }, [revealKey, revealDurationMs, hex.terrain]);
 
   useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    if (revealAnimRef.current.active && innerGroupRef.current) {
+      revealAnimRef.current.elapsed += dt;
+      const p = Math.min(1, revealAnimRef.current.elapsed / revealAnimRef.current.durationSec);
+      const m = computeFogRevealMotion(p, true);
+      innerGroupRef.current.position.y = m.hexY;
+      innerGroupRef.current.scale.setScalar(m.hexScale);
+      if (p >= 1) {
+        innerGroupRef.current.position.y = 0;
+        innerGroupRef.current.scale.setScalar(1);
+        revealAnimRef.current.active = false;
+      }
+    }
     if (!animationsEnabled || !rotorPivot) return;
-    elapsedRef.current += Math.min(delta, 0.05);
+    elapsedRef.current += dt;
     rotorPivot.quaternion.setFromAxisAngle(
       WINDMILL_AXIS_VEC,
       computeWindmillAngle(hex.id, elapsedRef.current),
@@ -288,24 +389,26 @@ const HexTileMesh = React.memo(function HexTileMesh({
 
   return (
     <group position={[hex.x, 0, hex.z]} rotation={[0, 0, 0]}>
-      <primitive object={model} />
-      {hex.terrain === 'wool' && (
-        <PastureFlock hexId={hex.id} animationsEnabled={animationsEnabled} />
-      )}
-      {isHighlighted && (
-        <mesh position={[0, TILE_HEIGHT + 0.008, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 6]}>
-          <ringGeometry args={[0.81, 0.92, 6]} />
-          <meshStandardMaterial
-            color="#F5C451"
-            emissive="#F5B82E"
-            emissiveIntensity={0.85}
-            transparent
-            opacity={0.78}
-            roughness={0.4}
-            depthWrite={false}
-          />
-        </mesh>
-      )}
+      <group ref={innerGroupRef}>
+        <primitive object={model} />
+        {hex.terrain === 'wool' && (
+          <PastureFlock hexId={hex.id} animationsEnabled={animationsEnabled} />
+        )}
+        {isHighlighted && (
+          <mesh position={[0, TILE_HEIGHT + 0.008, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 6]}>
+            <ringGeometry args={[0.81, 0.92, 6]} />
+            <meshStandardMaterial
+              color="#F5C451"
+              emissive="#F5B82E"
+              emissiveIntensity={0.85}
+              transparent
+              opacity={0.78}
+              roughness={0.4}
+              depthWrite={false}
+            />
+          </mesh>
+        )}
+      </group>
     </group>
   );
 });
@@ -314,12 +417,16 @@ interface NumberTokenMeshProps {
   hex: HexTile;
   tokenNumber: number;
   isBlocked: boolean;
+  revealKey?: number | null;
+  revealDurationMs?: number;
 }
 
 const NumberTokenMesh = React.memo(function NumberTokenMesh({
   hex,
   tokenNumber,
   isBlocked,
+  revealKey = null,
+  revealDurationMs = 1350,
 }: NumberTokenMeshProps): React.JSX.Element {
   const { scene } = useGLTF('/models/number_token.glb');
   const model = useMemo(
@@ -330,9 +437,58 @@ const NumberTokenMesh = React.memo(function NumberTokenMesh({
     () => getNumberTokenTexture(tokenNumber, isBlocked),
     [tokenNumber, isBlocked],
   );
+  const groupRef = useRef<THREE.Group | null>(null);
+  const revealAnimRef = useRef<{
+    active: boolean;
+    elapsed: number;
+    durationSec: number;
+    lastKey: number | null;
+  }>({
+    active: false,
+    elapsed: 0,
+    durationSec: 1.35,
+    lastKey: null,
+  });
+
+  useLayoutEffect(() => {
+    const grp = groupRef.current;
+    if (!grp) return;
+    if (revealKey !== null && revealKey !== revealAnimRef.current.lastKey) {
+      revealAnimRef.current = {
+        active: true,
+        elapsed: 0,
+        durationSec: Math.max(0.2, revealDurationMs / 1000),
+        lastKey: revealKey,
+      };
+      grp.visible = false;
+      grp.position.set(hex.x, TILE_HEIGHT + 0.52, hex.z);
+      grp.scale.setScalar(0.75);
+    } else if (!revealAnimRef.current.active) {
+      grp.visible = true;
+      grp.position.set(hex.x, TILE_HEIGHT, hex.z);
+      grp.scale.setScalar(1);
+    }
+  }, [revealKey, revealDurationMs, hex.x, hex.z]);
+
+  useFrame((_, delta) => {
+    const grp = groupRef.current;
+    if (!grp || !revealAnimRef.current.active) return;
+    revealAnimRef.current.elapsed += Math.min(delta, 0.05);
+    const p = Math.min(1, revealAnimRef.current.elapsed / revealAnimRef.current.durationSec);
+    const m = computeFogRevealMotion(p, true);
+    grp.visible = m.tokenVisible;
+    grp.position.set(hex.x, TILE_HEIGHT + m.tokenYOffset, hex.z);
+    grp.scale.setScalar(m.tokenScale);
+    if (p >= 1) {
+      grp.visible = true;
+      grp.position.set(hex.x, TILE_HEIGHT, hex.z);
+      grp.scale.setScalar(1);
+      revealAnimRef.current.active = false;
+    }
+  });
 
   return (
-    <group position={[hex.x, TILE_HEIGHT, hex.z]}>
+    <group ref={groupRef} position={[hex.x, TILE_HEIGHT, hex.z]}>
       <primitive object={model} />
       {/* Seated inside the recessed top face (y=0.041, rim at r=0.204..0.230) */}
       <mesh position={[0, 0.0425, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
@@ -530,7 +686,18 @@ const BuildingPiece = React.memo(function BuildingPiece({
   dropKey,
 }: BuildingPieceProps): React.JSX.Element {
   const { scene } = useGLTF(kind === 'city' ? '/models/city.glb' : '/models/settlement.glb');
+  const { scene: chitScene } = useGLTF('/models/catan_chit.glb');
   const model = useMemo(() => clonePlayerPiece(scene, color), [scene, color]);
+  const bonusCount = Math.max(0, vertex.bonusVpTokens ?? 0);
+  const baseElevation = TILE_HEIGHT + bonusCount * CHIT_HEIGHT;
+  const chitModels = useMemo(
+    () =>
+      Array.from({ length: bonusCount }, () =>
+        cloneModelWithMaterials(chitScene, { castShadow: true, receiveShadow: true }),
+      ),
+    [chitScene, bonusCount],
+  );
+  const vpTex = useMemo(() => getSeafarersChitTexture('vp'), []);
   const groupRef = useRef<THREE.Group | null>(null);
   const puffRef = useRef<THREE.Mesh | null>(null);
   const animRef = useRef<{ active: boolean; elapsed: number; lastKey: number | null }>({
@@ -552,13 +719,13 @@ const BuildingPiece = React.memo(function BuildingPiece({
 
     if (dropKey !== null && dropKey !== animRef.current.lastKey) {
       animRef.current = { active: true, elapsed: 0, lastKey: dropKey };
-      grp.position.set(vertex.x, TILE_HEIGHT + 0.56, vertex.z);
+      grp.position.set(vertex.x, baseElevation + 0.56, vertex.z);
     } else if (!animRef.current.active) {
-      grp.position.set(vertex.x, TILE_HEIGHT, vertex.z);
+      grp.position.set(vertex.x, baseElevation, vertex.z);
       grp.scale.setScalar(BUILDING_BASE_SCALE);
     }
     grp.rotation.set(0, facingY, 0);
-  }, [dropKey, vertex.x, vertex.z, facingY]);
+  }, [dropKey, vertex.x, vertex.z, facingY, baseElevation]);
 
   useFrame((_, delta) => {
     const grp = groupRef.current;
@@ -568,7 +735,7 @@ const BuildingPiece = React.memo(function BuildingPiece({
     const t = Math.min(1, animRef.current.elapsed / 0.46);
     const spring = 1 - Math.exp(-10 * t) * Math.cos(12 * t);
     const yOffset = Math.max(0, (1 - spring) * 0.56);
-    grp.position.y = TILE_HEIGHT + yOffset;
+    grp.position.y = baseElevation + yOffset;
     const scaleBoost = BUILDING_BASE_SCALE * (1 + (1 - t) * 0.1 * Math.sin(t * Math.PI));
     grp.scale.setScalar(scaleBoost);
 
@@ -581,7 +748,7 @@ const BuildingPiece = React.memo(function BuildingPiece({
     }
 
     if (t >= 1) {
-      grp.position.y = TILE_HEIGHT;
+      grp.position.y = baseElevation;
       grp.scale.setScalar(BUILDING_BASE_SCALE);
       animRef.current.active = false;
       if (puffRef.current) puffRef.current.visible = false;
@@ -598,15 +765,27 @@ const BuildingPiece = React.memo(function BuildingPiece({
         rotation={[-Math.PI / 2, 0, 0]}
         receiveShadow
       >
-        <circleGeometry args={[basePadRadius, 24]} />
+        <circleGeometry args={[bonusCount > 0 ? Math.max(basePadRadius, 0.24) : basePadRadius, 24]} />
         <meshBasicMaterial color="#1C140E" transparent opacity={0.58} depthWrite={false} />
       </mesh>
+      {/* Stacked Seafarers foreign-island / bonus VP Catan chits under the building */}
+      {chitModels.map((chit, idx) => (
+        <group key={`vp-chit-${idx}`} position={[vertex.x, TILE_HEIGHT + idx * CHIT_HEIGHT, vertex.z]}>
+          <primitive object={chit} />
+          {idx === chitModels.length - 1 && (
+            <mesh position={[0, CHIT_HEIGHT + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <circleGeometry args={[0.175, 24]} />
+              <meshStandardMaterial map={vpTex} roughness={0.55} />
+            </mesh>
+          )}
+        </group>
+      ))}
       <group ref={groupRef} scale={BUILDING_BASE_SCALE}>
         <primitive object={model} />
       </group>
       <mesh
         ref={puffRef}
-        position={[vertex.x, TILE_HEIGHT + 0.008, vertex.z]}
+        position={[vertex.x, baseElevation + 0.008, vertex.z]}
         rotation={[-Math.PI / 2, 0, 0]}
         visible={false}
       >
@@ -710,12 +889,601 @@ function RobberPiece({ hex }: RobberPieceProps): React.JSX.Element {
   );
 }
 
+const CoastalKitPiece = React.memo(function CoastalKitPiece({
+  kind,
+  x,
+  z,
+  rotationY,
+  timeUniform,
+  revealKey = null,
+  revealDurationMs = 1350,
+}: {
+  kind: CoastalKitKind;
+  x: number;
+  z: number;
+  rotationY: number;
+  timeUniform: { value: number };
+  revealKey?: number | null;
+  revealDurationMs?: number;
+}): React.JSX.Element {
+  const { scene } = useGLTF(COASTAL_KIT_MODEL_PATHS[kind]);
+  const model = useMemo(
+    () => cloneModelWithMaterials(scene, { castShadow: false, receiveShadow: true }),
+    [scene],
+  );
+  const groupRef = useRef<THREE.Group | null>(null);
+  const revealAnimRef = useRef<{
+    active: boolean;
+    elapsed: number;
+    durationSec: number;
+    lastKey: number | null;
+  }>({
+    active: false,
+    elapsed: 0,
+    durationSec: 1.35,
+    lastKey: null,
+  });
+
+  useEffect(() => {
+    return enhanceSeaFrameModel(model, timeUniform, { foamMode: 'localZ' });
+  }, [model, timeUniform]);
+
+  useLayoutEffect(() => {
+    const grp = groupRef.current;
+    if (!grp) return;
+    if (revealKey !== null && revealKey !== revealAnimRef.current.lastKey) {
+      revealAnimRef.current = {
+        active: true,
+        elapsed: 0,
+        durationSec: Math.max(0.2, revealDurationMs / 1000),
+        lastKey: revealKey,
+      };
+      grp.position.y = computeFogRevealMotion(0, true).coastY;
+    } else if (!revealAnimRef.current.active) {
+      grp.position.y = 0;
+    }
+  }, [revealKey, revealDurationMs]);
+
+  useFrame((_, delta) => {
+    const grp = groupRef.current;
+    if (!grp || !revealAnimRef.current.active) return;
+    revealAnimRef.current.elapsed += Math.min(delta, 0.05);
+    const p = Math.min(1, revealAnimRef.current.elapsed / revealAnimRef.current.durationSec);
+    grp.position.y = computeFogRevealMotion(p, true).coastY;
+    if (p >= 1) {
+      grp.position.y = 0;
+      revealAnimRef.current.active = false;
+    }
+  });
+
+  return (
+    <group ref={groupRef} position={[x, 0, z]} rotation={[0, rotationY, 0]}>
+      <primitive object={model} />
+    </group>
+  );
+});
+
+const FogRevealEffect = React.memo(function FogRevealEffect({
+  hex,
+  reveal,
+}: {
+  hex: HexTile;
+  reveal: FogRevealAnimation;
+}): React.JSX.Element {
+  const { scene } = useGLTF('/models/hex_fog.glb');
+  const { cloudModel, cloudMaterials } = useMemo(() => {
+    const cloned = cloneModelWithMaterials(scene, { castShadow: false, receiveShadow: false });
+    const mats: THREE.Material[] = [];
+    cloned.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      const matList = Array.isArray(node.material) ? node.material : [node.material];
+      const isBaseWater =
+        node.name === 'fog_base_water' ||
+        matList.some((m) => m && m.name === 'fog_base_water');
+      if (isBaseWater) {
+        node.visible = false;
+        return;
+      }
+      const clonedMats = matList.map((mat) => {
+        const next = mat.clone();
+        next.transparent = true;
+        next.depthWrite = false;
+        if ('opacity' in next) {
+          next.opacity = 1;
+        }
+        mats.push(next);
+        return next;
+      });
+      node.material = Array.isArray(node.material) ? clonedMats : clonedMats[0];
+      node.renderOrder = 6;
+    });
+    return { cloudModel: cloned, cloudMaterials: mats };
+  }, [scene]);
+
+  useEffect(() => {
+    return () => {
+      for (const m of cloudMaterials) {
+        m.dispose();
+      }
+    };
+  }, [cloudMaterials]);
+
+  const cloudGroupRef = useRef<THREE.Group | null>(null);
+  const rippleMeshRef = useRef<THREE.Mesh | null>(null);
+  const goldHaloRef = useRef<THREE.Mesh | null>(null);
+  const elapsedRef = useRef(0);
+  const durationSec = Math.max(0.2, reveal.durationMs / 1000);
+  const isLand = reveal.terrain !== 'sea' && reveal.terrain !== 'fog';
+  const isGold = reveal.terrain === 'gold';
+
+  useFrame((_, delta) => {
+    elapsedRef.current += Math.min(delta, 0.05);
+    const p = Math.min(1, elapsedRef.current / durationSec);
+    const m = computeFogRevealMotion(p, isLand);
+
+    const cloudGrp = cloudGroupRef.current;
+    if (cloudGrp) {
+      cloudGrp.visible = m.cloudOpacity > 0.01;
+      cloudGrp.position.y = m.cloudY;
+      cloudGrp.scale.set(m.cloudScaleXZ, m.cloudScaleY, m.cloudScaleXZ);
+      cloudGrp.rotation.y = m.cloudRotY;
+      for (const mat of cloudMaterials) {
+        if ('opacity' in mat) {
+          mat.opacity = m.cloudOpacity;
+        }
+      }
+    }
+
+    const ripple = rippleMeshRef.current;
+    if (ripple) {
+      ripple.visible = m.rippleOpacity > 0.01;
+      ripple.scale.setScalar(m.rippleScale);
+      const rMat = ripple.material as THREE.MeshBasicMaterial;
+      rMat.opacity = m.rippleOpacity;
+    }
+
+    const halo = goldHaloRef.current;
+    if (halo) {
+      halo.visible = m.goldHaloOpacity > 0.01;
+      halo.scale.setScalar(m.goldHaloScale);
+      const hMat = halo.material as THREE.MeshBasicMaterial;
+      hMat.opacity = m.goldHaloOpacity;
+    }
+  });
+
+  return (
+    <group position={[hex.x, 0, hex.z]}>
+      <group ref={cloudGroupRef}>
+        <primitive object={cloudModel} />
+      </group>
+      <mesh
+        ref={rippleMeshRef}
+        position={[0, SEA_WATER_Y + 0.016, 0]}
+        rotation={[-Math.PI / 2, 0, 0]}
+        renderOrder={4}
+      >
+        <ringGeometry args={[0.72, 0.92, 36]} />
+        <meshBasicMaterial color="#EDF6FC" transparent opacity={0} depthWrite={false} />
+      </mesh>
+      {isGold && (
+        <mesh
+          ref={goldHaloRef}
+          position={[0, TILE_HEIGHT + 0.014, 0]}
+          rotation={[-Math.PI / 2, 0, Math.PI / 6]}
+          visible={false}
+          renderOrder={5}
+        >
+          <ringGeometry args={[0.84, 0.96, 6]} />
+          <meshBasicMaterial color="#F5C451" transparent opacity={0} depthWrite={false} />
+        </mesh>
+      )}
+    </group>
+  );
+});
+
+export const SHIP_BASE_SCALE = 1.05;
+
+interface ShipPieceProps {
+  edge: EdgeNode;
+  color: PlayerColor;
+  isWarship: boolean;
+  dropKey: number | null;
+  animationsEnabled: boolean;
+  waterOffset: { dx: number; dz: number; y: number };
+}
+
+const ShipPiece = React.memo(function ShipPiece({
+  edge,
+  color,
+  isWarship,
+  dropKey,
+  animationsEnabled,
+  waterOffset,
+}: ShipPieceProps): React.JSX.Element {
+  const { scene } = useGLTF('/models/ship.glb');
+  const model = useMemo(() => clonePlayerPiece(scene, color), [scene, color]);
+  const groupRef = useRef<THREE.Group | null>(null);
+  const bobRef = useRef<THREE.Group | null>(null);
+  const animRef = useRef<{ active: boolean; elapsed: number; lastKey: number | null }>({
+    active: false,
+    elapsed: 0,
+    lastKey: null,
+  });
+  const timeRef = useRef(edge.id * 0.73);
+  const baseX = edge.x + waterOffset.dx;
+  const baseZ = edge.z + waterOffset.dz;
+  const baseY = waterOffset.y;
+
+  useLayoutEffect(() => {
+    const grp = groupRef.current;
+    if (!grp) return;
+    if (dropKey !== null && dropKey !== animRef.current.lastKey) {
+      animRef.current = { active: true, elapsed: 0, lastKey: dropKey };
+      grp.position.set(baseX, baseY + 0.45, baseZ);
+    } else if (!animRef.current.active) {
+      grp.position.set(baseX, baseY, baseZ);
+      grp.scale.setScalar(SHIP_BASE_SCALE);
+    }
+    grp.rotation.set(0, -edge.angleRad, 0);
+  }, [dropKey, baseX, baseZ, baseY, edge.angleRad]);
+
+  useFrame((_, delta) => {
+    const grp = groupRef.current;
+    const bob = bobRef.current;
+    const dt = Math.min(delta, 0.05);
+    if (grp && animRef.current.active) {
+      animRef.current.elapsed += dt;
+      const t = Math.min(1, animRef.current.elapsed / 0.42);
+      const spring = 1 - Math.exp(-9 * t) * Math.cos(11 * t);
+      grp.position.y = baseY + Math.max(0, (1 - spring) * 0.45);
+      if (t >= 1) {
+        grp.position.y = baseY;
+        grp.scale.setScalar(SHIP_BASE_SCALE);
+        animRef.current.active = false;
+      }
+    }
+    if (bob) {
+      const heel = isWarship ? 0.16 : 0;
+      if (animationsEnabled) {
+        timeRef.current += dt;
+        bob.position.y = Math.sin(timeRef.current * 2.1) * 0.008;
+        bob.rotation.set(heel + Math.sin(timeRef.current * 1.7) * 0.03, 0, Math.cos(timeRef.current * 1.5) * 0.035);
+      } else {
+        bob.position.y = 0;
+        bob.rotation.set(heel, 0, 0);
+      }
+    }
+  });
+
+  return (
+    <group ref={groupRef} scale={SHIP_BASE_SCALE}>
+      <group ref={bobRef}>
+        <primitive object={model} />
+        {isWarship && (
+          <mesh position={[0.04, 0.34, 0]} rotation={[0, 0, -Math.PI / 2]}>
+            <coneGeometry args={[0.042, 0.14, 4]} />
+            <meshStandardMaterial color="#B92B27" emissive="#8C231D" emissiveIntensity={0.35} roughness={0.45} />
+          </mesh>
+        )}
+      </group>
+    </group>
+  );
+});
+
+interface PiratePieceProps {
+  x: number;
+  z: number;
+  animationsEnabled: boolean;
+}
+
+function PiratePiece({ x, z, animationsEnabled }: PiratePieceProps): React.JSX.Element {
+  const { scene } = useGLTF('/models/pirate.glb');
+  const model = useMemo(
+    () => cloneModelWithMaterials(scene, { castShadow: true, receiveShadow: true }),
+    [scene],
+  );
+  const groupRef = useRef<THREE.Group | null>(null);
+  const bobRef = useRef<THREE.Group | null>(null);
+  const initializedRef = useRef(false);
+  const waveRef = useRef(0);
+  const hopRef = useRef<{
+    active: boolean;
+    elapsed: number;
+    from: THREE.Vector3;
+    to: THREE.Vector3;
+  }>({
+    active: false,
+    elapsed: 0,
+    from: new THREE.Vector3(x, SEA_WATER_Y, z),
+    to: new THREE.Vector3(x, SEA_WATER_Y, z),
+  });
+
+  useLayoutEffect(() => {
+    const grp = groupRef.current;
+    if (!grp || initializedRef.current) return;
+    initializedRef.current = true;
+    grp.position.set(x, SEA_WATER_Y, z);
+  }, [x, z]);
+
+  useEffect(() => {
+    const nextTo = new THREE.Vector3(x, SEA_WATER_Y, z);
+    if (!hopRef.current.to.equals(nextTo)) {
+      const currentPos = groupRef.current
+        ? groupRef.current.position.clone()
+        : hopRef.current.to.clone();
+      hopRef.current = { active: true, elapsed: 0, from: currentPos, to: nextTo };
+    }
+  }, [x, z]);
+
+  useFrame((_, delta) => {
+    const grp = groupRef.current;
+    const dt = Math.min(delta, 0.05);
+    if (grp && hopRef.current.active) {
+      hopRef.current.elapsed += dt;
+      const t = Math.min(1, hopRef.current.elapsed / 0.44);
+      const eased = 1 - Math.pow(1 - t, 3);
+      grp.position.lerpVectors(hopRef.current.from, hopRef.current.to, eased);
+      grp.position.y += Math.sin(t * Math.PI) * 0.72;
+      if (t >= 1) {
+        grp.position.copy(hopRef.current.to);
+        hopRef.current.active = false;
+      }
+    }
+    if (bobRef.current && animationsEnabled) {
+      waveRef.current += dt;
+      bobRef.current.position.y = Math.sin(waveRef.current * 1.9) * 0.012;
+      bobRef.current.rotation.z = Math.sin(waveRef.current * 1.4) * 0.045;
+    }
+  });
+
+  return (
+    <group ref={groupRef}>
+      <group ref={bobRef} scale={1.15}>
+        <primitive object={model} />
+      </group>
+    </group>
+  );
+}
+
+const TribeGiftProp = React.memo(function TribeGiftProp({
+  vertex,
+}: {
+  vertex: VertexNode;
+}): React.JSX.Element | null {
+  const gift = vertex.tribeGift;
+  const { scene: chitScene } = useGLTF('/models/catan_chit.glb');
+  const model = useMemo(
+    () => cloneModelWithMaterials(chitScene, { castShadow: true, receiveShadow: true }),
+    [chitScene],
+  );
+  const vpTex = useMemo(() => getSeafarersChitTexture('vp'), []);
+  const harborSignTex = useMemo(
+    () => (gift?.kind === 'harbor' && gift.harborType ? getHarborSignTexture(gift.harborType) : null),
+    [gift],
+  );
+  const harborBannerTex = useMemo(
+    () =>
+      gift?.kind === 'harbor' && gift.harborType ? getHarborBannerTexture(gift.harborType) : null,
+    [gift],
+  );
+
+  const devCardMaterials = useMemo(() => {
+    if (gift?.kind !== 'dev_card') return null;
+    const top = new THREE.MeshStandardMaterial({
+      map: getBankCardFaceTexture('dev_card'),
+      roughness: 0.48,
+      metalness: 0.04,
+    });
+    const side = new THREE.MeshStandardMaterial({
+      map: getCardDeckSideTexture(),
+      roughness: 0.65,
+      metalness: 0.0,
+    });
+    const bottom = new THREE.MeshStandardMaterial({
+      color: '#4A321F',
+      roughness: 0.72,
+      metalness: 0.0,
+    });
+    return {
+      list: [side, side, top, bottom, side, side],
+      dispose: () => {
+        top.dispose();
+        side.dispose();
+        bottom.dispose();
+      },
+    };
+  }, [gift?.kind]);
+
+  useEffect(() => {
+    return () => {
+      devCardMaterials?.dispose();
+    };
+  }, [devCardMaterials]);
+
+  if (!gift || gift.claimedBy !== null) return null;
+
+  return (
+    <group position={[vertex.x, TILE_HEIGHT, vertex.z]}>
+      {/* Seated dark-walnut plinth so gifts never float over coastal edges */}
+      <mesh position={[0, -0.026, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.165, 0.18, 0.056, 20]} />
+        <meshStandardMaterial color="#4A321F" roughness={0.78} metalness={0.02} />
+      </mesh>
+
+      {gift.kind === 'dev_card' && devCardMaterials && (
+        <mesh position={[0, 0.021, 0]} material={devCardMaterials.list} castShadow receiveShadow>
+          <boxGeometry args={[0.4, 0.038, 0.55]} />
+        </mesh>
+      )}
+
+      {gift.kind === 'harbor' && harborSignTex && harborBannerTex && (
+        <>
+          <group scale={0.86}>
+            <primitive object={model} />
+            <mesh position={[0, CHIT_HEIGHT + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <circleGeometry args={[0.175, 24]} />
+              <meshStandardMaterial map={harborSignTex} roughness={0.5} />
+            </mesh>
+          </group>
+          <mesh position={[0, 0.11, 0]} castShadow>
+            <cylinderGeometry args={[0.011, 0.013, 0.15, 8]} />
+            <meshStandardMaterial color="#5C3B21" roughness={0.78} metalness={0.0} />
+          </mesh>
+          <sprite position={[0, 0.29, 0]} scale={[0.52, 0.26, 1]} renderOrder={5}>
+            <spriteMaterial map={harborBannerTex} transparent depthWrite={false} />
+          </sprite>
+        </>
+      )}
+
+      {gift.kind === 'vp' && (
+        <group scale={1.04}>
+          <primitive object={model} />
+          <mesh position={[0, CHIT_HEIGHT + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[0.175, 24]} />
+            <meshStandardMaterial map={vpTex} roughness={0.5} />
+          </mesh>
+        </group>
+      )}
+    </group>
+  );
+});
+
+const NativeVillageProp = React.memo(function NativeVillageProp({
+  vertex,
+}: {
+  vertex: VertexNode;
+}): React.JSX.Element | null {
+  const village = vertex.nativeVillage;
+  const { scene: hutScene } = useGLTF('/models/village_hut.glb');
+  const { scene: chitScene } = useGLTF('/models/catan_chit.glb');
+  const hutModel = useMemo(
+    () => cloneModelWithMaterials(hutScene, { castShadow: true, receiveShadow: true }),
+    [hutScene],
+  );
+  const clothCount = Math.max(0, village?.clothRemaining ?? 0);
+  const chitModels = useMemo(
+    () =>
+      Array.from({ length: Math.min(clothCount, 5) }, () =>
+        cloneModelWithMaterials(chitScene, { castShadow: true, receiveShadow: true }),
+      ),
+    [chitScene, clothCount],
+  );
+  const clothTex = useMemo(() => getSeafarersChitTexture('cloth'), []);
+  const numTex = useMemo(
+    () => (village ? getNumberTokenTexture(village.number, false) : null),
+    [village],
+  );
+
+  if (!village) return null;
+
+  return (
+    <group position={[vertex.x, TILE_HEIGHT, vertex.z]}>
+      <primitive object={hutModel} />
+      {numTex && (
+        <mesh position={[0.19, 0.025, 0.14]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[0.115, 24]} />
+          <meshStandardMaterial map={numTex} roughness={0.52} />
+        </mesh>
+      )}
+      {chitModels.map((chit, idx) => (
+        <group key={`cloth-${idx}`} position={[-0.18, idx * 0.032, 0.14]} scale={0.55}>
+          <primitive object={chit} />
+          {idx === chitModels.length - 1 && (
+            <mesh position={[0, CHIT_HEIGHT + 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <circleGeometry args={[0.175, 20]} />
+              <meshStandardMaterial map={clothTex} roughness={0.55} />
+            </mesh>
+          )}
+        </group>
+      ))}
+    </group>
+  );
+});
+
+const PirateFortressProp = React.memo(function PirateFortressProp({
+  vertex,
+  ownerColor,
+}: {
+  vertex: VertexNode;
+  ownerColor: PlayerColor | null;
+}): React.JSX.Element | null {
+  const fortress = vertex.pirateFortress;
+  const { scene: lairScene } = useGLTF('/models/pirate_lair.glb');
+  const { scene: markerScene } = useGLTF('/models/wonder_marker.glb');
+  const strength = Math.max(0, fortress?.strengthRemaining ?? 0);
+  const lairModels = useMemo(
+    () =>
+      Array.from({ length: strength }, () =>
+        cloneModelWithMaterials(lairScene, { castShadow: true, receiveShadow: true }),
+      ),
+    [lairScene, strength],
+  );
+  const claimDisc = useMemo(
+    () => cloneModelWithMaterials(markerScene, { castShadow: true, receiveShadow: true }),
+    [markerScene],
+  );
+  const claimTex = useMemo(
+    () => (ownerColor ? getSeafarersChitTexture('vp', ownerColor) : null),
+    [ownerColor],
+  );
+
+  if (!fortress || strength <= 0) return null;
+
+  return (
+    <group position={[vertex.x, TILE_HEIGHT, vertex.z]}>
+      {ownerColor && (
+        <group position={[0, 0, 0]}>
+          <primitive object={claimDisc} />
+          {claimTex && (
+            <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+              <circleGeometry args={[0.14, 24]} />
+              <meshStandardMaterial map={claimTex} roughness={0.45} />
+            </mesh>
+          )}
+        </group>
+      )}
+      {lairModels.map((lair, idx) => (
+        <group key={`lair-${idx}`} position={[0, (ownerColor ? 0.048 : 0) + idx * LAIR_DISC_HEIGHT, 0]}>
+          <primitive object={lair} />
+        </group>
+      ))}
+    </group>
+  );
+});
+
+const WonderSiteProp = React.memo(function WonderSiteProp({
+  vertex,
+}: {
+  vertex: VertexNode;
+}): React.JSX.Element | null {
+  const site = vertex.wonderSite;
+  const { scene: markerScene } = useGLTF('/models/wonder_marker.glb');
+  const model = useMemo(
+    () => cloneModelWithMaterials(markerScene, { castShadow: true, receiveShadow: true }),
+    [markerScene],
+  );
+  const tex = useMemo(() => (site ? getSeafarersChitTexture(site) : null), [site]);
+
+  if (!site || !tex) return null;
+
+  return (
+    <group position={[vertex.x, TILE_HEIGHT + 0.002, vertex.z]} scale={1.08}>
+      <primitive object={model} />
+      <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.145, 24]} />
+        <meshStandardMaterial map={tex} roughness={0.45} />
+      </mesh>
+    </group>
+  );
+});
+
 interface PlayerTrayPropProps {
   slot: TraySlot;
   color: PlayerColor;
   settlements: number;
   cities: number;
   roads: number;
+  ships?: number;
 }
 
 const PlayerTrayProp = React.memo(function PlayerTrayProp({
@@ -724,11 +1492,17 @@ const PlayerTrayProp = React.memo(function PlayerTrayProp({
   settlements,
   cities,
   roads,
+  ships,
 }: PlayerTrayPropProps): React.JSX.Element {
-  const { scene: trayScene } = useGLTF('/models/player_tray.glb');
+  const hasShipPocket = ships !== undefined;
+  const shiftX = hasShipPocket ? -0.345 : 0;
+  const { scene: trayScene } = useGLTF(
+    hasShipPocket ? '/models/player_tray_seafarers.glb' : '/models/player_tray.glb',
+  );
   const { scene: settlementScene } = useGLTF('/models/settlement.glb');
   const { scene: cityScene } = useGLTF('/models/city.glb');
   const { scene: roadScene } = useGLTF('/models/road.glb');
+  const { scene: shipScene } = useGLTF('/models/ship.glb');
 
   const trayModel = useMemo(
     () => cloneModelWithMaterials(trayScene, { castShadow: true, receiveShadow: true }),
@@ -740,33 +1514,33 @@ const PlayerTrayProp = React.memo(function PlayerTrayProp({
   const miniSettlements = useMemo(() => {
     const count = Math.max(0, Math.min(5, settlements));
     const coords: Array<[number, number]> = [
-      [-0.82, -0.14],
-      [-0.56, -0.14],
-      [-0.86, 0.14],
-      [-0.69, 0.14],
-      [-0.52, 0.14],
+      [-0.82 + shiftX, -0.14],
+      [-0.56 + shiftX, -0.14],
+      [-0.86 + shiftX, 0.14],
+      [-0.69 + shiftX, 0.14],
+      [-0.52 + shiftX, 0.14],
     ];
     return coords.slice(0, count).map((pos, idx) => ({
       pos,
       model: clonePlayerPiece(settlementScene, color),
       key: idx,
     }));
-  }, [settlementScene, color, settlements]);
+  }, [settlementScene, color, settlements, shiftX]);
 
   const miniCities = useMemo(() => {
     const count = Math.max(0, Math.min(4, cities));
     const coords: Array<[number, number]> = [
-      [-0.14, -0.14],
-      [0.14, -0.14],
-      [-0.14, 0.15],
-      [0.14, 0.15],
+      [-0.14 + shiftX, -0.14],
+      [0.14 + shiftX, -0.14],
+      [-0.14 + shiftX, 0.15],
+      [0.14 + shiftX, 0.15],
     ];
     return coords.slice(0, count).map((pos, idx) => ({
       pos,
       model: clonePlayerPiece(cityScene, color),
       key: idx,
     }));
-  }, [cityScene, color, cities]);
+  }, [cityScene, color, cities, shiftX]);
 
   const miniRoads = useMemo(() => {
     const count = Math.max(0, Math.min(15, roads));
@@ -774,7 +1548,7 @@ const PlayerTrayProp = React.memo(function PlayerTrayProp({
     for (let i = 0; i < count; i++) {
       const col = i % 3;
       const layer = Math.floor(i / 3);
-      const x = 0.69 + (col - 1) * 0.16;
+      const x = 0.69 + shiftX + (col - 1) * 0.16;
       const z = (layer % 2 === 0 ? -0.05 : 0.05);
       const y = pocketFloorY + layer * 0.036;
       items.push({
@@ -784,7 +1558,23 @@ const PlayerTrayProp = React.memo(function PlayerTrayProp({
       });
     }
     return items;
-  }, [roadScene, color, roads]);
+  }, [roadScene, color, roads, shiftX]);
+
+  const miniShips = useMemo(() => {
+    if (ships === undefined) return [];
+    const count = Math.max(0, Math.min(15, ships));
+    const items: Array<{ pos: [number, number, number]; model: THREE.Group; key: number }> = [];
+    for (let i = 0; i < count; i++) {
+      const col = i % 3;
+      const row = Math.floor(i / 3);
+      items.push({
+        pos: [1.035 + (col - 1) * 0.19, pocketFloorY, (row - 2) * 0.13],
+        model: clonePlayerPiece(shipScene, color),
+        key: i,
+      });
+    }
+    return items;
+  }, [shipScene, color, ships]);
 
   return (
     <group position={slot.position} rotation={[0, slot.rotationY, 0]}>
@@ -817,6 +1607,137 @@ const PlayerTrayProp = React.memo(function PlayerTrayProp({
           <primitive object={item.model} />
         </group>
       ))}
+      {miniShips.map((item) => (
+        <group
+          key={`tsh-${item.key}`}
+          position={item.pos}
+          scale={0.28}
+        >
+          <primitive object={item.model} />
+        </group>
+      ))}
+    </group>
+  );
+});
+
+const WONDER_CARD_SIZE = 1.62;
+const WONDER_CARD_HEIGHT = 0.036;
+const WONDER_CARD_ROW_Z = -8.25;
+const WONDER_CARD_SPACING = 1.82;
+
+function getWonderTokenTarget(stage: number): [number, number] {
+  if (stage <= 0) {
+    // Upper-right claim medallion on the 512×512 canvas (414, 111)
+    return [0.5, -0.46];
+  }
+  const clamped = Math.min(4, Math.max(1, stage));
+  return [-0.465 + (clamped - 1) * 0.31, 0.48];
+}
+
+const WonderTabletopCard = React.memo(function WonderTabletopCard({
+  wonder,
+  x,
+  z,
+  ownerColor,
+  animationsEnabled,
+}: {
+  wonder: WonderState;
+  x: number;
+  z: number;
+  ownerColor: PlayerColor | null;
+  animationsEnabled: boolean;
+}): React.JSX.Element {
+  const tex = useMemo(() => getWonderTabletopCardTexture(wonder.id), [wonder.id]);
+  const tokenGroupRef = useRef<THREE.Group | null>(null);
+  const [targetX, targetZ] = getWonderTokenTarget(wonder.stage);
+  const isComplete = wonder.stage >= 4;
+
+  useLayoutEffect(() => {
+    if (tokenGroupRef.current) {
+      tokenGroupRef.current.position.set(targetX, WONDER_CARD_HEIGHT + 0.002, targetZ);
+    }
+  }, [wonder.claimedBy]);
+
+  useFrame((_, delta) => {
+    const grp = tokenGroupRef.current;
+    if (!grp) return;
+    if (!animationsEnabled) {
+      grp.position.set(targetX, WONDER_CARD_HEIGHT + 0.002, targetZ);
+      return;
+    }
+    const alpha = Math.min(1, Math.min(delta, 0.05) * 9);
+    grp.position.x = THREE.MathUtils.lerp(grp.position.x, targetX, alpha);
+    grp.position.z = THREE.MathUtils.lerp(grp.position.z, targetZ, alpha);
+    grp.position.y = WONDER_CARD_HEIGHT + 0.002;
+  });
+
+  const rimColor = isComplete ? '#E8BE6B' : '#4B3321';
+
+  return (
+    <group position={[x, 0, z]}>
+      {/* Square laminated cardstock slab resting flush on y = 0 */}
+      <mesh position={[0, WONDER_CARD_HEIGHT / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[WONDER_CARD_SIZE, WONDER_CARD_HEIGHT, WONDER_CARD_SIZE]} />
+        <meshStandardMaterial color={rimColor} roughness={isComplete ? 0.32 : 0.62} metalness={isComplete ? 0.35 : 0.06} />
+      </mesh>
+      {/* Top Wonder illustration + 4-stage track */}
+      <mesh position={[0, WONDER_CARD_HEIGHT + 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[WONDER_CARD_SIZE - 0.03, WONDER_CARD_SIZE - 0.03]} />
+        <meshStandardMaterial map={tex} roughness={0.46} metalness={0.04} />
+      </mesh>
+      {/* Subtle golden glow bezel when completed (4/4) */}
+      {isComplete && (
+        <mesh position={[0, WONDER_CARD_HEIGHT + 0.0015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.78, 0.85, 4]} />
+          <meshBasicMaterial color="#FFE69E" transparent opacity={0.45} depthWrite={false} />
+        </mesh>
+      )}
+      {/* 3D wooden player claim/stage progress token */}
+      {ownerColor !== null && (
+        <group ref={tokenGroupRef} position={[targetX, WONDER_CARD_HEIGHT + 0.002, targetZ]}>
+          <mesh position={[0, 0.028, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.095, 0.105, 0.056, 24]} />
+            <meshStandardMaterial
+              color={PLAYER_COLOR_HEX[ownerColor]}
+              roughness={0.34}
+              metalness={0.06}
+            />
+          </mesh>
+          <mesh position={[0, 0.057, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.078, 0.098, 24]} />
+            <meshStandardMaterial color="#E8BE6B" roughness={0.3} metalness={0.45} />
+          </mesh>
+        </group>
+      )}
+    </group>
+  );
+});
+
+const WonderTabletopRow = React.memo(function WonderTabletopRow({
+  wonders,
+  players,
+  animationsEnabled,
+}: {
+  wonders: ReadonlyArray<WonderState>;
+  players: ReadonlyArray<{ id: number; color: PlayerColor }>;
+  animationsEnabled: boolean;
+}): React.JSX.Element {
+  const halfSpan = ((wonders.length - 1) * WONDER_CARD_SPACING) / 2;
+  return (
+    <group name="wonder-tabletop-row">
+      {wonders.map((w, idx) => {
+        const owner = w.claimedBy !== null ? players[w.claimedBy] ?? null : null;
+        return (
+          <WonderTabletopCard
+            key={w.id}
+            wonder={w}
+            x={-halfSpan + idx * WONDER_CARD_SPACING}
+            z={WONDER_CARD_ROW_Z}
+            ownerColor={owner?.color ?? null}
+            animationsEnabled={animationsEnabled}
+          />
+        );
+      })}
     </group>
   );
 });
@@ -825,7 +1746,9 @@ export function BoardScene(): React.JSX.Element {
   const screen = useGameStore((s) => s.screen);
   const gameState = useGameStore((s) => s.gameState);
   const menuPreviewBoard = useGameStore((s) => s.menuPreviewBoard);
+  const menuPreviewPlayerCount = useGameStore((s) => s.menuPreviewPlayerCount);
   const diceAnimation = useGameStore((s) => s.diceAnimation);
+  const fogReveals = useGameStore((s) => s.fogReveals);
   const lastPlacedEntity = useGameStore((s) => s.lastPlacedEntity);
   const animationsEnabled = useBoardAnimationsEnabled();
 
@@ -886,68 +1809,206 @@ export function BoardScene(): React.JSX.Element {
   }, [diceRollId, diceD1, diceD2]);
 
   const activeBoard = screen === 'playing' && gameState ? gameState.board : menuPreviewBoard;
-  const isExpansion = activeBoard.hexes.length > 19;
-  const traySlots = isExpansion ? TRAY_SLOTS_5_6 : TRAY_SLOTS;
+  const hexCount = activeBoard.hexes.length;
+  const isSeafarers = activeBoard.boardMode === 'seafarers' || hexCount >= 35;
+  const is56 = hexCount === 30;
+  const boardSizeKey =
+    hexCount >= 49
+      ? 'sf49'
+      : hexCount >= 42
+        ? 'sf42'
+        : hexCount >= 35
+          ? 'sf35'
+          : is56
+            ? '5_6'
+            : 'base';
+  const seaFramePath =
+    boardSizeKey === 'sf49'
+      ? '/models/sea_frame_sf_49.glb'
+      : boardSizeKey === 'sf42'
+        ? '/models/sea_frame_sf_42.glb'
+        : boardSizeKey === 'sf35'
+          ? '/models/sea_frame_sf_35.glb'
+          : boardSizeKey === '5_6'
+            ? '/models/sea_frame_5_6.glb'
+            : '/models/sea_frame.glb';
+  const tableScale: [number, number, number] =
+    boardSizeKey === 'sf49'
+      ? [1.78, 1, 1.64]
+      : boardSizeKey === 'sf42'
+        ? [1.66, 1, 1.6]
+        : boardSizeKey === 'sf35'
+          ? [1.56, 1, 1.58]
+          : boardSizeKey === '5_6'
+            ? [1.28, 1, 1.42]
+            : [1, 1, 1];
+  const wonders = activeBoard.wonders ?? [];
+  const hasWonders = wonders.length > 0;
+  const baseTraySlots =
+    boardSizeKey === 'sf49'
+      ? TRAY_SLOTS_SF49
+      : boardSizeKey === 'sf42'
+        ? TRAY_SLOTS_SF42
+        : boardSizeKey === 'sf35'
+          ? TRAY_SLOTS_SF35
+          : boardSizeKey === '5_6'
+            ? TRAY_SLOTS_5_6
+            : TRAY_SLOTS;
+  const traySlots = useMemo(() => {
+    if (!hasWonders || boardSizeKey !== 'sf49') return baseTraySlots;
+    return baseTraySlots.map((slot, idx) =>
+      idx === 1 ? { ...slot, position: [slot.position[0], slot.position[1], -10.35] as [number, number, number] } : slot,
+    );
+  }, [hasWonders, boardSizeKey, baseTraySlots]);
+  const frameHalfX =
+    boardSizeKey === 'sf49'
+      ? 9.84
+      : boardSizeKey === 'sf42'
+        ? 8.97
+        : boardSizeKey === 'sf35'
+          ? 8.11
+          : 5.95;
+
+  const seaTimeUniform = useMemo(() => createSeaTimeUniform(), []);
+  useFrame((_, delta) => {
+    if (!animationsEnabled) return;
+    seaTimeUniform.value += Math.min(delta, 0.05);
+  });
+
+  const hasRobber = screen === 'playing' && gameState ? gameState.hasRobber !== false : !isSeafarers || activeBoard.desertHexId >= 0;
   const robberHexId =
     screen === 'playing' && gameState ? gameState.robberHexId : activeBoard.desertHexId;
-  const robberHex = activeBoard.hexes[robberHexId] ?? activeBoard.hexes[activeBoard.desertHexId];
+  const robberHex =
+    hasRobber && robberHexId >= 0
+      ? activeBoard.hexes[robberHexId] ?? activeBoard.hexes[activeBoard.desertHexId]
+      : null;
 
-  const players =
+  const hasPirate =
+    isSeafarers &&
+    (screen === 'playing' && gameState
+      ? gameState.hasPirate !== false
+      : activeBoard.pirateStartHexId !== undefined);
+  const pirateHexId =
     screen === 'playing' && gameState
-      ? gameState.players
-      : isExpansion
-        ? MENU_PREVIEW_PLAYERS_5_6
-        : MENU_PREVIEW_PLAYERS;
+      ? gameState.pirateHexId ?? null
+      : activeBoard.pirateStartHexId ?? null;
+  const pirateAnchor: [number, number] =
+    pirateHexId !== null && activeBoard.hexes[pirateHexId]
+      ? [activeBoard.hexes[pirateHexId].x, activeBoard.hexes[pirateHexId].z]
+      : activeBoard.pirateFrameAnchor ?? [frameHalfX - 1.85, 0];
+
+  const previewPlayers = is56
+    ? MENU_PREVIEW_PLAYERS_5_6.slice(0, Math.max(5, Math.min(6, menuPreviewPlayerCount)))
+    : MENU_PREVIEW_PLAYERS.slice(0, Math.max(3, Math.min(4, menuPreviewPlayerCount)));
+  const players =
+    screen === 'playing' && gameState ? gameState.players : previewPlayers;
 
   const showPairedMarkers =
     screen === 'playing' &&
     gameState !== null &&
-    isExpansion &&
+    is56 &&
     gameState.primaryPlayerIndex !== undefined &&
     gameState.secondaryPlayerIndex !== undefined;
+
+  const shorelinePieces = useMemo(
+    () => (isSeafarers ? computeSeafarersShorelinePieces(activeBoard) : []),
+    [isSeafarers, activeBoard],
+  );
+
+  const fogRevealByHexId = useMemo(() => {
+    const map = new Map<number, FogRevealAnimation>();
+    if (screen !== 'playing') return map;
+    for (const reveal of fogReveals) {
+      map.set(reveal.hexId, reveal);
+    }
+    return map;
+  }, [screen, fogReveals]);
 
   return (
     <group name="board-diorama">
       {/* Wooden tavern table surface (top at y = 0.00) */}
-      <group scale={isExpansion ? [1.28, 1, 1.42] : [1, 1, 1]}>
+      <group scale={tableScale}>
         <primitive object={tableModel} />
       </group>
 
       {/* Coastal hexagonal sea frame (water at y = 0.09) */}
       <CoastalSeaFrameMesh
-        key={isExpansion ? 'sea-5-6' : 'sea-base'}
-        modelPath={isExpansion ? '/models/sea_frame_5_6.glb' : '/models/sea_frame.glb'}
-        animationsEnabled={animationsEnabled}
+        key={boardSizeKey}
+        modelPath={seaFramePath}
+        timeUniform={seaTimeUniform}
       />
 
       {/* Pointy-top terrain diorama hexes */}
-      {activeBoard.hexes.map((hex) => (
-        <HexTileMesh
-          key={hex.id}
-          hex={hex}
-          animationsEnabled={animationsEnabled}
-          isHighlighted={
-            highlightedSum !== null &&
-            hex.number === highlightedSum &&
-            hex.id !== robberHexId &&
-            hex.terrain !== 'desert'
-          }
-        />
-      ))}
+      {activeBoard.hexes.map((hex) => {
+        const reveal = fogRevealByHexId.get(hex.id);
+        return (
+          <HexTileMesh
+            key={`${boardSizeKey}-${hex.id}-${hex.terrain}`}
+            hex={hex}
+            animationsEnabled={animationsEnabled}
+            seaTimeUniform={seaTimeUniform}
+            revealKey={reveal ? reveal.id : null}
+            revealDurationMs={reveal?.durationMs}
+            isHighlighted={
+              highlightedSum !== null &&
+              hex.number === highlightedSum &&
+              hex.id !== robberHexId &&
+              hex.terrain !== 'desert' &&
+              hex.terrain !== 'sea' &&
+              hex.terrain !== 'fog'
+            }
+          />
+        );
+      })}
 
-      {/* 18 number tokens */}
-      {activeBoard.hexes.map((hex) =>
-        hex.number !== null ? (
+      {/* Modular sculpted coastal beaches, surf foam, turquoise shallows & granite outcrops */}
+      {isSeafarers &&
+        shorelinePieces.map((piece) => {
+          const reveal =
+            piece.hexIds
+              .map((hid) => fogRevealByHexId.get(hid))
+              .find((r): r is FogRevealAnimation => Boolean(r && r.terrain !== 'sea')) ?? null;
+          return (
+            <CoastalKitPiece
+              key={piece.key}
+              kind={piece.kind}
+              x={piece.x}
+              z={piece.z}
+              rotationY={piece.rotationY}
+              timeUniform={seaTimeUniform}
+              revealKey={reveal ? reveal.id : null}
+              revealDurationMs={reveal?.durationMs}
+            />
+          );
+        })}
+
+      {/* Dissipating fog cloud canopy, surf ripple & gold discovery shimmer */}
+      {screen === 'playing' &&
+        isSeafarers &&
+        fogReveals.map((reveal) => {
+          const hex = activeBoard.hexes[reveal.hexId];
+          return hex ? (
+            <FogRevealEffect key={`fog-reveal-${reveal.id}`} hex={hex} reveal={reveal} />
+          ) : null;
+        })}
+
+      {/* Number tokens */}
+      {activeBoard.hexes.map((hex) => {
+        if (hex.number === null) return null;
+        const reveal = fogRevealByHexId.get(hex.id);
+        return (
           <NumberTokenMesh
             key={`tok-${hex.id}`}
             hex={hex}
             tokenNumber={hex.number}
-            isBlocked={hex.id === robberHexId}
+            isBlocked={hasRobber && hex.id === robberHexId}
+            revealKey={reveal ? reveal.id : null}
+            revealDurationMs={reveal?.durationMs}
           />
-        ) : null,
-      )}
+        );
+      })}
 
-      {/* 9 coastal harbor piers with upright rate badges */}
+      {/* Coastal harbor piers with upright rate badges */}
       {activeBoard.harbors.map((harbor) => (
         <HarborPierMesh
           key={`harbor-${harbor.id}`}
@@ -975,6 +2036,29 @@ export function BoardScene(): React.JSX.Element {
         );
       })}
 
+      {/* Placed Seafarers ships */}
+      {isSeafarers &&
+        activeBoard.edges.map((edge) => {
+          if (edge.shipPlayerId === null || edge.shipPlayerId === undefined) return null;
+          const owner = players[edge.shipPlayerId];
+          if (!owner) return null;
+          const dropKey =
+            lastPlacedEntity?.kind === 'ship' && lastPlacedEntity.id === edge.id
+              ? lastPlacedEntity.key
+              : null;
+          return (
+            <ShipPiece
+              key={`ship-${edge.id}`}
+              edge={edge}
+              color={owner.color}
+              isWarship={Boolean(edge.isWarship)}
+              dropKey={dropKey}
+              animationsEnabled={animationsEnabled}
+              waterOffset={getCoastalShipRenderOffset(activeBoard, edge)}
+            />
+          );
+        })}
+
       {/* Placed settlements and cities */}
       {activeBoard.vertices.map((vertex) => {
         if (vertex.building === null) return null;
@@ -997,8 +2081,37 @@ export function BoardScene(): React.JSX.Element {
         );
       })}
 
+      {/* Seafarers scenario vertex props: S5 tribe gifts, S6 native villages, S7 pirate fortresses, S8 wonder sites & forbidden markers */}
+      {isSeafarers &&
+        activeBoard.vertices.map((vertex) => (
+          <React.Fragment key={`sf-v-${vertex.id}`}>
+            {vertex.tribeGift && <TribeGiftProp vertex={vertex} />}
+            {vertex.nativeVillage && <NativeVillageProp vertex={vertex} />}
+            {vertex.pirateFortress && (
+              <PirateFortressProp
+                vertex={vertex}
+                ownerColor={
+                  vertex.colorClaimPlayerId !== null && vertex.colorClaimPlayerId !== undefined
+                    ? players[vertex.colorClaimPlayerId]?.color ?? null
+                    : null
+                }
+              />
+            )}
+            {vertex.wonderSite && <WonderSiteProp vertex={vertex} />}
+          </React.Fragment>
+        ))}
+
       {/* Robber pawn (y=0.16 on desert, y=0.205 atop blocked number token) */}
       {robberHex && <RobberPiece hex={robberHex} />}
+
+      {/* Seafarers Pirate ship pawn */}
+      {hasPirate && (
+        <PiratePiece
+          x={pirateAnchor[0]}
+          z={pirateAnchor[1]}
+          animationsEnabled={animationsEnabled}
+        />
+      )}
 
       {/* Decorative wooden player piece trays around the board */}
       {players.map((p, idx) => (
@@ -1009,6 +2122,7 @@ export function BoardScene(): React.JSX.Element {
           settlements={p.remainingPieces.settlement}
           cities={p.remainingPieces.city}
           roads={p.remainingPieces.road}
+          ships={isSeafarers ? p.remainingPieces.ship : undefined}
         />
       ))}
 
@@ -1032,6 +2146,15 @@ export function BoardScene(): React.JSX.Element {
 
       {/* Two 3-slot mahogany bank & development card trays flanking the board */}
       <BankCardTrays />
+
+      {/* Scenario 8: 5 square Wonder cards laid neatly along the top table edge */}
+      {hasWonders && (
+        <WonderTabletopRow
+          wonders={wonders}
+          players={players}
+          animationsEnabled={animationsEnabled}
+        />
+      )}
     </group>
   );
 }

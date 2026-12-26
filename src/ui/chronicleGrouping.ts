@@ -61,6 +61,19 @@ function aggregateDistributions(
 function getEventOwnerId(ev: GameEvent): number | null {
   switch (ev.type) {
     case 'BUILDING_PLACED':
+    case 'SHIP_MOVED':
+    case 'PIRATE_MOVED':
+    case 'GOLD_PICKED':
+    case 'FOG_REVEALED':
+    case 'FOREIGN_ISLAND_BONUS':
+    case 'TRIBE_GIFT_CLAIMED':
+    case 'HARBOR_PLACED':
+    case 'CLOTH_GAINED':
+    case 'WARSHIP_CONVERTED':
+    case 'PIRATE_RAID':
+    case 'FORTRESS_ATTACKED':
+    case 'WONDER_CLAIMED':
+    case 'WONDER_STAGE_BUILT':
     case 'DEV_CARD_BOUGHT':
     case 'DEV_CARD_PLAYED':
     case 'ROBBER_MOVED':
@@ -146,7 +159,7 @@ export function groupChronicleEvents(events: readonly GameEvent[]): ChronicleBlo
           setupRound,
         });
         block.entries.push({ kind: 'event', event: ev });
-      } else if (ev.kind === 'road') {
+      } else if (ev.kind === 'road' || ev.kind === 'ship') {
         const open = currentOpenTurn();
         const block =
           open && open.isSetup && open.playerId === ev.playerId
@@ -241,8 +254,15 @@ export function groupChronicleEvents(events: readonly GameEvent[]): ChronicleBlo
       continue;
     }
 
-    // CARDS_DISCARDED and AWARD_CHANGED attach to the currently open turn block when one exists
-    if (ev.type === 'CARDS_DISCARDED' || ev.type === 'AWARD_CHANGED') {
+    // CARDS_DISCARDED, AWARD_CHANGED, and Seafarers turn-attached events join the open turn block
+    if (
+      ev.type === 'CARDS_DISCARDED' ||
+      ev.type === 'AWARD_CHANGED' ||
+      ev.type === 'GOLD_PICKED' ||
+      ev.type === 'CLOTH_GAINED' ||
+      ev.type === 'PIRATE_FLEET_MOVED' ||
+      ev.type === 'PIRATE_RAID'
+    ) {
       const open = currentOpenTurn();
       if (open) {
         open.entries.push({ kind: 'event', event: ev });

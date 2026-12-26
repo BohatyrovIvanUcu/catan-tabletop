@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   WINDMILL_AXIS_GLTF,
+  computeFogRevealMotion,
   computeHarborBoatMotion,
   computeSheepPose,
   computeWindmillAngle,
@@ -90,5 +91,40 @@ describe('boardAnimationMath', () => {
         expect(Math.abs(m.yawY)).toBeLessThanOrEqual(0.035);
       }
     }
+  });
+
+  it('computes smooth fog reveal motion for land and sea tiles', () => {
+    const landStart = computeFogRevealMotion(0, true);
+    expect(landStart.hexY).toBeCloseTo(-0.34, 5);
+    expect(landStart.cloudOpacity).toBeCloseTo(1, 5);
+    expect(landStart.tokenVisible).toBe(false);
+    expect(landStart.coastY).toBeCloseTo(-0.22, 5);
+
+    const landMid = computeFogRevealMotion(0.5, true);
+    expect(landMid.hexY).toBeGreaterThan(-0.34);
+    expect(landMid.cloudY).toBeGreaterThan(0);
+    expect(landMid.cloudOpacity).toBeGreaterThan(0);
+    expect(landMid.cloudOpacity).toBeLessThan(1);
+    expect(landMid.tokenVisible).toBe(false);
+    expect(landMid.rippleOpacity).toBeGreaterThan(0);
+    expect(landMid.goldHaloOpacity).toBeGreaterThan(0);
+
+    const landEnd = computeFogRevealMotion(1, true);
+    expect(landEnd.hexY).toBeCloseTo(0, 5);
+    expect(landEnd.hexScale).toBeCloseTo(1, 5);
+    expect(landEnd.coastY).toBeCloseTo(0, 5);
+    expect(landEnd.cloudOpacity).toBeCloseTo(0, 5);
+    expect(landEnd.tokenVisible).toBe(true);
+    expect(landEnd.tokenYOffset).toBeCloseTo(0, 5);
+    expect(landEnd.tokenScale).toBeCloseTo(1, 5);
+
+    const seaStart = computeFogRevealMotion(0, false);
+    const seaMid = computeFogRevealMotion(0.5, false);
+    const seaEnd = computeFogRevealMotion(1, false);
+    expect(seaStart.hexY).toBe(0);
+    expect(seaMid.hexY).toBe(0);
+    expect(seaEnd.hexY).toBe(0);
+    expect(seaStart.cloudOpacity).toBeCloseTo(1, 5);
+    expect(seaEnd.cloudOpacity).toBeCloseTo(0, 5);
   });
 });

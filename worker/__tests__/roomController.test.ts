@@ -838,4 +838,71 @@ describe('RoomController', () => {
     });
     expect(findMessage(tradeRes, 'c1', 'ACTION_REJECTED')).toBeDefined();
   });
+
+  it('supports Seafarers lobby mode, color remap, parallel GOLD_PICK, and fog/S5 secrecy per viewer', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('SEA123', null, clock);
+
+    ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Captain' });
+    ctrl.handleMessage('c2', { type: 'HELLO', nickname: 'Mate' });
+
+    // Switch to 5-6 first so player gets green/purple, then switch to Seafarers
+    ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', boardMode: 'expansion_5_6' });
+    ctrl.handleMessage('c1', { type: 'SELECT_COLOR', color: 'green' });
+    ctrl.handleMessage('c1', {
+      type: 'UPDATE_LOBBY',
+      boardMode: 'seafarers',
+      seafarers: { scenarioId: 'fog_islands', mapVariant: 'official' },
+    });
+
+    const snap = ctrl.buildPublicRoomSnapshot();
+    expect(snap.settings.boardMode).toBe('seafarers');
+    expect(snap.settings.playerCount).toBe(4);
+    expect(snap.settings.seafarers?.scenarioId).toBe('fog_islands');
+    expect(['red', 'blue', 'orange', 'white']).toContain(snap.seats[0].color);
+
+    // Start match and verify fog secrecy per viewer
+    ctrl.handleMessage('c1', { type: 'START_GAME' });
+    const msg0 = ctrl.buildRoomStateMessageForSeat(0, []);
+    const gs0 = msg0.gameState!;
+    expect(gs0.board.boardMode).toBe('seafarers');
+    expect(gs0.board.fogNumberDeck ?? []).toHaveLength(0);
+    const fogHex = gs0.board.hexes.find((h) => h.terrain === 'fog');
+    expect(fogHex?.hiddenTerrain).toBeUndefined();
+
+    // Test parallel GOLD_PICK (human seat 0 + bot seat 2)
+    const serverState = ctrl.getPersistedState().gameState!;
+    serverState.phase = 'GOLD_PICK';
+    serverState.goldReturnPhase = 'MAIN';
+    serverState.pendingGoldPicks = { 0: 1, 2: 1 };
+
+    // Out-of-turn / unauthorized action rejected during GOLD_PICK
+    const wrongPlayer = ctrl.handleMessage('c2', {
+      type: 'GAME_ACTION',
+      action: {
+        type: 'PICK_GOLD_RESOURCES',
+        playerId: 1,
+        resources: { lumber: 1, brick: 0, wool: 0, grain: 0, ore: 0 },
+      },
+    });
+    expect(findMessage(wrongPlayer, 'c2', 'ACTION_REJECTED')).toBeDefined();
+
+    // Authorized human pick succeeds while waiting for bot
+    const goodPick = ctrl.handleMessage('c1', {
+      type: 'GAME_ACTION',
+      action: {
+        type: 'PICK_GOLD_RESOURCES',
+        playerId: 0,
+        resources: { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 1 },
+      },
+    });
+    expect(goodPick.some((e) => e.kind === 'BROADCAST_STATE')).toBe(true);
+    expect(ctrl.getPersistedState().gameState!.phase).toBe('GOLD_PICK');
+
+    // Alarm steps bot seat 2 to finish GOLD_PICK
+    clock.advance(5000);
+    const botPick = ctrl.handleAlarm();
+    expect(botPick.some((e) => e.kind === 'BROADCAST_STATE')).toBe(true);
+    expect(ctrl.getPersistedState().gameState!.phase).toBe('MAIN');
+  });
 });

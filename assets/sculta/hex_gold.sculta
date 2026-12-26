@@ -1,0 +1,53 @@
+# Pointy-top Gold River diorama hex (clearance contract: r in [0.305, 0.765] above z = 0.165)
+gold_base = cyl(0.985, 0.16, segs=6, z0=0) | rot(0, 0, 30) | bevel(top_rim, 0.015, segs=1)
+  | mat("gold_meadow", color=(0.45, 0.67, 0.30), metallic=0.0, roughness=0.82)
+
+_riv_pts = [
+  (-0.62, 0.32, 0.156),
+  (-0.46, 0.38, 0.156),
+  (-0.22, 0.46, 0.156),
+  (0.10, 0.48, 0.156),
+  (0.36, 0.36, 0.156),
+  (0.52, 0.10, 0.156),
+  (0.52, -0.22, 0.156),
+  (0.42, -0.46, 0.156),
+]
+gold_river = tube(_riv_pts, r=0.115) | scale(1, 1, 0.06) | move(0, 0, 0.152)
+  | mat("river_water", color=(0.18, 0.68, 0.80), metallic=0.05, roughness=0.20)
+
+def boulder(px, py, sx, sy, sz, a) = icosphere(0.12, subdiv=1) | scale(sx, sy, sz) | rot(0, 0, a) | move(px, py, 0.15)
+_rocks = [
+  boulder(-0.56, 0.10, 1.15, 0.90, 1.65, 20),
+  boulder(-0.48, 0.30, 1.05, 0.85, 2.05, -15),
+  boulder(-0.34, 0.46, 0.95, 0.80, 1.50, 45),
+  boulder(0.48, -0.20, 0.95, 0.85, 1.25, 30),
+  boulder(0.38, 0.44, 0.85, 0.78, 1.10, -25),
+]
+gold_cliffs = union(_rocks)
+  | mat("gold_rock", color=(0.48, 0.50, 0.52), metallic=0.05, roughness=0.80)
+
+_nugs = [
+  icosphere(0.052, subdiv=1) | scale(1.2, 0.9, 0.8) | move(0.02, 0.50, 0.175),
+  icosphere(0.044, subdiv=1) | scale(0.9, 1.2, 0.7) | move(0.15, 0.46, 0.175),
+  icosphere(0.055, subdiv=1) | scale(1.1, 1.0, 0.85) | move(0.48, 0.12, 0.178),
+  icosphere(0.042, subdiv=1) | scale(1.0, 1.1, 0.75) | move(0.46, 0.25, 0.174),
+  icosphere(0.048, subdiv=1) | scale(1.15, 0.85, 0.8) | move(-0.22, -0.48, 0.175),
+  icosphere(0.040, subdiv=1) | scale(1.0, 1.0, 0.75) | move(-0.34, -0.40, 0.174),
+  icosphere(0.046, subdiv=1) | scale(1.1, 0.95, 0.8) | move(0.28, -0.46, 0.176),
+]
+gold_nuggets = union(_nugs)
+  | mat("gold_nuggets", color=(0.94, 0.76, 0.20), metallic=0.88, roughness=0.22)
+
+def pine(px, py, s) = cone(0.11 * s, 0.0, 0.26 * s, segs=7, z0=0.19) | move(px, py, 0)
+_pines = [
+  pine(-0.46, -0.24, 1.05),
+  pine(-0.56, -0.10, 0.82),
+  pine(-0.14, -0.56, 0.92),
+  pine(0.14, -0.54, 1.02),
+  pine(0.56, 0.02, 0.86),
+]
+_trunks = [cyl(0.022, 0.08, segs=6, z0=0.14, at=(px, py, 0)) for (px, py) in [(-0.46,-0.24),(-0.56,-0.10),(-0.14,-0.56),(0.14,-0.54),(0.56,0.02)]]
+gold_pines = union(_pines)
+  | mat("gold_pine", color=(0.18, 0.44, 0.25), metallic=0.0, roughness=0.78)
+gold_trunks = union(_trunks)
+  | mat("gold_trunk", color=(0.38, 0.24, 0.14), metallic=0.0, roughness=0.86)

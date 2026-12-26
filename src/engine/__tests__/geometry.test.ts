@@ -53,7 +53,7 @@ describe('board geometry', () => {
 });
 
 describe('board generation', () => {
-  const EXPECTED_TERRAINS: Record<TerrainType, number> = {
+  const EXPECTED_TERRAINS: Partial<Record<TerrainType, number>> = {
     lumber: 4,
     wool: 4,
     grain: 4,
@@ -148,7 +148,7 @@ describe('board generation', () => {
 });
 
 describe('5–6 player extension geometry & board generation', () => {
-  const EXPECTED_TERRAINS_5_6: Record<TerrainType, number> = {
+  const EXPECTED_TERRAINS_5_6: Partial<Record<TerrainType, number>> = {
     lumber: 6,
     wool: 6,
     grain: 6,

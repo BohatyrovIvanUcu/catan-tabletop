@@ -1,4 +1,11 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+// Visual rule: all SVG card/diagram artwork surfaced in RulesModal
+// (`ResourceCardFace`, `DevCardFace`, `WonderCardFace`, `AwardCardArt`,
+// `TerrainHexSvgGroup`) must follow the Cozy Artisan layered vector style:
+// multi-stop jewel-toned gradients, radial spotlight glow + dark edge vignette,
+// layered silhouettes with sunlit/shaded facets and sparkles, and double ornate
+// gilded inner borders with corner pearl rivets and diamond pips — never flat
+// shapes on plain fills.
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,15 +20,17 @@ import {
   RESOURCE_TYPES,
   type DevCardType,
   type ResourceBundle,
+  type SeafarersScenarioId,
   type TerrainType,
 } from '../../engine/types.ts';
 import { translate } from '../../i18n/index.ts';
 import { useGameStore } from '../../store/gameStore.ts';
-import { ArtisanPanel, GoldDivider, PairedMarkerBadge } from '../ArtisanPrimitives.tsx';
+import { ArtisanPanel, BrassSegmentedControl, GoldDivider, PairedMarkerBadge } from '../ArtisanPrimitives.tsx';
 import {
   DevCardFace,
   DevCardStackFace,
   ResourceCardFace,
+  WonderCardFace,
 } from '../ResourceCardArt.tsx';
 import {
   AwardCardArt,
@@ -29,6 +38,7 @@ import {
   HarborRateCalculator,
   LongestRoadComparisonDiagram,
   PlacementRulesDiagram,
+  SeafarersScenarioMapSvg,
   SetupInteractiveDiagram,
   TerrainHexBadge,
   TurnAndRobberSimulator,
@@ -40,6 +50,7 @@ import {
 import {
   RULES_CHAPTER_IDS,
   RULES_CONTENT,
+  type RulesBuildEntry,
   type RulesChapterId,
 } from './rulesContent.ts';
 
@@ -49,7 +60,13 @@ interface RulesModalProps {
   initialChapter?: RulesChapterId;
 }
 
-function CostEquationCards({ bundle }: { bundle: ResourceBundle }): React.JSX.Element {
+function CostEquationCards({
+  bundle,
+  compact = false,
+}: {
+  bundle: ResourceBundle;
+  compact?: boolean;
+}): React.JSX.Element {
   const expanded: (typeof RESOURCE_TYPES)[number][] = [];
   for (const res of RESOURCE_TYPES) {
     for (let i = 0; i < bundle[res]; i++) {
@@ -57,19 +74,85 @@ function CostEquationCards({ bundle }: { bundle: ResourceBundle }): React.JSX.El
     }
   }
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className={`flex flex-wrap items-center ${compact ? 'gap-1' : 'gap-1.5'}`}>
       {expanded.map((res, idx) => (
         <React.Fragment key={`${res}-${idx}`}>
           {idx > 0 && (
-            <span aria-hidden="true" className="font-headline text-title-md font-bold text-ink-soft">
+            <span
+              aria-hidden="true"
+              className={`font-headline font-bold text-ink-soft ${compact ? 'text-[0.72rem]' : 'text-title-md'}`}
+            >
               +
             </span>
           )}
-          <div className="h-12 w-9.5 shrink-0 overflow-hidden rounded-[4px] border border-ink/55 shadow-xs">
+          <div
+            className={`shrink-0 overflow-hidden rounded-[4px] border border-ink/55 shadow-xs ${
+              compact ? 'h-9 w-7' : 'h-12 w-9.5'
+            }`}
+          >
             <ResourceCardFace resource={res} className="h-full w-full" />
           </div>
         </React.Fragment>
       ))}
+    </div>
+  );
+}
+
+function BuildRecipeCard({
+  item,
+  stockLabel,
+  rightSlot,
+}: {
+  item: RulesBuildEntry;
+  stockLabel: string;
+  rightSlot?: React.ReactNode;
+}): React.JSX.Element {
+  const body = (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gold/35 pb-2">
+        <div className="flex items-center gap-2">
+          <h4 className="font-headline text-headline-md font-bold text-crimson">
+            {item.title}
+          </h4>
+          <span className="rounded-sm border border-gold bg-forest px-1.5 py-0.5 font-mono text-[0.583rem] font-bold text-gold-bright">
+            {item.vpLabel}
+          </span>
+        </div>
+        {item.stockCount !== null && (
+          <span className="font-mono text-[0.611rem] font-bold text-ink-soft tabular-nums">
+            {stockLabel}: {item.stockCount}
+          </span>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2.5">
+        <span className="font-headline text-headline-md font-bold text-ink-soft">
+          =
+        </span>
+        <CostEquationCards bundle={item.cost} />
+      </div>
+
+      <p className="font-body text-body-md text-ink">{item.summary}</p>
+      <ul className="list-disc space-y-1 pl-4 font-body text-label-sm text-ink-soft">
+        {item.rules.map((r) => (
+          <li key={r}>{r}</li>
+        ))}
+      </ul>
+    </div>
+  );
+
+  if (rightSlot) {
+    return (
+      <div className="grid gap-3 rounded-sm border border-gold/65 bg-vellum p-3.5 shadow-xs sm:grid-cols-[minmax(0,1fr)_11.5rem] sm:items-stretch">
+        {body}
+        <div className="flex flex-col">{rightSlot}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-2.5 rounded-sm border border-gold/65 bg-vellum p-3.5 shadow-xs">
+      {body}
     </div>
   );
 }
@@ -113,12 +196,15 @@ export function RulesModal({
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const [chapter, setChapter] = useState<RulesChapterId>(initialChapter);
+  const [seafarersSub, setSeafarersSub] = useState<'overview' | SeafarersScenarioId>('overview');
+  const [seafarersMapPlayers, setSeafarersMapPlayers] = useState<3 | 4>(4);
   const [selectedTerrain, setSelectedTerrain] = useState<TerrainType>('lumber');
   const [selectedDevCard, setSelectedDevCard] = useState<DevCardType>('knight');
 
   useEffect(() => {
     if (open) {
       setChapter(initialChapter);
+      setSeafarersSub('overview');
     }
   }, [open, initialChapter]);
 
@@ -176,6 +262,9 @@ export function RulesModal({
 
   const selectChapter = (next: RulesChapterId, focusTab = false) => {
     setChapter(next);
+    if (next === 'seafarers') {
+      setSeafarersSub('overview');
+    }
     if (scrollPaneRef.current) {
       scrollPaneRef.current.scrollTop = 0;
     }
@@ -183,6 +272,14 @@ export function RulesModal({
     if (btn) {
       btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       if (focusTab) btn.focus();
+    }
+  };
+
+  const selectSeafarersSub = (next: 'overview' | SeafarersScenarioId) => {
+    setChapter('seafarers');
+    setSeafarersSub(next);
+    if (scrollPaneRef.current) {
+      scrollPaneRef.current.scrollTop = 0;
     }
   };
 
@@ -206,6 +303,45 @@ export function RulesModal({
 
   const chapterIdx = RULES_CHAPTER_IDS.indexOf(chapter);
   const activeChapterMeta = content.chapters[chapterIdx];
+  const seafarersScenarios = content.seafarers.scenarios;
+  const seafarersSubOrder: ReadonlyArray<'overview' | SeafarersScenarioId> = [
+    'overview',
+    ...seafarersScenarios.map((s) => s.id),
+  ];
+  const seafarersSubIdx = seafarersSubOrder.indexOf(seafarersSub);
+  const activeScenarioEntry =
+    chapter === 'seafarers' && seafarersSub !== 'overview'
+      ? seafarersScenarios.find((s) => s.id === seafarersSub) ?? null
+      : null;
+
+  const canGoPrev =
+    chapter === 'seafarers' ? true : chapterIdx > 0;
+  const canGoNext =
+    chapter === 'seafarers'
+      ? seafarersSubIdx < seafarersSubOrder.length - 1
+      : chapterIdx < RULES_CHAPTER_IDS.length - 1;
+
+  const handlePrev = () => {
+    if (chapter === 'seafarers') {
+      if (seafarersSubIdx > 0) {
+        selectSeafarersSub(seafarersSubOrder[seafarersSubIdx - 1]);
+      } else {
+        selectChapter(RULES_CHAPTER_IDS[chapterIdx - 1]);
+      }
+      return;
+    }
+    if (chapterIdx > 0) selectChapter(RULES_CHAPTER_IDS[chapterIdx - 1]);
+  };
+
+  const handleNext = () => {
+    if (chapter === 'seafarers') {
+      if (seafarersSubIdx < seafarersSubOrder.length - 1) {
+        selectSeafarersSub(seafarersSubOrder[seafarersSubIdx + 1]);
+      }
+      return;
+    }
+    if (chapterIdx < RULES_CHAPTER_IDS.length - 1) selectChapter(RULES_CHAPTER_IDS[chapterIdx + 1]);
+  };
   const activeTerrain =
     content.resources.terrains.find((t) => t.terrain === selectedTerrain) ??
     content.resources.terrains[0];
@@ -230,7 +366,7 @@ export function RulesModal({
           {/* Slim Left Navigation Rail */}
           <nav
             aria-label={content.title}
-            className="bg-forest-tapestry shrink-0 border-b border-gold/60 md:w-[10.75rem] md:border-b-0 md:border-r-2 md:border-gold"
+            className="bg-forest-tapestry shrink-0 border-b border-gold/60 md:w-[12.25rem] md:border-b-0 md:border-r-2 md:border-gold md:flex md:flex-col"
           >
             <div className="flex items-center gap-2 border-b border-gold/45 px-3 py-2.5 pr-12 text-vellum md:px-3 md:py-3 md:pr-3">
               <span className="flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded-sm border border-gold bg-crimson text-vellum shadow-xs">
@@ -253,39 +389,101 @@ export function RulesModal({
               {content.chapters.map((ch, idx) => {
                 const selected = ch.id === chapter;
                 return (
-                  <button
-                    key={ch.id}
-                    ref={(el) => {
-                      tabRefs.current[ch.id] = el;
-                    }}
-                    type="button"
-                    role="tab"
-                    id={`rules-tab-${ch.id}`}
-                    aria-selected={selected}
-                    tabIndex={selected ? 0 : -1}
-                    onClick={() => selectChapter(ch.id)}
-                    className={`rules-tab flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap px-2.5 py-2 text-left transition-colors md:whitespace-normal md:px-3 md:py-2.5 ${
-                      selected
-                        ? 'bg-gold/22 text-gold-bright'
-                        : 'text-vellum-deep/85 hover:bg-vellum/8 hover:text-vellum'
-                    }`}
-                  >
-                    <span
-                      className={`flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-sm border font-mono text-[0.611rem] font-bold tabular-nums ${
+                  <React.Fragment key={ch.id}>
+                    <button
+                      ref={(el) => {
+                        tabRefs.current[ch.id] = el;
+                      }}
+                      type="button"
+                      role="tab"
+                      id={`rules-tab-${ch.id}`}
+                      aria-selected={selected}
+                      tabIndex={selected ? 0 : -1}
+                      onClick={() => selectChapter(ch.id)}
+                      className={`rules-tab flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap px-2.5 py-2 text-left transition-colors md:whitespace-normal md:px-3 md:py-2.5 ${
                         selected
-                          ? 'border-gold-bright bg-gold text-gold-ink'
-                          : 'border-gold/45 bg-forest text-vellum-deep'
+                          ? 'bg-gold/22 text-gold-bright'
+                          : 'text-vellum-deep/85 hover:bg-vellum/8 hover:text-vellum'
                       }`}
                     >
-                      {idx + 1}
-                    </span>
-                    <span className="font-headline text-[0.82rem] font-bold leading-tight">
-                      {ch.shortTitle}
-                    </span>
-                  </button>
+                      <span
+                        className={`flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-sm border font-mono text-[0.611rem] font-bold tabular-nums ${
+                          selected
+                            ? 'border-gold-bright bg-gold text-gold-ink'
+                            : 'border-gold/45 bg-forest text-vellum-deep'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <span className="font-headline text-[0.82rem] font-bold leading-tight">
+                        {ch.shortTitle}
+                      </span>
+                    </button>
+
+                    {ch.id === 'seafarers' && selected && (
+                      <div className="hidden border-l border-gold/40 ml-5 my-1 pl-2 md:flex md:flex-col md:gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => selectSeafarersSub('overview')}
+                          className={`cursor-pointer rounded-sm px-2 py-1 text-left font-body text-[0.667rem] font-bold leading-snug transition-colors ${
+                            seafarersSub === 'overview'
+                              ? 'bg-gold/25 text-gold-bright'
+                              : 'text-vellum-deep/80 hover:bg-vellum/10 hover:text-vellum'
+                          }`}
+                        >
+                          {content.seafarers.overviewSubLabel}
+                        </button>
+                        {seafarersScenarios.map((sc) => (
+                          <button
+                            key={sc.id}
+                            type="button"
+                            onClick={() => selectSeafarersSub(sc.id)}
+                            className={`cursor-pointer rounded-sm px-2 py-1 text-left font-body text-[0.64rem] font-bold leading-snug transition-colors ${
+                              seafarersSub === sc.id
+                                ? 'bg-gold/25 text-gold-bright'
+                                : 'text-vellum-deep/80 hover:bg-vellum/10 hover:text-vellum'
+                            }`}
+                          >
+                            {sc.shortName}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </React.Fragment>
                 );
               })}
             </div>
+
+            {/* Mobile horizontal sub-navigation strip for Seafarers scenarios */}
+            {chapter === 'seafarers' && (
+              <div className="artisan-scroll flex gap-1 overflow-x-auto border-t border-gold/40 px-2 py-1.5 md:hidden">
+                <button
+                  type="button"
+                  onClick={() => selectSeafarersSub('overview')}
+                  className={`shrink-0 cursor-pointer rounded-sm border px-2 py-1 font-body text-[0.611rem] font-bold ${
+                    seafarersSub === 'overview'
+                      ? 'border-gold-bright bg-gold text-gold-ink'
+                      : 'border-gold/40 bg-forest text-vellum-deep'
+                  }`}
+                >
+                  {content.seafarers.overviewSubLabel}
+                </button>
+                {seafarersScenarios.map((sc) => (
+                  <button
+                    key={`mob-${sc.id}`}
+                    type="button"
+                    onClick={() => selectSeafarersSub(sc.id)}
+                    className={`shrink-0 cursor-pointer rounded-sm border px-2 py-1 font-body text-[0.611rem] font-bold ${
+                      seafarersSub === sc.id
+                        ? 'border-gold-bright bg-gold text-gold-ink'
+                        : 'border-gold/40 bg-forest text-vellum-deep'
+                    }`}
+                  >
+                    {sc.shortName}
+                  </button>
+                ))}
+              </div>
+            )}
           </nav>
 
           {/* Right Parchment Container with Floating Close & Pagination */}
@@ -408,7 +606,10 @@ export function RulesModal({
                               }`}
                             >
                               <div className="flex h-28 w-full items-center justify-center border-b border-gold/45 bg-gradient-to-b from-[#F5E9CE] to-[#E5D2AE] px-2">
-                                {item.terrain !== 'desert' ? (
+                                {item.terrain !== 'desert' &&
+                                item.terrain !== 'gold' &&
+                                item.terrain !== 'sea' &&
+                                item.terrain !== 'fog' ? (
                                   <div className="flex items-center justify-center">
                                     <TerrainHexBadge
                                       terrain={item.terrain}
@@ -610,40 +811,11 @@ export function RulesModal({
                     </h3>
                     <div className="grid gap-3 md:grid-cols-2">
                       {content.building.items.map((item) => (
-                        <div
+                        <BuildRecipeCard
                           key={item.id}
-                          className="flex flex-col gap-2.5 rounded-sm border border-gold/65 bg-vellum p-3.5 shadow-xs"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gold/35 pb-2">
-                            <div className="flex items-center gap-2">
-                              <h4 className="font-headline text-headline-md font-bold text-crimson">
-                                {item.title}
-                              </h4>
-                              <span className="rounded-sm border border-gold bg-forest px-1.5 py-0.5 font-mono text-[0.583rem] font-bold text-gold-bright">
-                                {item.vpLabel}
-                              </span>
-                            </div>
-                            {item.stockCount !== null && (
-                              <span className="font-mono text-[0.611rem] font-bold text-ink-soft tabular-nums">
-                                {content.building.stockLabel}: {item.stockCount}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-2.5">
-                            <span className="font-headline text-headline-md font-bold text-ink-soft">
-                              =
-                            </span>
-                            <CostEquationCards bundle={item.cost} />
-                          </div>
-
-                          <p className="font-body text-body-md text-ink">{item.summary}</p>
-                          <ul className="list-disc space-y-1 pl-4 font-body text-label-sm text-ink-soft">
-                            {item.rules.map((r) => (
-                              <li key={r}>{r}</li>
-                            ))}
-                          </ul>
-                        </div>
+                          item={item}
+                          stockLabel={content.building.stockLabel}
+                        />
                       ))}
                     </div>
 
@@ -961,6 +1133,221 @@ export function RulesModal({
                     </div>
                   </div>
                 )}
+
+                {chapter === 'seafarers' && seafarersSub === 'overview' && (
+                  <div className="animate-soft-in space-y-4 pb-10">
+                    <p className="font-body text-body-md leading-relaxed text-ink">
+                      {content.seafarers.intro}
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                      {content.seafarers.stats.map((st) => (
+                        <div
+                          key={st.label}
+                          className="rounded-sm border border-gold/60 bg-vellum-deep/75 px-2 py-2 text-center"
+                        >
+                          <div className="font-headline text-headline-md font-bold text-crimson">
+                            {st.value}
+                          </div>
+                          <div className="font-body text-[0.611rem] font-bold text-ink-soft">
+                            {st.label}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="space-y-3">
+                      <h3 className="font-headline text-headline-md font-bold text-ink">
+                        {content.seafarers.piecesSectionTitle}
+                      </h3>
+                      <BuildRecipeCard
+                        item={content.seafarers.shipBuild}
+                        stockLabel={content.building.stockLabel}
+                        rightSlot={
+                          <RulesModelViewer
+                            modelId="ship"
+                            className="h-36 w-full sm:h-full sm:min-h-[10.5rem]"
+                            label={content.seafarers.modelLabels.ship}
+                          />
+                        }
+                      />
+
+                      {content.seafarers.featureCards.map((card) => (
+                        <div
+                          key={card.modelId}
+                          className="grid gap-3 rounded-sm border border-gold/65 bg-vellum p-3.5 shadow-xs sm:grid-cols-[minmax(0,1fr)_11.5rem] sm:items-stretch"
+                        >
+                          <div className="flex flex-col gap-2">
+                            <div className="flex flex-wrap items-center gap-2 border-b border-gold/35 pb-2">
+                              <h4 className="font-headline text-headline-md font-bold text-crimson">
+                                {card.title}
+                              </h4>
+                              <span className="rounded-sm border border-gold bg-forest px-1.5 py-0.5 font-mono text-[0.583rem] font-bold text-gold-bright">
+                                {card.badge}
+                              </span>
+                            </div>
+                            <p className="font-body text-body-md text-ink">{card.summary}</p>
+                            <ul className="list-disc space-y-1 pl-4 font-body text-label-sm text-ink-soft">
+                              {card.rules.map((r) => (
+                                <li key={r}>{r}</li>
+                              ))}
+                            </ul>
+                          </div>
+                          <div className="flex flex-col">
+                            <RulesModelViewer
+                              modelId={card.modelId}
+                              className="h-36 w-full sm:h-full sm:min-h-[10rem]"
+                              label={content.seafarers.modelLabels[card.modelId]}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div>
+                      <h3 className="mb-2 font-headline text-headline-md font-bold text-ink">
+                        {content.seafarers.scenariosTitle}
+                      </h3>
+                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {seafarersScenarios.map((sc) => (
+                          <button
+                            key={sc.id}
+                            type="button"
+                            onClick={() => selectSeafarersSub(sc.id)}
+                            className="group flex cursor-pointer flex-col rounded-sm border border-gold/55 bg-vellum-deep/75 p-2.5 text-left transition-colors hover:border-gold hover:bg-vellum"
+                          >
+                            <div className="flex items-start justify-between gap-1.5">
+                              <span className="font-headline text-[0.78rem] font-bold text-ink group-hover:text-crimson">
+                                {sc.name}
+                              </span>
+                              <span className="shrink-0 rounded-sm border border-gold/60 bg-forest px-1.5 py-0.5 font-mono text-[0.528rem] font-bold text-gold-bright tabular-nums">
+                                {sc.vp}
+                              </span>
+                            </div>
+                            <p className="mt-1 flex-1 font-body text-[0.611rem] leading-snug text-ink-soft">
+                              {sc.note}
+                            </p>
+                            <span className="mt-1.5 font-body text-[0.583rem] font-bold text-crimson">
+                              {content.seafarers.openScenarioHint}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {chapter === 'seafarers' && activeScenarioEntry && (
+                  <div className="animate-soft-in space-y-4 pb-10">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-gold/60 bg-vellum-deep/75 px-3.5 py-2.5">
+                      <div>
+                        <h3 className="font-headline text-headline-md font-bold text-ink">
+                          {activeScenarioEntry.name}
+                        </h3>
+                        <p className="font-body text-[0.667rem] font-bold text-ink-soft">
+                          {activeScenarioEntry.playersNote}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {activeScenarioEntry.has3p4pVariant && (
+                          <BrassSegmentedControl
+                            ariaLabel={activeScenarioEntry.playersNote}
+                            value={seafarersMapPlayers}
+                            onChange={setSeafarersMapPlayers}
+                            options={[
+                              { value: 3 as const, label: content.seafarers.players3Label },
+                              { value: 4 as const, label: content.seafarers.players4Label },
+                            ]}
+                            buttonClassName="px-2.5 py-1 text-[0.667rem]"
+                          />
+                        )}
+                        <span className="rounded-sm border border-gold bg-forest px-2 py-1 font-mono text-[0.667rem] font-bold text-gold-bright tabular-nums">
+                          {activeScenarioEntry.vp}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="mb-1.5 font-headline text-title-md font-bold text-ink">
+                        {content.seafarers.mapPreviewLabel}
+                      </div>
+                      <SeafarersScenarioMapSvg
+                        scenarioId={activeScenarioEntry.id}
+                        playerCount={activeScenarioEntry.has3p4pVariant ? seafarersMapPlayers : 4}
+                        locale={locale}
+                      />
+                    </div>
+
+                    <div className="space-y-2.5 rounded-sm border border-gold/55 bg-vellum-deep/65 p-4">
+                      {activeScenarioEntry.paragraphs.map((para, idx) => (
+                        <p
+                          key={idx}
+                          className="font-body text-body-md leading-relaxed text-ink"
+                        >
+                          {para}
+                        </p>
+                      ))}
+                    </div>
+
+                    {activeScenarioEntry.id === 'wonders_of_catan' && (
+                      <div className="space-y-2.5">
+                        <div>
+                          <h4 className="font-headline text-headline-md font-bold text-ink">
+                            {content.seafarers.wondersSection.title}
+                          </h4>
+                          <p className="font-body text-label-sm text-ink-soft">
+                            {content.seafarers.wondersSection.subtitle}
+                          </p>
+                        </div>
+                        <div className="grid gap-3 lg:grid-cols-2">
+                          {content.seafarers.wondersSection.items.map((w) => (
+                            <div
+                              key={w.id}
+                              className="flex items-start gap-3 rounded-sm border border-gold/65 bg-vellum p-3 shadow-xs"
+                            >
+                              <div className="h-24 w-24 shrink-0 overflow-hidden rounded-lg border-2 border-gold shadow-sm">
+                                <WonderCardFace id={w.id} className="h-full w-full" />
+                              </div>
+                              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                                <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-gold/35 pb-1">
+                                  <h5 className="font-headline text-title-md font-bold text-crimson">
+                                    {w.name}
+                                  </h5>
+                                  <span className="shrink-0 rounded-sm border border-gold bg-forest px-1.5 py-0.5 font-mono text-[0.556rem] font-bold text-gold-bright">
+                                    {content.seafarers.wondersSection.stagesBadge}
+                                  </span>
+                                </div>
+                                <p className="font-body text-[0.667rem] font-bold text-ink">
+                                  <span className="text-ink-soft">
+                                    {content.seafarers.wondersSection.prerequisiteLabel}:
+                                  </span>{' '}
+                                  {w.prerequisite}
+                                </p>
+                                <p className="font-body text-[0.667rem] leading-snug text-ink-soft">
+                                  {w.description}
+                                </p>
+                                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 pt-0.5">
+                                  <span className="font-mono text-[0.583rem] font-bold text-ink-soft">
+                                    {content.seafarers.wondersSection.stageCostLabel}:
+                                  </span>
+                                  <CostEquationCards bundle={w.cost} compact />
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <CalloutNote label={content.seafarers.keyRulesLabel} blockLabel>
+                      <ul className="list-disc space-y-1 pl-4 font-body text-body-md text-ink">
+                        {activeScenarioEntry.highlights.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    </CalloutNote>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -968,8 +1355,8 @@ export function RulesModal({
             <div className="bg-forest-tapestry bevel-gold absolute bottom-3 right-4 z-20 flex items-center gap-1 rounded-md border border-gold px-1.5 py-1 shadow-lg">
               <button
                 type="button"
-                disabled={chapterIdx === 0}
-                onClick={() => selectChapter(RULES_CHAPTER_IDS[chapterIdx - 1])}
+                disabled={!canGoPrev}
+                onClick={handlePrev}
                 aria-label={content.prevChapter}
                 title={content.prevChapter}
                 className="artisan-btn-vellum flex cursor-pointer items-center justify-center rounded-sm px-2 py-1 disabled:cursor-not-allowed disabled:opacity-40"
@@ -978,13 +1365,15 @@ export function RulesModal({
               </button>
 
               <span className="px-1.5 font-mono text-[0.667rem] font-bold text-gold-bright tabular-nums">
-                {chapterIdx + 1} / {RULES_CHAPTER_IDS.length}
+                {chapter === 'seafarers'
+                  ? `${chapterIdx + 1}.${seafarersSubIdx}`
+                  : `${chapterIdx + 1} / ${RULES_CHAPTER_IDS.length}`}
               </span>
 
               <button
                 type="button"
-                disabled={chapterIdx === RULES_CHAPTER_IDS.length - 1}
-                onClick={() => selectChapter(RULES_CHAPTER_IDS[chapterIdx + 1])}
+                disabled={!canGoNext}
+                onClick={handleNext}
                 aria-label={content.nextChapter}
                 title={content.nextChapter}
                 className="artisan-btn-forest flex cursor-pointer items-center justify-center rounded-sm px-2 py-1 disabled:cursor-not-allowed disabled:opacity-40"

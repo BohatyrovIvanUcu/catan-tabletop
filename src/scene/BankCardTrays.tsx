@@ -59,6 +59,51 @@ const BANK_TRAYS_5_6: readonly TrayPlacement[] = [
   },
 ] as const;
 
+const BANK_TRAYS_SF35: readonly TrayPlacement[] = [
+  {
+    id: 'left',
+    position: [-7.3, 0, -4.25],
+    rotationY: Math.PI / 3,
+    slots: ['dev_card', 'brick', 'lumber'],
+  },
+  {
+    id: 'right',
+    position: [7.3, 0, -4.25],
+    rotationY: -Math.PI / 3,
+    slots: ['wool', 'grain', 'ore'],
+  },
+] as const;
+
+const BANK_TRAYS_SF42: readonly TrayPlacement[] = [
+  {
+    id: 'left',
+    position: [-8.16, 0, -4.25],
+    rotationY: Math.PI / 3,
+    slots: ['dev_card', 'brick', 'lumber'],
+  },
+  {
+    id: 'right',
+    position: [8.16, 0, -4.25],
+    rotationY: -Math.PI / 3,
+    slots: ['wool', 'grain', 'ore'],
+  },
+] as const;
+
+const BANK_TRAYS_SF49: readonly TrayPlacement[] = [
+  {
+    id: 'left',
+    position: [-9.02, 0, -4.25],
+    rotationY: Math.PI / 3,
+    slots: ['dev_card', 'brick', 'lumber'],
+  },
+  {
+    id: 'right',
+    position: [9.02, 0, -4.25],
+    rotationY: -Math.PI / 3,
+    slots: ['wool', 'grain', 'ore'],
+  },
+] as const;
+
 function computeStackHeight(count: number, max: number): number {
   if (count <= 0) return 0;
   return 0.018 + (Math.min(count, max) / max) * 0.165;
@@ -236,13 +281,21 @@ export function BankCardTrays(): React.JSX.Element {
   const menuPreviewBoard = useGameStore((s) => s.menuPreviewBoard);
   const locale = useGameStore((s) => s.locale);
 
-  const isExpansion =
-    (screen === 'playing' && gameState
-      ? gameState.board.hexes.length
-      : menuPreviewBoard.hexes.length) > 19;
-  const trays = isExpansion ? BANK_TRAYS_5_6 : BANK_TRAYS_BASE;
-  const resourceMax = isExpansion ? RESOURCE_MAX_5_6 : RESOURCE_MAX_BASE;
-  const devDeckMax = isExpansion ? DEV_DECK_MAX_5_6 : DEV_DECK_MAX_BASE;
+  const activeBoard = screen === 'playing' && gameState ? gameState.board : menuPreviewBoard;
+  const hexCount = activeBoard.hexes.length;
+  const is56 = hexCount === 30;
+  const trays =
+    hexCount >= 49
+      ? BANK_TRAYS_SF49
+      : hexCount >= 42
+        ? BANK_TRAYS_SF42
+        : hexCount >= 35
+          ? BANK_TRAYS_SF35
+          : is56
+            ? BANK_TRAYS_5_6
+            : BANK_TRAYS_BASE;
+  const resourceMax = is56 ? RESOURCE_MAX_5_6 : RESOURCE_MAX_BASE;
+  const devDeckMax = is56 ? DEV_DECK_MAX_5_6 : DEV_DECK_MAX_BASE;
 
   const { scene: trayScene } = useGLTF('/models/card_tray.glb');
   const [hoveredSlot, setHoveredSlot] = useState<BankCardSlotKind | null>(null);

@@ -381,6 +381,12 @@ export class RoomController {
     if (gs.phase === 'DISCARD') {
       return gs.pendingDiscardPlayerIds.some((id) => this.isBotControlledSeat(id));
     }
+    if (gs.phase === 'GOLD_PICK') {
+      const pending = gs.pendingGoldPicks ?? {};
+      return Object.entries(pending).some(
+        ([id, count]) => count > 0 && this.isBotControlledSeat(Number(id)),
+      );
+    }
 
     return this.isBotControlledSeat(gs.currentPlayerIndex);
   }
@@ -485,7 +491,15 @@ export class RoomController {
     gs: GameState,
     action: Extract<ClientMessage, { type: 'GAME_ACTION' }>['action'],
   ): GameState {
-    if (action.type !== 'ROLL_DICE' && action.type !== 'STEAL_CARD') {
+    if (
+      action.type !== 'ROLL_DICE' &&
+      action.type !== 'STEAL_CARD' &&
+      action.type !== 'ATTACK_PIRATE_FORTRESS' &&
+      action.type !== 'MOVE_PIRATE' &&
+      action.type !== 'BUILD_SHIP' &&
+      action.type !== 'MOVE_SHIP' &&
+      action.type !== 'BUILD_SETTLEMENT'
+    ) {
       return gs;
     }
     const mixed =
@@ -714,17 +728,21 @@ export class RoomController {
     let targetCount: 3 | 4 | 5 | 6 = msg.playerCount ?? currentCount;
 
     if (msg.boardMode !== undefined && msg.playerCount === undefined) {
-      if (targetMode === 'base' && targetCount >= 5) {
+      if ((targetMode === 'base' || targetMode === 'seafarers') && targetCount >= 5) {
         targetCount = 4;
       } else if (targetMode === 'expansion_5_6' && targetCount <= 4) {
         targetCount = 6;
       }
     } else if (msg.playerCount !== undefined && msg.boardMode === undefined) {
-      targetMode = getBoardModeForPlayerCount(targetCount);
+      targetMode =
+        currentMode === 'seafarers' && (targetCount === 3 || targetCount === 4)
+          ? 'seafarers'
+          : getBoardModeForPlayerCount(targetCount);
     }
 
     const validForMode =
-      (targetMode === 'base' && (targetCount === 3 || targetCount === 4)) ||
+      ((targetMode === 'base' || targetMode === 'seafarers') &&
+        (targetCount === 3 || targetCount === 4)) ||
       (targetMode === 'expansion_5_6' && (targetCount === 5 || targetCount === 6));
     if (!validForMode) {
       return this.reject(connId, `Invalid player count ${targetCount} for mode ${targetMode}`);
@@ -763,7 +781,7 @@ export class RoomController {
       this.syncBotNicknames();
     }
 
-    if (targetMode === 'base') {
+    if (targetMode === 'base' || targetMode === 'seafarers') {
       const baseSet = new Set<PlayerColor>(BASE_PLAYER_COLORS);
       const usedBase = new Set<PlayerColor>(
         this.state.seats.filter((s) => baseSet.has(s.color)).map((s) => s.color),
@@ -781,6 +799,25 @@ export class RoomController {
     if (msg.mapPreset !== undefined) {
       this.state.settings.mapPreset = msg.mapPreset;
     }
+
+    if (targetMode === 'seafarers') {
+      const nextSf = msg.seafarers ??
+        this.state.settings.seafarers ?? {
+          scenarioId: 'heading_for_new_shores',
+          mapVariant: 'official',
+          newWorldGoldRivers: true,
+        };
+      const syncedVariant =
+        nextSf.scenarioId === 'pirate_islands'
+          ? 'official'
+          : this.state.settings.mapPreset === 'random_balanced'
+            ? 'random'
+            : 'official';
+      this.state.settings.seafarers = { ...nextSf, mapVariant: syncedVariant };
+    } else if (msg.seafarers !== undefined) {
+      this.state.settings.seafarers = { ...msg.seafarers };
+    }
+
     if (msg.botDifficulty !== undefined) {
       this.state.settings.botDifficulty = msg.botDifficulty;
     }
@@ -918,6 +955,26 @@ export class RoomController {
       players,
       mapPreset: this.state.settings.mapPreset,
       boardMode,
+      ...(boardMode === 'seafarers'
+        ? (() => {
+            const sf = this.state.settings.seafarers ?? {
+              scenarioId: 'heading_for_new_shores',
+              mapVariant: 'official',
+              newWorldGoldRivers: true,
+            };
+            return {
+              seafarers: {
+                ...sf,
+                mapVariant:
+                  sf.scenarioId === 'pirate_islands'
+                    ? 'official'
+                    : this.state.settings.mapPreset === 'random_balanced'
+                      ? 'random'
+                      : 'official',
+              },
+            };
+          })()
+        : {}),
       seed: this.seed(),
       rngSeed: this.seed(),
       rollForTurnOrder: true,
@@ -967,9 +1024,20 @@ export class RoomController {
       ) {
         return this.reject(connId, 'Not authorized to discard for this player', clientSeq);
       }
+    } else if (action.type === 'PICK_GOLD_RESOURCES') {
+      if (
+        gs.phase !== 'GOLD_PICK' ||
+        action.playerId !== seatIndex ||
+        (gs.pendingGoldPicks?.[seatIndex] ?? 0) <= 0
+      ) {
+        return this.reject(connId, 'Not authorized to pick gold resources for this player', clientSeq);
+      }
     } else {
       if (gs.phase === 'DISCARD') {
         return this.reject(connId, 'Waiting for players to discard cards', clientSeq);
+      }
+      if (gs.phase === 'GOLD_PICK') {
+        return this.reject(connId, 'Waiting for players to pick gold resources', clientSeq);
       }
       if (gs.currentPlayerIndex !== seatIndex) {
         return this.reject(connId, 'Not your turn', clientSeq);
@@ -1461,6 +1529,28 @@ export class RoomController {
         this.state.botTurnReadyAt = null;
         return [];
       }
+      const bot = gs.players[botId];
+      const view = buildPublicView(gs, botId);
+      const rng = makeStepRng(gs, botId);
+      const action = chooseBotAction(view, bot.difficulty, rng, this.toAiTradeContext());
+      const { state: nextState, events } = applyAction(gs, action);
+      this.state.gameState = nextState;
+      this.syncBotTurnContext(nextState);
+      this.scheduleBotStepAfterDelay(this.getBotDelayMs());
+      this.touch();
+      return [{ kind: 'PERSIST' }, { kind: 'BROADCAST_STATE', events }];
+    }
+
+    if (gs.phase === 'GOLD_PICK') {
+      const pending = gs.pendingGoldPicks ?? {};
+      const entry = Object.entries(pending).find(
+        ([id, count]) => count > 0 && this.isBotControlledSeat(Number(id)),
+      );
+      if (!entry) {
+        this.state.botTurnReadyAt = null;
+        return [];
+      }
+      const botId = Number(entry[0]);
       const bot = gs.players[botId];
       const view = buildPublicView(gs, botId);
       const rng = makeStepRng(gs, botId);

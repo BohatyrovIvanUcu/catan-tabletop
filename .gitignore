@@ -6,3 +6,4 @@ src-tauri/target/
 assets/sculta/previews/*.tmp.png
 .wrangler/
 .DS_Store
+sea_part/

@@ -11,11 +11,13 @@ import {
   X,
 } from 'lucide-react';
 import {
+  getLegalActions,
   getPlayerDevCardCount,
   getPlayerResourceCount,
   getVisibleVP,
   isPairedTurnMode,
 } from '../engine/rules.ts';
+import { getScenarioMeta } from '../engine/seafarersRules.ts';
 import type { GameState } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { useGameStore, type GameMode } from '../store/gameStore.ts';
@@ -40,9 +42,38 @@ function getPhaseText(
   localPlayerId: number,
   gameMode: GameMode,
 ): { title: string; hint: string } {
-  const isRoundTwo = gameState.setupStepIndex >= gameState.players.length;
+  const playerCount = Math.max(1, gameState.players.length);
+  const totalSetupRounds = getScenarioMeta(gameState)?.setupRounds ?? 2;
+  const setupRound = Math.min(
+    totalSetupRounds,
+    Math.floor(gameState.setupStepIndex / playerCount) + 1,
+  );
+  const isRoundTwo = setupRound >= 2;
+  const isFinalSetupRound = setupRound === totalSetupRounds;
   const activePlayer = gameState.players[gameState.currentPlayerIndex];
   const localPendingDiscard = gameState.pendingDiscardPlayerIds.includes(localPlayerId);
+
+  const setupSettlementTitle = () =>
+    totalSetupRounds > 2
+      ? translate(locale, 'phase.SETUP_SETTLEMENT_ROUND.title', {
+          round: setupRound,
+          total: totalSetupRounds,
+        })
+      : translate(
+          locale,
+          isRoundTwo ? 'phase.SETUP_SETTLEMENT_2.title' : 'phase.SETUP_SETTLEMENT_1.title',
+        );
+
+  const setupRoadTitle = () =>
+    totalSetupRounds > 2
+      ? translate(locale, 'phase.SETUP_ROAD_ROUND.title', {
+          round: setupRound,
+          total: totalSetupRounds,
+        })
+      : translate(
+          locale,
+          isRoundTwo ? 'phase.SETUP_ROAD_2.title' : 'phase.SETUP_ROAD_1.title',
+        );
 
   if (gameState.phase === 'DISCARD') {
     if (localPendingDiscard) {
@@ -82,15 +113,9 @@ function getPhaseText(
       }),
       hint:
         gameState.phase === 'SETUP_SETTLEMENT'
-          ? translate(
-              locale,
-              isRoundTwo ? 'phase.SETUP_SETTLEMENT_2.title' : 'phase.SETUP_SETTLEMENT_1.title',
-            )
+          ? setupSettlementTitle()
           : gameState.phase === 'SETUP_ROAD'
-            ? translate(
-                locale,
-                isRoundTwo ? 'phase.SETUP_ROAD_2.title' : 'phase.SETUP_ROAD_1.title',
-              )
+            ? setupRoadTitle()
             : translate(locale, `phase.${gameState.phase}.title` as I18nKey),
     };
   }
@@ -105,26 +130,46 @@ function getPhaseText(
   switch (gameState.phase) {
     case 'SETUP_SETTLEMENT':
       return {
-        title: translate(
-          locale,
-          isRoundTwo ? 'phase.SETUP_SETTLEMENT_2.title' : 'phase.SETUP_SETTLEMENT_1.title',
-        ),
-        hint: translate(
-          locale,
-          isRoundTwo ? 'phase.SETUP_SETTLEMENT_2.hint' : 'phase.SETUP_SETTLEMENT_1.hint',
-        ),
+        title: setupSettlementTitle(),
+        hint:
+          totalSetupRounds > 2
+            ? translate(
+                locale,
+                isFinalSetupRound
+                  ? 'phase.SETUP_SETTLEMENT_FINAL.hint'
+                  : 'phase.SETUP_SETTLEMENT_ROUND.hint',
+                { round: setupRound },
+              )
+            : translate(
+                locale,
+                isRoundTwo ? 'phase.SETUP_SETTLEMENT_2.hint' : 'phase.SETUP_SETTLEMENT_1.hint',
+              ),
       };
     case 'SETUP_ROAD':
       return {
-        title: translate(
-          locale,
-          isRoundTwo ? 'phase.SETUP_ROAD_2.title' : 'phase.SETUP_ROAD_1.title',
-        ),
-        hint: translate(
-          locale,
-          isRoundTwo ? 'phase.SETUP_ROAD_2.hint' : 'phase.SETUP_ROAD_1.hint',
-        ),
+        title: setupRoadTitle(),
+        hint:
+          totalSetupRounds > 2
+            ? translate(locale, 'phase.SETUP_ROAD_ROUND.hint', { round: setupRound })
+            : translate(
+                locale,
+                isRoundTwo ? 'phase.SETUP_ROAD_2.hint' : 'phase.SETUP_ROAD_1.hint',
+              ),
       };
+    case 'PLACE_HARBOR': {
+      const pendingHarbor = activePlayer?.pendingHarbors?.[0];
+      const harborLabel = pendingHarbor
+        ? pendingHarbor === 'generic'
+          ? '3:1'
+          : `${translate(locale, `resource.${pendingHarbor}` as I18nKey)} 2:1`
+        : null;
+      return {
+        title: translate(locale, 'phase.PLACE_HARBOR.title'),
+        hint: harborLabel
+          ? translate(locale, 'phase.PLACE_HARBOR.hintWithType', { harbor: harborLabel })
+          : translate(locale, 'phase.PLACE_HARBOR.hint'),
+      };
+    }
     default:
       return {
         title: translate(locale, `phase.${gameState.phase}.title` as I18nKey),
@@ -147,6 +192,8 @@ export function TopBar({
   const locale = useGameStore((s) => s.locale);
   const interactionMode = useGameStore((s) => s.interactionMode);
   const setInteractionMode = useGameStore((s) => s.setInteractionMode);
+  const setupEdgeChoice = useGameStore((s) => s.setupEdgeChoice);
+  const setSetupEdgeChoice = useGameStore((s) => s.setSetupEdgeChoice);
 
   if (!gameState) return null;
 
@@ -163,10 +210,25 @@ export function TopBar({
     gameMode,
   );
 
+  const showRoadShipToggle = (() => {
+    if (
+      gameState.board.boardMode !== 'seafarers' ||
+      activePlayer?.id !== localPlayerId ||
+      (gameState.phase !== 'SETUP_ROAD' && gameState.phase !== 'ROAD_BUILDING')
+    ) {
+      return false;
+    }
+    const actions = getLegalActions(gameState);
+    const hasRoad = actions.some((a) => a.type === 'PLACE_SETUP_ROAD' || a.type === 'BUILD_ROAD');
+    const hasShip = actions.some((a) => a.type === 'PLACE_SETUP_SHIP' || a.type === 'BUILD_SHIP');
+    return hasRoad && hasShip;
+  })();
+
   const isManualBuildMode =
     gameState.phase === 'MAIN' &&
     activePlayer?.id === localPlayerId &&
     (interactionMode === 'build_road' ||
+      interactionMode === 'build_ship' ||
       interactionMode === 'build_settlement' ||
       interactionMode === 'build_city');
 
@@ -194,7 +256,7 @@ export function TopBar({
                 ? 2
                 : null;
           const visibleVp = getVisibleVP(gameState, opp.id);
-          const vpPercent = Math.min(100, (visibleVp / 10) * 100);
+          const vpPercent = Math.min(100, (visibleVp / (gameState.vpToWin ?? 10)) * 100);
           const handCount = getPlayerResourceCount(opp);
           const devCardCount = getPlayerDevCardCount(opp);
           const isDiscardRisk = handCount > 7;
@@ -258,6 +320,7 @@ export function TopBar({
 
                 <VpBadge
                   value={visibleVp}
+                  max={gameState.vpToWin ?? 10}
                   title={t('hud.vpShort', { count: visibleVp })}
                   className="px-1.25 py-[0.15rem] text-[0.611rem]"
                 />
@@ -423,7 +486,33 @@ export function TopBar({
             </div>
           </div>
 
-          {isManualBuildMode && (
+          {showRoadShipToggle && (
+          <div className="flex items-center gap-1 rounded-sm border border-gold bg-forest-tapestry p-1 shadow-md">
+            <button
+              type="button"
+              onClick={() => setSetupEdgeChoice('road')}
+              className={`cursor-pointer rounded-sm px-2.5 py-0.5 font-headline text-[0.72rem] font-bold transition-colors ${
+                setupEdgeChoice === 'road'
+                  ? 'bg-gold text-gold-ink'
+                  : 'text-vellum hover:text-gold-bright'
+              }`}
+            >
+              {t('action.placeRoad')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSetupEdgeChoice('ship')}
+              className={`cursor-pointer rounded-sm px-2.5 py-0.5 font-headline text-[0.72rem] font-bold transition-colors ${
+                setupEdgeChoice === 'ship'
+                  ? 'bg-gold text-gold-ink'
+                  : 'text-vellum hover:text-gold-bright'
+              }`}
+            >
+              {t('action.placeShip')}
+            </button>
+          </div>
+        )}
+        {isManualBuildMode && (
             <button
               type="button"
               onClick={() => setInteractionMode('idle')}

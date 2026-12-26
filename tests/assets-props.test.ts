@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { inspectGlb } from './glbInspector';
+import { buildSeafarersGeometry } from '../src/engine/geometry';
 
 const MODELS_DIR = path.resolve(process.cwd(), 'public/models');
 
@@ -265,6 +266,28 @@ describe('Task 2 tabletop & player prop GLB assets', () => {
     expect(sz).toBeLessThanOrEqual(0.98);
   });
 
+  it('player_tray_seafarers.glb is a ~2.89x0.9x0.14 4-slot tray resting at y=0', () => {
+    const file = modelPath('player_tray_seafarers');
+    expect(fs.existsSync(file)).toBe(true);
+    const glb = inspectGlb(file);
+
+    expect(glb.vertices.length).toBeGreaterThan(20);
+    expect(glb.min[1]).toBeGreaterThanOrEqual(-0.005);
+    expect(glb.min[1]).toBeLessThanOrEqual(0.005);
+    expect(glb.max[1]).toBeGreaterThanOrEqual(0.12);
+    expect(glb.max[1]).toBeLessThanOrEqual(0.16);
+
+    const sx = span(glb.min[0], glb.max[0]);
+    const sz = span(glb.min[2], glb.max[2]);
+    expect(sx).toBeGreaterThanOrEqual(2.80);
+    expect(sx).toBeLessThanOrEqual(2.98);
+    expect(sz).toBeGreaterThanOrEqual(0.82);
+    expect(sz).toBeLessThanOrEqual(0.98);
+
+    expect(glb.materialNames).toContain('tray_wood');
+    expect(glb.materialNames).toContain('tray_felt');
+  });
+
   it('card_tray.glb is a ~2.52x1.12x0.24 3-slot card holder resting at y=0', () => {
     const file = modelPath('card_tray');
     expect(fs.existsSync(file)).toBe(true);
@@ -345,5 +368,111 @@ describe('Task 2 tabletop & player prop GLB assets', () => {
     expect(m2.max[1]).toBeLessThanOrEqual(0.68);
     expect(m2.materialNames).toContain('marker_silver');
     expect(m2.materialNames).toContain('marker_silver_numeral');
+  });
+
+  it('seafarers prop GLBs match resting plane, footprint, and material contracts', () => {
+    const ship = inspectGlb(modelPath('ship'));
+    expect(ship.min[1]).toBeGreaterThanOrEqual(-0.005);
+    expect(ship.min[1]).toBeLessThanOrEqual(0.005);
+    expect(ship.max[1]).toBeGreaterThanOrEqual(0.30);
+    expect(ship.max[1]).toBeLessThanOrEqual(0.42);
+    expect(span(ship.min[0], ship.max[0])).toBeGreaterThanOrEqual(0.58);
+    expect(span(ship.min[0], ship.max[0])).toBeLessThanOrEqual(0.68);
+    expect(ship.materialNames).toContain('player_primary');
+    expect(ship.materialNames).toContain('player_trim');
+    expect(ship.materialNames).toContain('player_surface');
+
+    const pirate = inspectGlb(modelPath('pirate'));
+    expect(pirate.min[1]).toBeGreaterThanOrEqual(-0.01);
+    expect(pirate.min[1]).toBeLessThanOrEqual(0.005);
+    expect(pirate.max[1]).toBeGreaterThanOrEqual(0.38);
+    expect(pirate.max[1]).toBeLessThanOrEqual(0.50);
+    expect(pirate.materialNames.length).toBeGreaterThanOrEqual(3);
+
+    const chit = inspectGlb(modelPath('catan_chit'));
+    expect(chit.min[1]).toBeGreaterThanOrEqual(-0.005);
+    expect(chit.min[1]).toBeLessThanOrEqual(0.005);
+    expect(chit.max[1]).toBeGreaterThanOrEqual(0.03);
+    expect(chit.max[1]).toBeLessThanOrEqual(0.06);
+    expect(chit.materialNames).toContain('chit_face');
+    expect(chit.materialNames).toContain('chit_rim');
+
+    const lair = inspectGlb(modelPath('pirate_lair'));
+    expect(lair.min[1]).toBeGreaterThanOrEqual(-0.005);
+    expect(lair.min[1]).toBeLessThanOrEqual(0.005);
+    expect(lair.max[1]).toBeGreaterThanOrEqual(0.04);
+    expect(lair.max[1]).toBeLessThanOrEqual(0.08);
+    expect(lair.materialNames.length).toBeGreaterThanOrEqual(2);
+
+    const hut = inspectGlb(modelPath('village_hut'));
+    expect(hut.min[1]).toBeGreaterThanOrEqual(-0.005);
+    expect(hut.min[1]).toBeLessThanOrEqual(0.005);
+    expect(hut.max[1]).toBeGreaterThanOrEqual(0.18);
+    expect(hut.max[1]).toBeLessThanOrEqual(0.30);
+    expect(hut.materialNames.length).toBeGreaterThanOrEqual(3);
+
+    const wonder = inspectGlb(modelPath('wonder_marker'));
+    expect(wonder.min[1]).toBeGreaterThanOrEqual(-0.005);
+    expect(wonder.min[1]).toBeLessThanOrEqual(0.005);
+    expect(wonder.max[1]).toBeGreaterThanOrEqual(0.04);
+    expect(wonder.max[1]).toBeLessThanOrEqual(0.08);
+    expect(wonder.materialNames).toContain('marker_brass');
+    expect(wonder.materialNames).toContain('marker_stone');
+  });
+
+  it('seafarers sea frames (35/42/49) surround their hexes without overlapping r <= 0.99 of any hex center', () => {
+    for (const size of [35, 42, 49] as const) {
+      const file = modelPath(`sea_frame_sf_${size}`);
+      expect(fs.existsSync(file)).toBe(true);
+      const glb = inspectGlb(file);
+      expect(glb.min[1]).toBeGreaterThanOrEqual(-0.02);
+      expect(glb.min[1]).toBeLessThanOrEqual(0.005);
+      expect(glb.max[1]).toBeGreaterThanOrEqual(0.20);
+      expect(glb.max[1]).toBeLessThanOrEqual(0.32);
+      expect(glb.materialNames).toContain('sea_water');
+      expect(glb.materialNames).toContain('frame_wood');
+
+      const geo = buildSeafarersGeometry(size);
+      expect(geo.hexes).toHaveLength(size);
+      let overlapCount = 0;
+      for (const [vx, , vz] of glb.vertices) {
+        for (const hex of geo.hexes) {
+          if (isInsidePointyTopHex(vx - hex.x, vz - hex.z, 0.99)) {
+            overlapCount += 1;
+          }
+        }
+      }
+      expect(overlapCount, `sea_frame_sf_${size} overlaps hex interior`).toBe(0);
+    }
+  });
+
+  it('modular coastal shoreline kit GLBs rest at y=0 with expected coastal materials', () => {
+    const baseCoast = [
+      'coast_edge_a',
+      'coast_edge_b',
+      'coast_edge_rocky',
+      'coast_edge_harbor',
+      'coast_cape',
+      'coast_bay',
+      'coast_bay_rocky',
+    ] as const;
+
+    for (const name of baseCoast) {
+      const file = modelPath(name);
+      expect(fs.existsSync(file), `Missing ${name}.glb`).toBe(true);
+      const glb = inspectGlb(file);
+      expect(glb.vertices.length, `${name} vertices`).toBeGreaterThan(20);
+      expect(glb.min[1], `${name} minY`).toBeGreaterThanOrEqual(-0.005);
+      expect(glb.min[1], `${name} minY`).toBeLessThanOrEqual(0.005);
+      expect(glb.max[1], `${name} maxY`).toBeGreaterThanOrEqual(0.10);
+      expect(glb.max[1], `${name} maxY`).toBeLessThanOrEqual(0.30);
+      expect(glb.materialNames).toContain('sea_shallow');
+      expect(glb.materialNames).toContain('sea_foam');
+      expect(glb.materialNames).toContain('coastal_sand_wet');
+      expect(glb.materialNames).toContain('coastal_sand');
+      if (name.includes('rocky')) {
+        expect(glb.materialNames).toContain('coastal_rocks');
+      }
+    }
   });
 });

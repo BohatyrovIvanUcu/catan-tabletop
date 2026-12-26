@@ -128,9 +128,11 @@ describe('Cozy Artisan offline typography & CSS design tokens', () => {
       path.join(ROOT, 'src/ui/EventFeedAndCostCard.tsx'),
       'utf8',
     );
+    const app = fs.readFileSync(path.join(ROOT, 'src/App.tsx'), 'utf8');
     expect(chronicle).not.toContain('top-[3.75rem]');
     expect(chronicle).not.toContain('top-[4.15rem]');
-    expect(chronicle).toContain('top-[5.2rem]');
+    expect(app).toContain('top-[5.2rem]');
+    expect(chronicle).not.toMatch(/\bfixed\b/);
 
     const turnOrder = fs.readFileSync(
       path.join(ROOT, 'src/ui/TurnOrderIntro.tsx'),

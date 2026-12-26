@@ -1,0 +1,7 @@
+# Timber palisade pirate fortress disc for Scenario 7 (r = 0.24, h = 0.048)
+lair_earth = cyl(0.228, 0.042, segs=18, z0=0)
+  | mat("lair_earth", color=(0.42, 0.34, 0.24), metallic=0.0, roughness=0.88)
+
+_stakes = [cyl(0.024, 0.052, segs=7, z0=0, at=(0.225 * cos(2*pi*i/16), 0.225 * sin(2*pi*i/16), 0)) for i in range(16)]
+lair_wood = union(_stakes)
+  | mat("lair_wood", color=(0.32, 0.21, 0.13), metallic=0.02, roughness=0.82)

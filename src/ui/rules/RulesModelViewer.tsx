@@ -20,17 +20,21 @@ const MODEL_PATHS: Record<RulesModelId, string> = {
   settlement: '/models/settlement.glb',
   city: '/models/city.glb',
   road: '/models/road.glb',
+  ship: '/models/ship.glb',
   robber: '/models/robber.glb',
+  pirate: '/models/pirate.glb',
   hex_forest: '/models/hex_forest.glb',
   hex_hills: '/models/hex_hills.glb',
   hex_pasture: '/models/hex_pasture.glb',
   hex_fields: '/models/hex_fields.glb',
   hex_mountains: '/models/hex_mountains.glb',
   hex_desert: '/models/hex_desert.glb',
+  hex_gold: '/models/hex_gold.glb',
+  hex_fog: '/models/hex_fog.glb',
   harbor_pier: '/models/harbor_pier.glb',
 };
 
-const PLAYER_COLORED_MODELS = new Set<RulesModelId>(['settlement', 'city', 'road']);
+const PLAYER_COLORED_MODELS = new Set<RulesModelId>(['settlement', 'city', 'road', 'ship']);
 
 function isHexModel(modelId: RulesModelId): boolean {
   return modelId.startsWith('hex_');
@@ -215,7 +219,11 @@ function NormalizedModel({
               ? 1.65
               : modelId === 'city'
                 ? 1.75
-                : 1.75;
+                : modelId === 'pirate'
+                  ? 1.25
+                  : modelId === 'ship'
+                    ? 1.5
+                    : 1.75;
     const scale = targetSpan / maxDim;
 
     cloned.scale.setScalar(scale);
@@ -302,11 +310,21 @@ export function RulesModelViewer({
           ? [2.1, 1.65, 2.55]
           : modelId === 'city'
             ? [2.2, 1.7, 2.65]
-            : [2.05, 1.65, 2.5];
+            : modelId === 'pirate'
+              ? [2.65, 1.95, 3.15]
+              : modelId === 'ship'
+                ? [2.35, 1.75, 2.8]
+                : [2.05, 1.65, 2.5];
 
   const targetPos: [number, number, number] = [
     0,
-    isHexModel(modelId) ? -0.1 : modelId === 'road' ? 0.05 : 0.12,
+    isHexModel(modelId)
+      ? -0.1
+      : modelId === 'road'
+        ? 0.05
+        : modelId === 'pirate'
+          ? 0.18
+          : 0.12,
     0,
   ];
 

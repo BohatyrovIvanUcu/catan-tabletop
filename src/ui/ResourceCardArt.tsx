@@ -1,5 +1,5 @@
 import React, { useId } from 'react';
-import type { DevCardType, ResourceType } from '../engine/types.ts';
+import type { DevCardType, ResourceType, WonderId } from '../engine/types.ts';
 
 interface ResourceVisualTheme {
   bgFrom: string;
@@ -1395,6 +1395,565 @@ export function DevCardFace({
       {/* Tiny top & bottom center diamond pips */}
       <polygon points="50,3.2 52.3,5.5 50,7.8 47.7,5.5" fill={theme.frame} opacity="0.88" />
       <polygon points="50,120.2 52.3,122.5 50,124.8 47.7,122.5" fill={theme.frame} opacity="0.88" />
+    </svg>
+  );
+}
+
+const WONDER_CARD_THEMES: Record<
+  WonderId,
+  { bgFrom: string; bgMid: string; bgTo: string; glow: string; frame: string }
+> = {
+  castle: {
+    bgFrom: '#8F2E28',
+    bgMid: '#5E1D1E',
+    bgTo: '#2F0E12',
+    glow: '#FFE0A3',
+    frame: '#F5CB8C',
+  },
+  great_theater: {
+    bgFrom: '#6D387F',
+    bgMid: '#472259',
+    bgTo: '#240F30',
+    glow: '#FFE4B5',
+    frame: '#F3D5A0',
+  },
+  monument: {
+    bgFrom: '#2C5185',
+    bgMid: '#1C3459',
+    bgTo: '#0F1C33',
+    glow: '#FFE69E',
+    frame: '#FCE094',
+  },
+  great_wall: {
+    bgFrom: '#B86B27',
+    bgMid: '#874818',
+    bgTo: '#4B240A',
+    glow: '#FFF0C2',
+    frame: '#F9DCA0',
+  },
+  great_bridge: {
+    bgFrom: '#236B73',
+    bgMid: '#184C54',
+    bgTo: '#0E2C33',
+    glow: '#FFEAB8',
+    frame: '#F5DC9B',
+  },
+};
+
+/**
+ * Artisanal inline SVG artwork for all 5 Wonders of Catan — matching DevCardFace craft and framing.
+ */
+export function WonderCardFace({
+  id,
+  className = 'h-full w-full',
+}: {
+  id: WonderId;
+  className?: string;
+}): React.JSX.Element {
+  const uid = useId();
+  const theme = WONDER_CARD_THEMES[id];
+  const gradId = `${uid}-w-grad`;
+  const glowId = `${uid}-w-glow`;
+  const vignetteId = `${uid}-w-vignette`;
+  const clipId = `${uid}-w-clip`;
+  const stoneGradId = `${uid}-w-stone`;
+  const goldGradId = `${uid}-w-gold`;
+  const seaGradId = `${uid}-w-sea`;
+
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      preserveAspectRatio="xMidYMid slice"
+      className={className}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor={theme.bgFrom} />
+          <stop offset="54%" stopColor={theme.bgMid} />
+          <stop offset="100%" stopColor={theme.bgTo} />
+        </linearGradient>
+        <radialGradient id={glowId} cx="50%" cy="46%" r="50%">
+          <stop offset="0%" stopColor={theme.glow} stopOpacity="0.34" />
+          <stop offset="100%" stopColor={theme.glow} stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id={vignetteId} cx="50%" cy="50%" r="72%">
+          <stop offset="52%" stopColor="#0D0806" stopOpacity="0" />
+          <stop offset="100%" stopColor="#0D0806" stopOpacity="0.45" />
+        </radialGradient>
+        <clipPath id={clipId}>
+          <rect width="100" height="100" />
+        </clipPath>
+        <linearGradient id={stoneGradId} x1="0" y1="0" x2="1" y2="0.2">
+          <stop offset="0%" stopColor="#FAF0DA" />
+          <stop offset="52%" stopColor="#DECBAE" />
+          <stop offset="100%" stopColor="#AE9778" />
+        </linearGradient>
+        <linearGradient id={goldGradId} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#FFF0B0" />
+          <stop offset="48%" stopColor="#E6B444" />
+          <stop offset="100%" stopColor="#9E6A14" />
+        </linearGradient>
+        <linearGradient id={seaGradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#3B8DA0" />
+          <stop offset="55%" stopColor="#215F73" />
+          <stop offset="100%" stopColor="#123A4A" />
+        </linearGradient>
+      </defs>
+
+      <g clipPath={`url(#${clipId})`}>
+        <rect width="100" height="100" fill={`url(#${gradId})`} />
+        <rect width="100" height="100" fill={`url(#${glowId})`} />
+
+        {id === 'castle' && (
+          <g>
+            <path d="M0 72 Q22 50 50 62 Q76 48 100 66 L100 100 L0 100 Z" fill="#2A0B0E" opacity="0.48" />
+            <rect x="0" y="84" width="100" height="16" fill="#3B2318" />
+          </g>
+        )}
+        {id === 'great_theater' && (
+          <rect x="0" y="82" width="100" height="18" fill="#14071B" opacity="0.45" />
+        )}
+        {id === 'monument' && (
+          <rect x="0" y="75" width="100" height="25" fill={`url(#${seaGradId})`} />
+        )}
+        {id === 'great_wall' && (
+          <g>
+            <path d="M0 44 Q28 24 54 38 Q78 20 100 36 L100 100 L0 100 Z" fill="#6E3513" opacity="0.72" />
+            <path d="M0 59 Q30 40 60 55 Q82 40 100 54 L100 100 L0 100 Z" fill="#52260C" />
+            <rect x="0" y="87" width="100" height="13" fill="#3B1A08" opacity="0.88" />
+          </g>
+        )}
+        {id === 'great_bridge' && (
+          <g>
+            <path d="M0 62 Q22 50 40 62 Z" fill="#113840" opacity="0.72" />
+            <path d="M62 62 Q80 48 100 62 Z" fill="#113840" opacity="0.72" />
+            <rect x="0" y="65" width="100" height="35" fill={`url(#${seaGradId})`} />
+            <rect x="0" y="50" width="14" height="28" fill={`url(#${stoneGradId})`} stroke="#241912" strokeWidth="1.4" />
+            <rect x="86" y="50" width="14" height="28" fill={`url(#${stoneGradId})`} stroke="#241912" strokeWidth="1.4" />
+            <line x1="0" y1="50" x2="14" y2="50" stroke={`url(#${goldGradId})`} strokeWidth="1.8" />
+            <line x1="86" y1="50" x2="100" y2="50" stroke={`url(#${goldGradId})`} strokeWidth="1.8" />
+          </g>
+        )}
+
+        <g transform={id === 'great_wall' ? 'translate(8, -2) scale(0.84)' : 'translate(8, 2) scale(0.84)'}>
+
+        {id === 'castle' && (
+          <g>
+            {/* Sunburst rays behind royal keep */}
+            <g stroke="#FFE0A3" opacity="0.18" strokeWidth="1.3">
+              <line x1="50" y1="8" x2="50" y2="104" />
+              <line x1="10" y1="48" x2="90" y2="48" />
+              <line x1="18" y1="16" x2="82" y2="80" />
+              <line x1="82" y1="16" x2="18" y2="80" />
+            </g>
+            <circle cx="50" cy="48" r="30" fill="none" stroke="#F5CB8C" strokeWidth="1" strokeDasharray="3 4" opacity="0.28" />
+
+            {/* Distant mountain silhouette & sunset clouds */}
+            <path d="M0 78 Q24 54 48 68 Q72 48 100 70 L100 128 L0 128 Z" fill="#2A0B0E" opacity="0.48" />
+            <ellipse cx="22" cy="28" rx="18" ry="4.5" fill="#FBE0B4" opacity="0.16" />
+            <ellipse cx="78" cy="24" rx="16" ry="4" fill="#FBE0B4" opacity="0.14" />
+
+            {/* Terraced limestone cliff plinth */}
+            <path d="M0 100 Q26 88 50 92 Q74 88 100 100 L100 128 L0 128 Z" fill="#3B2318" />
+            <path d="M8 98 Q30 89 50 93 Q72 89 92 98 L98 112 H2 Z" fill="#5D3A28" stroke="#22120B" strokeWidth="1.4" />
+            <ellipse cx="50" cy="98" rx="37" ry="5.2" fill="#1C0908" opacity="0.45" />
+
+            {/* Curtain walls connecting bastions */}
+            <rect x="24" y="66" width="52" height="30" fill={`url(#${stoneGradId})`} stroke="#2B1B11" strokeWidth="1.7" />
+            <rect x="50" y="66" width="26" height="30" fill="#8D7357" opacity="0.32" />
+            {/* Crenellations along curtain wall */}
+            {[26, 33, 40, 56, 63, 70].map((x) => (
+              <rect key={`cm-${x}`} x={x} y="62.5" width="4.5" height="4.5" fill="#EFE0C2" stroke="#2B1B11" strokeWidth="1" />
+            ))}
+            {/* Stone masonry dashes */}
+            <g stroke="#8E7559" strokeWidth="0.9" opacity="0.55">
+              <line x1="27" y1="76" x2="36" y2="76" />
+              <line x1="62" y1="79" x2="72" y2="79" />
+              <line x1="28" y1="86" x2="38" y2="86" />
+              <line x1="60" y1="88" x2="71" y2="88" />
+            </g>
+
+            {/* Left flanking bastion */}
+            <g>
+              <rect x="13" y="48" width="16" height="49" fill={`url(#${stoneGradId})`} stroke="#2B1B11" strokeWidth="1.8" />
+              <rect x="21" y="48" width="8" height="49" fill="#8D7357" opacity="0.35" />
+              <rect x="11.5" y="45" width="19" height="4.5" rx="0.8" fill="#DFCAA5" stroke="#2B1B11" strokeWidth="1.3" />
+              <polygon points="10.5,45.5 21,26 31.5,45.5" fill="#B8332B" stroke="#3D0D0A" strokeWidth="1.8" strokeLinejoin="round" />
+              <polygon points="21,26 31.5,45.5 21,45.5" fill="#7D1B16" opacity="0.5" />
+              {/* Banner pennant */}
+              <line x1="21" y1="18" x2="21" y2="26" stroke={`url(#${goldGradId})`} strokeWidth="1.5" />
+              <path d="M21 18.5 L30 20.5 L27.5 22.2 L30 24 L21 24 Z" fill="#F2C85B" stroke="#5A3608" strokeWidth="0.7" />
+              {/* Tower arrow slits */}
+              <rect x="19.2" y="55" width="3.6" height="7" rx="1.8" fill="#2A1B12" />
+              <rect x="19.2" y="70" width="3.6" height="7" rx="1.8" fill="#2A1B12" />
+            </g>
+
+            {/* Right flanking bastion */}
+            <g>
+              <rect x="71" y="48" width="16" height="49" fill={`url(#${stoneGradId})`} stroke="#2B1B11" strokeWidth="1.8" />
+              <rect x="79" y="48" width="8" height="49" fill="#7A6248" opacity="0.48" />
+              <rect x="69.5" y="45" width="19" height="4.5" rx="0.8" fill="#D5BC94" stroke="#2B1B11" strokeWidth="1.3" />
+              <polygon points="68.5,45.5 79,26 89.5,45.5" fill="#A62A23" stroke="#3D0D0A" strokeWidth="1.8" strokeLinejoin="round" />
+              <polygon points="79,26 89.5,45.5 79,45.5" fill="#6D1612" opacity="0.5" />
+              <line x1="79" y1="18" x2="79" y2="26" stroke={`url(#${goldGradId})`} strokeWidth="1.5" />
+              <path d="M79 18.5 L88 20.5 L85.5 22.2 L88 24 L79 24 Z" fill="#D9453B" stroke="#3D0D0A" strokeWidth="0.7" />
+              <rect x="77.2" y="55" width="3.6" height="7" rx="1.8" fill="#2A1B12" />
+              <rect x="77.2" y="70" width="3.6" height="7" rx="1.8" fill="#2A1B12" />
+            </g>
+
+            {/* Central Grand Keep */}
+            <g>
+              <rect x="37" y="34" width="26" height="63" fill={`url(#${stoneGradId})`} stroke="#2B1B11" strokeWidth="1.9" />
+              <rect x="50" y="34" width="13" height="63" fill="#8C7355" opacity="0.32" />
+              <rect x="35" y="31" width="30" height="4.8" rx="0.8" fill="#EBD8B7" stroke="#2B1B11" strokeWidth="1.4" />
+              <polygon points="33.5,31.5 50,12 66.5,31.5" fill="#2F5944" stroke="#12271D" strokeWidth="1.9" strokeLinejoin="round" />
+              <polygon points="50,12 66.5,31.5 50,31.5" fill="#1C392A" opacity="0.52" />
+              <line x1="36" y1="31.5" x2="64" y2="31.5" stroke={`url(#${goldGradId})`} strokeWidth="1.4" />
+              {/* Golden spire finial */}
+              <line x1="50" y1="6.5" x2="50" y2="12" stroke={`url(#${goldGradId})`} strokeWidth="1.9" />
+              <circle cx="50" cy="6.2" r="2" fill="#FFE69A" stroke="#5E3907" strokeWidth="0.8" />
+              {/* Keep arched windows */}
+              <path d="M41.5 47 V42 A2.5 2.5 0 0 1 46.5 42 V47 Z" fill="#F2BE57" stroke="#3B2412" strokeWidth="1" />
+              <path d="M53.5 47 V42 A2.5 2.5 0 0 1 58.5 42 V47 Z" fill="#E0A53C" stroke="#3B2412" strokeWidth="1" />
+              <path d="M47 61 V54.5 A3 3 0 0 1 53 54.5 V61 Z" fill="#2B1C12" stroke="#5C4026" strokeWidth="0.9" />
+              {/* Grand heraldic shield above gate */}
+              <path d="M46 66 H54 V71 C54 74 50 76 50 76 C50 76 46 74 46 71 Z" fill="#B82E26" stroke={`url(#${goldGradId})`} strokeWidth="1.2" />
+              {/* Arched portcullis gatehouse */}
+              <path d="M41 97 V83 A9 9 0 0 1 59 83 V97 Z" fill="#26170E" stroke="#4D331E" strokeWidth="1.6" />
+              <g stroke="#6C523B" strokeWidth="0.9">
+                <line x1="45" y1="77" x2="45" y2="95" />
+                <line x1="50" y1="75" x2="50" y2="95" />
+                <line x1="55" y1="77" x2="55" y2="95" />
+                <line x1="42" y1="84" x2="58" y2="84" />
+                <line x1="42" y1="90" x2="58" y2="90" />
+              </g>
+            </g>
+
+            {/* Golden heraldic sparkles */}
+            <path d="M36 16 L37.2 19.2 L40.5 20.4 L37.2 21.6 L36 24.8 L34.8 21.6 L31.5 20.4 L34.8 19.2 Z" fill="#FFF3C4" />
+            <path d="M68 13 L68.9 15.4 L71.2 16.3 L68.9 17.2 L68 19.6 L67.1 17.2 L64.8 16.3 L67.1 15.4 Z" fill="#FFE69A" opacity="0.88" />
+          </g>
+        )}
+
+        {id === 'great_theater' && (
+          <g>
+            {/* Celestial rays & twilight stars */}
+            <g stroke="#FFE4B5" opacity="0.16" strokeWidth="1.2">
+              <line x1="50" y1="8" x2="50" y2="94" />
+              <line x1="12" y1="42" x2="88" y2="42" />
+              <line x1="20" y1="18" x2="80" y2="70" />
+              <line x1="80" y1="18" x2="20" y2="70" />
+            </g>
+            {[
+              [20, 22, 1.3],
+              [78, 20, 1.2],
+              [34, 15, 0.9],
+              [66, 16, 1],
+            ].map(([cx, cy, r], i) => (
+              <circle key={`ts-${i}`} cx={cx} cy={cy} r={r} fill="#FFF2C4" opacity="0.72" />
+            ))}
+
+            {/* Dark velvet foreground shadow */}
+            <ellipse cx="50" cy="98" rx="40" ry="7" fill="#14071B" opacity="0.56" />
+
+            {/* Upper Doric marble colonnade & pediment */}
+            <g>
+              <polygon points="16,44 50,24 84,44" fill="#EFE1C6" stroke="#362238" strokeWidth="1.8" strokeLinejoin="round" />
+              <polygon points="24,42 50,27.5 76,42" fill="#C9A86A" stroke="#5A3908" strokeWidth="0.9" opacity="0.65" />
+              <rect x="14" y="43.5" width="72" height="5" rx="0.8" fill={`url(#${goldGradId})`} stroke="#3B2307" strokeWidth="1.3" />
+              <rect x="16" y="48.5" width="68" height="24" fill="#321A3B" stroke="#220F28" strokeWidth="1.2" />
+              {/* Fluted columns */}
+              {[20, 31, 42, 54, 65, 76].map((x) => (
+                <g key={`col-${x}`}>
+                  <rect x={x} y="48.5" width="4.4" height="24" fill={`url(#${stoneGradId})`} stroke="#3A281E" strokeWidth="0.9" />
+                  <rect x={x - 1} y="48.5" width="6.4" height="2.4" fill="#F5E8CE" stroke="#3A281E" strokeWidth="0.6" />
+                </g>
+              ))}
+              {/* Crimson velvet stage curtains inside colonnade */}
+              <path d="M24 50 Q38 61 50 53 Q62 61 76 50 V72 H63 Q56 64 50 72 Q44 64 37 72 H24 Z" fill="#9E232C" opacity="0.86" />
+              <path d="M24 50 Q38 60 50 52.5 Q62 60 76 50" fill="none" stroke="#F0C76B" strokeWidth="1.3" />
+            </g>
+
+            {/* Golden laurel emblem centered in pediment */}
+            <circle cx="50" cy="36.5" r="4.2" fill={`url(#${goldGradId})`} stroke="#5A3608" strokeWidth="1.1" />
+            <circle cx="50" cy="36.5" r="1.9" fill="#9E232C" />
+
+            {/* Stepped semicircular marble amphitheater tiers */}
+            <g stroke="#362219" strokeWidth="1.3">
+              <path d="M9 95 A41 26 0 0 1 91 95 Z" fill="#B89F7F" />
+              <path d="M15 95 A35 21.5 0 0 1 85 95 Z" fill="#DAC6A5" />
+              <path d="M22 95 A28 17 0 0 1 78 95 Z" fill="#B59B7B" />
+              <path d="M29 95 A21 12.5 0 0 1 71 95 Z" fill="#E9D8BA" />
+              <path d="M36 95 A14 8.5 0 0 1 64 95 Z" fill="#9E232C" />
+            </g>
+            {/* Radial aisle steps */}
+            <g stroke="#4E3828" strokeWidth="1.1" opacity="0.65">
+              <line x1="50" y1="70" x2="50" y2="87" />
+              <line x1="34" y1="74" x2="41" y2="88" />
+              <line x1="66" y1="74" x2="59" y2="88" />
+              <line x1="20" y1="83" x2="36" y2="91" />
+              <line x1="80" y1="83" x2="64" y2="91" />
+            </g>
+
+            {/* Crimson & gold stage apron */}
+            <rect x="11" y="94.5" width="78" height="6.5" rx="1.5" fill="#8C1E26" stroke="#361012" strokeWidth="1.5" />
+            <rect x="11" y="94.5" width="78" height="2" fill={`url(#${goldGradId})`} />
+
+            {/* Twin glowing bronze braziers */}
+            {[16, 84].map((x) => (
+              <g key={`br-${x}`}>
+                <polygon points={`${x - 3.5},94.5 ${x + 3.5},94.5 ${x + 2},87 ${x - 2},87`} fill="#9E6A14" stroke="#3B2306" strokeWidth="0.9" />
+                <ellipse cx={x} cy="87" rx="4.2" ry="1.8" fill={`url(#${goldGradId})`} stroke="#3B2306" strokeWidth="0.9" />
+                <path d={`M${x} 77 C${x + 4} 81 ${x + 3} 86 ${x} 87 C${x - 3} 86 ${x - 4} 81 ${x} 77 Z`} fill="#FF9F38" />
+                <path d={`M${x} 80 C${x + 2} 82.5 ${x + 1.5} 85.5 ${x} 86.2 C${x - 1.5} 85.5 ${x - 2} 82.5 ${x} 80 Z`} fill="#FFF2A8" />
+              </g>
+            ))}
+
+            {/* Sparkling golden star */}
+            <path d="M50 10 L51.4 13.8 L55.2 15.2 L51.4 16.6 L50 20.4 L48.6 16.6 L44.8 15.2 L48.6 13.8 Z" fill="#FFF4C4" />
+          </g>
+        )}
+
+        {id === 'monument' && (
+          <g>
+            {/* Radiant coastal beacon sunburst */}
+            <g stroke="#FFE69E" opacity="0.22" strokeWidth="1.3">
+              <line x1="50" y1="6" x2="50" y2="86" />
+              <line x1="10" y1="30" x2="90" y2="30" />
+              <line x1="18" y1="10" x2="82" y2="62" />
+              <line x1="82" y1="10" x2="18" y2="62" />
+            </g>
+            <circle cx="50" cy="24" r="18" fill="#FFE8A6" opacity="0.16" />
+            <circle cx="50" cy="24" r="27" fill="none" stroke="#FCE094" strokeWidth="1" strokeDasharray="3 4" opacity="0.34" />
+
+            {/* Distant coastal bay water */}
+            <rect x="0" y="88" width="100" height="40" fill={`url(#${seaGradId})`} />
+            <g stroke="#A6DFF0" strokeWidth="1.2" strokeLinecap="round" opacity="0.45">
+              <line x1="6" y1="98" x2="26" y2="98" />
+              <line x1="74" y1="98" x2="94" y2="98" />
+              <line x1="14" y1="106" x2="36" y2="106" />
+              <line x1="66" y1="106" x2="86" y2="106" />
+            </g>
+            {/* Shimmering golden reflection under obelisk */}
+            <polygon points="44,96 56,96 62,128 38,128" fill="#FFE18C" opacity="0.22" />
+
+            {/* Distant headlands */}
+            <path d="M0 89 Q18 76 34 89 Z" fill="#172A47" opacity="0.65" />
+            <path d="M66 89 Q82 77 100 89 Z" fill="#172A47" opacity="0.65" />
+
+            {/* Stepped marble triumphal plaza */}
+            <rect x="14" y="92" width="72" height="6" rx="1" fill="#A99679" stroke="#261B12" strokeWidth="1.4" />
+            <rect x="20" y="86.5" width="60" height="6" rx="1" fill="#DFCEB0" stroke="#261B12" strokeWidth="1.4" />
+            <rect x="28" y="80" width="44" height="7" rx="1" fill={`url(#${stoneGradId})`} stroke="#261B12" strokeWidth="1.5" />
+
+            {/* Flanking miniature marble honor columns */}
+            {[24, 76].map((x) => (
+              <g key={`mc-${x}`}>
+                <rect x={x - 2.2} y="68" width="4.4" height="19" fill={`url(#${stoneGradId})`} stroke="#2B1E14" strokeWidth="1.1" />
+                <rect x={x - 3.4} y="65.5" width="6.8" height="2.8" fill="#F6E8CC" stroke="#2B1E14" strokeWidth="0.9" />
+                <circle cx={x} cy="63.6" r="2.2" fill={`url(#${goldGradId})`} stroke="#5A3608" strokeWidth="0.8" />
+              </g>
+            ))}
+
+            {/* Sculpted towering limestone obelisk */}
+            <g>
+              <polygon points="38,80 43.5,24 50,24 50,80" fill="#FAF0D8" stroke="#2B1E14" strokeWidth="1.5" strokeLinejoin="round" />
+              <polygon points="50,24 56.5,24 62,80 50,80" fill="#C9B290" stroke="#2B1E14" strokeWidth="1.5" strokeLinejoin="round" />
+              {/* Gilded pyramidion cap */}
+              <polygon points="43.5,24 50,10 50,24" fill="#FFF0A8" stroke="#5A3608" strokeWidth="1.4" strokeLinejoin="round" />
+              <polygon points="50,10 56.5,24 50,24" fill="#D49B2A" stroke="#5A3608" strokeWidth="1.4" strokeLinejoin="round" />
+              {/* Carved golden hieroglyphic bands */}
+              <g stroke={`url(#${goldGradId})`} strokeWidth="1.6" strokeLinecap="round" opacity="0.85">
+                <line x1="45.5" y1="36" x2="54.5" y2="36" />
+                <line x1="44.8" y1="48" x2="55.2" y2="48" />
+                <line x1="44" y1="60" x2="56" y2="60" />
+              </g>
+              {/* Crimson & gold laurel plaque on base */}
+              <rect x="42" y="81.5" width="16" height="5" rx="1" fill="#9E232C" stroke={`url(#${goldGradId})`} strokeWidth="1.1" />
+              <circle cx="50" cy="84" r="1.4" fill="#FFE69E" />
+            </g>
+
+            {/* Bright beacon star sparkles */}
+            <path d="M50 3.5 L51.4 7.5 L55.4 9 L51.4 10.5 L50 14.5 L48.6 10.5 L44.6 9 L48.6 7.5 Z" fill="#FFF8D6" />
+            <path d="M26 24 L27 26.8 L29.8 27.8 L27 28.8 L26 31.6 L25 28.8 L22.2 27.8 L25 26.8 Z" fill="#FFE8A6" opacity="0.85" />
+            <path d="M74 28 L75 30.8 L77.8 31.8 L75 32.8 L74 35.6 L73 32.8 L70.2 31.8 L73 30.8 Z" fill="#FFE8A6" opacity="0.85" />
+          </g>
+        )}
+
+        {id === 'great_wall' && (
+          <g>
+            {/* Warm golden highland sky rays */}
+            <polygon points="100,0 56,0 18,90 0,68" fill="#FFF0C2" opacity="0.12" />
+            <circle cx="76" cy="24" r="12" fill="#FFE39E" opacity="0.28" />
+
+            {/* Distant sweeping mountain ranges */}
+            <path d="M0 54 Q26 28 54 46 Q78 24 100 44 L100 128 L0 128 Z" fill="#6E3513" opacity="0.72" />
+            <path d="M0 72 Q30 48 60 66 Q82 48 100 64 L100 128 L0 128 Z" fill="#52260C" />
+
+            {/* Serpentine perspective stone wall climbing across ridges */}
+            <path
+              d="M-4 94 Q28 74 52 74 Q74 74 104 42 L104 56 Q74 90 52 90 Q28 90 -4 112 Z"
+              fill={`url(#${stoneGradId})`}
+              stroke="#2C190C"
+              strokeWidth="1.9"
+              strokeLinejoin="round"
+            />
+            {/* Shaded lower wall course */}
+            <path
+              d="M-4 101 Q28 82 52 82 Q74 82 104 49 L104 56 Q74 90 52 90 Q28 90 -4 112 Z"
+              fill="#917859"
+              opacity="0.65"
+            />
+            {/* Crenellated battlement notches along top ridge */}
+            <path
+              d="M2 91 L8 87 M14 84 L20 80 M27 77 L34 75 M41 74 L48 74 M58 73 L65 71 M72 68 L79 64 M86 58 L92 52"
+              stroke="#FAF0DA"
+              strokeWidth="2.8"
+              strokeLinecap="square"
+            />
+
+            {/* Foreground fortified watchtower (lower-left) */}
+            <g>
+              <rect x="16" y="64" width="22" height="32" fill={`url(#${stoneGradId})`} stroke="#2C190C" strokeWidth="1.8" />
+              <rect x="27" y="64" width="11" height="32" fill="#8C7152" opacity="0.42" />
+              <rect x="14" y="61" width="26" height="4" rx="0.6" fill="#EBD8B7" stroke="#2C190C" strokeWidth="1.2" />
+              <path d="M11 61 Q27 50 43 61 Z" fill="#A62B24" stroke="#3B0D0A" strokeWidth="1.6" strokeLinejoin="round" />
+              <path d="M15 53 Q27 45 39 53 Z" fill="#C43B32" stroke="#3B0D0A" strokeWidth="1.4" strokeLinejoin="round" />
+              <line x1="27" y1="42" x2="27" y2="48" stroke={`url(#${goldGradId})`} strokeWidth="1.6" />
+              <circle cx="27" cy="41.5" r="1.5" fill="#FFE69E" />
+              <path d="M23.5 96 V82 A3.5 3.5 0 0 1 30.5 82 V96 Z" fill="#2A170D" />
+              <rect x="20" y="70" width="3.5" height="5" rx="1" fill="#2A170D" />
+              <rect x="30.5" y="70" width="3.5" height="5" rx="1" fill="#2A170D" />
+            </g>
+
+            {/* Distant summit beacon tower (upper-right) */}
+            <g>
+              <rect x="64" y="34" width="18" height="29" fill={`url(#${stoneGradId})`} stroke="#2C190C" strokeWidth="1.6" />
+              <rect x="73" y="34" width="9" height="29" fill="#8C7152" opacity="0.45" />
+              <path d="M60 34 Q73 25 86 34 Z" fill="#8C231D" stroke="#3B0D0A" strokeWidth="1.5" strokeLinejoin="round" />
+              {/* Glowing signal fire brazier atop tower */}
+              <path d="M73 17 C78 22 76.5 27.5 73 29 C69.5 27.5 68 22 73 17 Z" fill="#FF9830" />
+              <path d="M73 21 C75.5 24 75 27 73 28.2 C71 27 70.5 24 73 21 Z" fill="#FFF3A8" />
+              {/* Crimson pennant */}
+              <line x1="65" y1="22" x2="65" y2="33" stroke="#E8BE6B" strokeWidth="1.2" />
+              <path d="M65 22.5 L57 24.5 L65 26.8 Z" fill="#C93B32" />
+            </g>
+
+            {/* Foreground warm desert ridge & golden sparkles */}
+            <path d="M0 108 Q36 96 72 104 Q88 100 100 106 L100 128 L0 128 Z" fill="#3B1A08" opacity="0.88" />
+            <path d="M22 25 L23 27.8 L25.8 28.8 L23 29.8 L22 32.6 L21 29.8 L18.2 28.8 L21 27.8 Z" fill="#FFF2C4" opacity="0.88" />
+          </g>
+        )}
+
+        {id === 'great_bridge' && (
+          <g>
+            {/* Sunrise sky rays */}
+            <g stroke="#FFEAB8" opacity="0.16" strokeWidth="1.2">
+              <line x1="50" y1="10" x2="50" y2="76" />
+              <line x1="12" y1="26" x2="88" y2="66" />
+              <line x1="88" y1="26" x2="12" y2="66" />
+            </g>
+            <circle cx="50" cy="32" r="15" fill="#FFE6A3" opacity="0.22" />
+
+            {/* Distant sunlit hills & Aegean sea strait */}
+            <path d="M0 72 Q22 58 40 72 Z" fill="#113840" opacity="0.72" />
+            <path d="M62 72 Q80 56 100 72 Z" fill="#113840" opacity="0.72" />
+            <rect x="0" y="76" width="100" height="52" fill={`url(#${seaGradId})`} />
+            <g stroke="#A6E4F0" strokeWidth="1.3" strokeLinecap="round" opacity="0.46">
+              <line x1="8" y1="88" x2="26" y2="88" />
+              <line x1="72" y1="88" x2="92" y2="88" />
+              <line x1="18" y1="98" x2="40" y2="98" />
+              <line x1="60" y1="98" x2="84" y2="98" />
+              <line x1="28" y1="110" x2="72" y2="110" />
+            </g>
+
+            {/* Twin coastal stone gatehouse towers */}
+            {[8, 80].map((x, idx) => (
+              <g key={`bt-${x}`}>
+                <rect x={x} y="38" width="12" height="52" fill={`url(#${stoneGradId})`} stroke="#241912" strokeWidth="1.7" />
+                <rect x={x + 6} y="38" width="6" height="52" fill="#8C7355" opacity="0.38" />
+                <polygon
+                  points={`${x - 2},38 ${x + 6},24 ${x + 14},38`}
+                  fill={idx === 0 ? '#B8332B' : '#9E2620'}
+                  stroke="#3D0D0A"
+                  strokeWidth="1.6"
+                  strokeLinejoin="round"
+                />
+                <line x1={x + 6} y1="18" x2={x + 6} y2="24" stroke={`url(#${goldGradId})`} strokeWidth="1.4" />
+                <rect x={x + 4} y="45" width="4" height="6.5" rx="1.5" fill="#2A1B12" />
+                <path d={`M${x + 2.5} 70 V63 A3.5 3.5 0 0 1 ${x + 9.5} 63 V70 Z`} fill="#24170E" />
+              </g>
+            ))}
+
+            {/* Monumental 3-arch masonry viaduct bridge */}
+            <path
+              d="M0 58 Q50 47 100 58 V90 H84 V78 A10 11 0 0 0 64 78 V90 H60 V75 A10 12 0 0 0 40 75 V90 H36 V78 A10 11 0 0 0 16 78 V90 H0 Z"
+              fill={`url(#${stoneGradId})`}
+              stroke="#241912"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
+            {/* Dark recessed arch soffits */}
+            <path d="M16 78 A10 11 0 0 1 36 78" fill="none" stroke="#36281C" strokeWidth="2.8" />
+            <path d="M40 75 A10 12 0 0 1 60 75" fill="none" stroke="#36281C" strokeWidth="3" />
+            <path d="M64 78 A10 11 0 0 1 84 78" fill="none" stroke="#36281C" strokeWidth="2.8" />
+            {/* Gilded bridge parapet rail & keystones */}
+            <path d="M0 58 Q50 47 100 58" fill="none" stroke={`url(#${goldGradId})`} strokeWidth="2.2" />
+            <circle cx="26" cy="64" r="1.6" fill="#FFE69E" stroke="#5A3608" strokeWidth="0.6" />
+            <circle cx="50" cy="60.5" r="1.9" fill="#FFE69E" stroke="#5A3608" strokeWidth="0.6" />
+            <circle cx="74" cy="64" r="1.6" fill="#FFE69E" stroke="#5A3608" strokeWidth="0.6" />
+
+            {/* Miniature red-sailed Catan ship gliding under the central arch */}
+            <g transform="translate(50, 91)">
+              <path d="M-11 0 H11 L8 5.5 H-8 Z" fill="#6E3B1B" stroke="#261308" strokeWidth="1.2" strokeLinejoin="round" />
+              <line x1="0" y1="-12" x2="0" y2="0" stroke="#361E0D" strokeWidth="1.4" />
+              <path d="M0 -11.5 Q9 -8 7.5 -2 Q2 -3.5 0 -2 Z" fill="#FAF0DA" stroke="#5A3E24" strokeWidth="0.9" />
+              <path d="M0 -10.5 Q7 -7.5 6.2 -3.5" fill="none" stroke="#C93B32" strokeWidth="1.6" />
+              <path d="M0 -12.5 L-4.5 -11 L0 -9.5 Z" fill="#D9453B" />
+            </g>
+
+            {/* Water sparkles */}
+            <path d="M50 18 L51.2 21 L54.2 22.2 L51.2 23.4 L50 26.4 L48.8 23.4 L45.8 22.2 L48.8 21 Z" fill="#FFF4C4" />
+            <path d="M32 34 L32.9 36.2 L35.1 37.1 L32.9 38 L32 40.2 L31.1 38 L28.9 37.1 L31.1 36.2 Z" fill="#FFEAB8" opacity="0.82" />
+          </g>
+        )}
+        </g>
+
+        <rect width="100" height="100" fill={`url(#${vignetteId})`} />
+      </g>
+
+      {/* Matching ornate gilded inner border frame (square) */}
+      <rect
+        x="4.5"
+        y="4.5"
+        width="91"
+        height="91"
+        rx="7"
+        fill="none"
+        stroke={theme.frame}
+        strokeWidth="1.65"
+        opacity="0.72"
+      />
+      <rect
+        x="7"
+        y="7"
+        width="86"
+        height="86"
+        rx="5"
+        fill="none"
+        stroke={theme.frame}
+        strokeWidth="0.65"
+        opacity="0.32"
+      />
+      <circle cx="10" cy="10" r="1.6" fill={theme.frame} opacity="0.82" />
+      <circle cx="90" cy="10" r="1.6" fill={theme.frame} opacity="0.82" />
+      <circle cx="10" cy="90" r="1.6" fill={theme.frame} opacity="0.82" />
+      <circle cx="90" cy="90" r="1.6" fill={theme.frame} opacity="0.82" />
+      <polygon points="50,2.2 52.3,4.5 50,6.8 47.7,4.5" fill={theme.frame} opacity="0.88" />
+      <polygon points="50,93.2 52.3,95.5 50,97.8 47.7,95.5" fill={theme.frame} opacity="0.88" />
+      <polygon points="2.2,50 4.5,47.7 6.8,50 4.5,52.3" fill={theme.frame} opacity="0.88" />
+      <polygon points="93.2,50 95.5,47.7 97.8,50 95.5,52.3" fill={theme.frame} opacity="0.88" />
     </svg>
   );
 }

@@ -11,6 +11,7 @@ import { generateBoard } from '../engine/boardGen.ts';
 import { buildPublicView } from '../engine/publicView.ts';
 import { createRng, type SeededRng } from '../engine/rng.ts';
 import { applyAction, canAfford, createInitialState } from '../engine/rules.ts';
+import { generateSeafarersBoard } from '../engine/seafarersScenarios.ts';
 import {
   RESOURCE_TYPES,
   type BoardMode,
@@ -23,8 +24,15 @@ import {
   type PlayerState,
   type ResourceBundle,
   type ResourceType,
+  type SeafarersConfig,
+  type TerrainType,
   type TradeResponse,
 } from '../engine/types.ts';
+import {
+  FOG_GOLD_MODAL_DELAY_MS,
+  FOG_REVEAL_DURATION_MS,
+  FOG_REVEAL_TTL_MS,
+} from '../scene/boardAnimationMath.ts';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/index.ts';
 import {
   MultiplayerClient,
@@ -52,9 +60,14 @@ export type GameMode = 'offline' | 'online';
 export type CameraPreset = 'table45' | 'top';
 export type BotSpeed = 1 | 2;
 export type UiScale = 'standard' | 'large';
+export type ActionButtonLabels = 'text' | 'icons';
 export type InteractionMode =
   | 'idle'
   | 'build_road'
+  | 'build_ship'
+  | 'move_ship_select'
+  | 'move_ship_target'
+  | 'place_tribe_harbor'
   | 'build_settlement'
   | 'build_city'
   | 'move_robber'
@@ -87,7 +100,7 @@ export interface PendingHumanOffer {
 }
 
 export interface LastPlacedEntity {
-  kind: 'settlement' | 'city' | 'road';
+  kind: 'settlement' | 'city' | 'road' | 'ship';
   id: number;
   key: number;
 }
@@ -109,6 +122,25 @@ export interface MonopolyNotice {
   isLocalPlayer: boolean;
 }
 
+export interface PirateRaidNotice {
+  id: number;
+  playerId: number;
+  pirateStrength: number;
+  playerStrength: number;
+  outcome: 'win' | 'loss' | 'tie';
+  lostCount: number;
+  lostResources?: Partial<Record<ResourceType, number>>;
+}
+
+export interface FogRevealAnimation {
+  id: number;
+  hexId: number;
+  terrain: TerrainType;
+  number: number | null;
+  playerId: number;
+  durationMs: number;
+}
+
 export interface GameStoreState {
   screen: ScreenMode;
   gameMode: GameMode;
@@ -119,24 +151,36 @@ export interface GameStoreState {
   botSpeed: BotSpeed;
   uiScale: UiScale;
   boardAnimations: boolean;
+  actionButtonLabels: ActionButtonLabels;
   muted: boolean;
   sfxVolume: number;
   musicVolume: number;
   hasSavedMatch: boolean;
   gameState: GameState | null;
   menuPreviewMode: BoardMode;
+  menuPreviewPlayerCount: 3 | 4 | 5 | 6;
+  menuPreviewSeafarers: SeafarersConfig;
+  menuPreviewSeed: number;
   menuPreviewBoard: BoardState;
   interactionMode: InteractionMode;
+  selectedMoveShipEdgeId: number | null;
+  setupEdgeChoice: 'road' | 'ship';
   diceAnimation: DiceAnimationState | null;
+  endTurnCooldown: boolean;
   floatingGains: FloatingGain[];
+  fogReveals: FogRevealAnimation[];
+  goldPickModalDelayed: boolean;
   eventFeed: GameEvent[];
   tradeModalOpen: boolean;
+  wondersDrawerOpen: boolean;
+  chronicleDrawerOpen: boolean;
   pendingHumanOffer: PendingHumanOffer | null;
   botResponses: Record<number, TradeResponse>;
   incomingBotTrade: IncomingBotTrade | null;
   lastPlacedEntity: LastPlacedEntity | null;
   stealNotice: StealNotice | null;
   monopolyNotice: MonopolyNotice | null;
+  pirateRaidNotice: PirateRaidNotice | null;
   turnOrderIntroOpen: boolean;
   nickname: string;
   mpStatus: MpConnectionStatus;
@@ -150,10 +194,13 @@ export interface GameStoreActions {
   initApp: () => Promise<void>;
   startNewGame: (config: GameConfig) => void;
   continueSavedGame: () => Promise<void>;
+  clearSavedGame: () => Promise<void>;
   returnToMenu: () => void;
   dispatchHumanAction: (action: GameAction) => void;
   setInteractionMode: (mode: InteractionMode) => void;
   setTradeModalOpen: (open: boolean) => void;
+  setWondersDrawerOpen: (open: boolean) => void;
+  setChronicleDrawerOpen: (open: boolean) => void;
   proposeHumanTrade: (give: ResourceBundle, want: ResourceBundle) => void;
   acceptBotResponse: (botId: number) => void;
   respondToIncomingTrade: (accept: boolean) => void;
@@ -163,7 +210,13 @@ export interface GameStoreActions {
   setBotSpeed: (speed: BotSpeed) => void;
   setUiScale: (scale: UiScale) => void;
   setBoardAnimations: (enabled: boolean) => void;
+  setActionButtonLabels: (mode: ActionButtonLabels) => void;
   setMenuPreviewMode: (mode: BoardMode) => void;
+  setMenuPreviewPlayerCount: (count: 3 | 4 | 5 | 6) => void;
+  setMenuPreviewSeafarers: (patch: Partial<SeafarersConfig>) => void;
+  rerollMenuPreviewSeed: () => void;
+  selectMoveShipSource: (edgeId: number | null) => void;
+  setSetupEdgeChoice: (choice: 'road' | 'ship') => void;
   toggleMute: () => void;
   setSfxVolume: (volume: number) => void;
   setMusicVolume: (volume: number) => void;
@@ -210,14 +263,17 @@ export function selectIsLocalTurn(state: GameStoreState): boolean {
 const LOCALE_STORAGE_KEY = 'catan.locale.v1';
 const UI_SCALE_STORAGE_KEY = 'catan.uiScale.v2';
 const BOARD_ANIMATIONS_STORAGE_KEY = 'catan.boardAnimations.v1';
+const ACTION_BUTTON_LABELS_STORAGE_KEY = 'catan.actionButtonLabels.v1';
 const EVENT_FEED_LIMIT = 30;
 const BOT_DELAY_1X_MS = 2600;
 const BOT_DELAY_2X_MS = 1300;
 const DICE_SETTLE_1X_MS = 540;
 const DICE_SETTLE_2X_MS = 300;
+const END_TURN_ROLL_COOLDOWN_MS = 2000;
 const FLOATING_GAIN_TTL_MS = 1600;
 const STEAL_NOTICE_TTL_MS = 3000;
 const MONOPOLY_NOTICE_TTL_MS = 3600;
+const PIRATE_RAID_NOTICE_TTL_MS = 4200;
 
 let activeSaveStore: SaveStore = saveStore;
 let activeSoundEngine: SoundEngine = soundEngine;
@@ -245,22 +301,39 @@ let botTimerId: ReturnType<typeof setTimeout> | null = null;
 let diceTimerId: ReturnType<typeof setTimeout> | null = null;
 let stealNoticeTimerId: ReturnType<typeof setTimeout> | null = null;
 let monopolyNoticeTimerId: ReturnType<typeof setTimeout> | null = null;
+let pirateRaidNoticeTimerId: ReturnType<typeof setTimeout> | null = null;
+let goldPickDelayTimerId: ReturnType<typeof setTimeout> | null = null;
+let endTurnCooldownTimerId: ReturnType<typeof setTimeout> | null = null;
 const floatingGainTimers = new Map<number, ReturnType<typeof setTimeout>>();
+const fogRevealTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
 let rollCounter = 0;
 let gainCounter = 0;
+let fogRevealCounter = 0;
 let placedEntityCounter = 0;
 let stealNoticeCounter = 0;
 let monopolyNoticeCounter = 0;
+let pirateRaidNoticeCounter = 0;
 
 let turnTradeContext: BotTurnTradeContext = createBotTurnTradeContext();
 let lastTurnKey: string | null = null;
 const attemptedOfferKeys = new Set<string>();
 
+const DEFAULT_SEAFARERS_CONFIG: SeafarersConfig = {
+  scenarioId: 'heading_for_new_shores',
+  mapVariant: 'official',
+  newWorldGoldRivers: true,
+};
+
 const MENU_PREVIEW_BOARDS: Record<BoardMode, BoardState> = {
   base: generateBoard('classic', 42, 'base'),
   expansion_5_6: generateBoard('classic', 42, 'expansion_5_6'),
+  seafarers: generateSeafarersBoard(DEFAULT_SEAFARERS_CONFIG, 4, 42),
 };
+
+function getSeafarersPreviewPlayerCount(count: 3 | 4 | 5 | 6): 3 | 4 {
+  return count <= 3 ? 3 : 4;
+}
 
 function readPersistedLocale(): Locale {
   try {
@@ -357,6 +430,38 @@ function persistBoardAnimations(enabled: boolean): void {
   }
 }
 
+function readPersistedActionButtonLabels(): ActionButtonLabels {
+  try {
+    if (
+      typeof globalThis !== 'undefined' &&
+      'localStorage' in globalThis &&
+      globalThis.localStorage
+    ) {
+      const saved = globalThis.localStorage.getItem(ACTION_BUTTON_LABELS_STORAGE_KEY);
+      if (saved === 'text' || saved === 'icons') {
+        return saved;
+      }
+    }
+  } catch {
+    // Ignore restricted localStorage access
+  }
+  return 'text';
+}
+
+function persistActionButtonLabels(mode: ActionButtonLabels): void {
+  try {
+    if (
+      typeof globalThis !== 'undefined' &&
+      'localStorage' in globalThis &&
+      globalThis.localStorage
+    ) {
+      globalThis.localStorage.setItem(ACTION_BUTTON_LABELS_STORAGE_KEY, mode);
+    }
+  } catch {
+    // Ignore restricted localStorage access
+  }
+}
+
 function clearBotTimer(): void {
   if (botTimerId !== null) {
     clearTimeout(botTimerId);
@@ -378,10 +483,26 @@ function clearTransientTimers(): void {
     clearTimeout(monopolyNoticeTimerId);
     monopolyNoticeTimerId = null;
   }
+  if (pirateRaidNoticeTimerId !== null) {
+    clearTimeout(pirateRaidNoticeTimerId);
+    pirateRaidNoticeTimerId = null;
+  }
+  if (goldPickDelayTimerId !== null) {
+    clearTimeout(goldPickDelayTimerId);
+    goldPickDelayTimerId = null;
+  }
+  if (endTurnCooldownTimerId !== null) {
+    clearTimeout(endTurnCooldownTimerId);
+    endTurnCooldownTimerId = null;
+  }
   for (const timer of floatingGainTimers.values()) {
     clearTimeout(timer);
   }
   floatingGainTimers.clear();
+  for (const timer of fogRevealTimers.values()) {
+    clearTimeout(timer);
+  }
+  fogRevealTimers.clear();
 }
 
 function resetTurnContext(): void {
@@ -418,6 +539,8 @@ function computeInteractionMode(
       return 'road_building';
     case 'MOVE_ROBBER':
       return 'move_robber';
+    case 'PLACE_HARBOR':
+      return 'place_tribe_harbor';
     default:
       return 'idle';
   }
@@ -471,9 +594,39 @@ function playEventSounds(events: GameEvent[]): void {
           activeSoundEngine.play('placeSettlement');
         } else if (ev.kind === 'city') {
           activeSoundEngine.play('placeCity');
+        } else if (ev.kind === 'ship') {
+          activeSoundEngine.play('placeShip');
         } else {
           activeSoundEngine.play('placeRoad');
         }
+        break;
+      case 'SHIP_MOVED':
+        activeSoundEngine.play('moveShip');
+        break;
+      case 'PIRATE_MOVED':
+      case 'PIRATE_FLEET_MOVED':
+        activeSoundEngine.play('pirateMove');
+        break;
+      case 'FOG_REVEALED':
+        activeSoundEngine.play('fogReveal');
+        break;
+      case 'GOLD_PICKED':
+      case 'FOREIGN_ISLAND_BONUS':
+      case 'CLOTH_GAINED':
+        activeSoundEngine.play('goldClink');
+        break;
+      case 'PIRATE_RAID':
+      case 'FORTRESS_ATTACKED':
+        activeSoundEngine.play('cannonRaid');
+        break;
+      case 'WONDER_CLAIMED':
+      case 'WONDER_STAGE_BUILT':
+        activeSoundEngine.play('wonderStage');
+        break;
+      case 'TRIBE_GIFT_CLAIMED':
+      case 'HARBOR_PLACED':
+      case 'WARSHIP_CONVERTED':
+        activeSoundEngine.play('awardGain');
         break;
       case 'RESOURCES_DISTRIBUTED':
       case 'DEV_CARD_BOUGHT':
@@ -517,6 +670,13 @@ function shouldScheduleBotTimer(store: GameStoreState): boolean {
   if (gs.phase === 'DISCARD') {
     const humanPending = gs.pendingDiscardPlayerIds.some((id) => gs.players[id]?.isHuman);
     const botPending = gs.pendingDiscardPlayerIds.some((id) => !gs.players[id]?.isHuman);
+    return !humanPending && botPending;
+  }
+  if (gs.phase === 'GOLD_PICK') {
+    const pending = gs.pendingGoldPicks ?? {};
+    const entries = Object.entries(pending).filter(([, c]) => c > 0);
+    const humanPending = entries.some(([id]) => gs.players[Number(id)]?.isHuman);
+    const botPending = entries.some(([id]) => !gs.players[Number(id)]?.isHuman);
     return !humanPending && botPending;
   }
 
@@ -576,24 +736,38 @@ function applyTransitionEffects(
   GameStoreState,
   | 'interactionMode'
   | 'diceAnimation'
+  | 'endTurnCooldown'
   | 'floatingGains'
+  | 'fogReveals'
+  | 'goldPickModalDelayed'
   | 'eventFeed'
   | 'lastPlacedEntity'
   | 'stealNotice'
   | 'monopolyNotice'
+  | 'pirateRaidNotice'
 > {
   playEventSounds(events);
 
   let nextDiceAnimation = prevStore.diceAnimation;
+  let nextEndTurnCooldown = prevStore.endTurnCooldown;
   let nextFloatingGains = prevStore.floatingGains;
+  let nextFogReveals = prevStore.fogReveals;
+  let nextGoldPickModalDelayed = prevStore.goldPickModalDelayed;
   let nextLastPlaced = prevStore.lastPlacedEntity;
   let nextStealNotice = prevStore.stealNotice;
   let nextMonopolyNotice = prevStore.monopolyNotice;
+  let nextPirateRaidNotice = prevStore.pirateRaidNotice;
 
   const addedGainIds: number[] = [];
+  const addedFogRevealIds: number[] = [];
+  let hasFogReveal = false;
+  let localRolledDice = false;
 
   for (const ev of events) {
     if (ev.type === 'DICE_ROLLED') {
+      if (ev.playerId === viewerId) {
+        localRolledDice = true;
+      }
       const rollId = ++rollCounter;
       nextDiceAnimation = {
         d1: ev.d1,
@@ -613,6 +787,23 @@ function applyTransitionEffects(
             : curr,
         );
       }, settleMs);
+    } else if (ev.type === 'FOG_REVEALED') {
+      hasFogReveal = true;
+      if (prevStore.boardAnimations) {
+        const revealId = ++fogRevealCounter;
+        addedFogRevealIds.push(revealId);
+        nextFogReveals = [
+          ...nextFogReveals,
+          {
+            id: revealId,
+            hexId: ev.hexId,
+            terrain: ev.terrain,
+            number: ev.number,
+            playerId: ev.playerId,
+            durationMs: FOG_REVEAL_DURATION_MS,
+          },
+        ];
+      }
     } else if (ev.type === 'RESOURCES_DISTRIBUTED') {
       const created: FloatingGain[] = ev.distributions.map((d) => {
         const id = ++gainCounter;
@@ -627,10 +818,16 @@ function applyTransitionEffects(
       });
       nextFloatingGains = [...nextFloatingGains, ...created];
     } else if (ev.type === 'BUILDING_PLACED') {
-      const id = ev.kind === 'road' ? ev.edgeId! : ev.vertexId!;
+      const id = ev.kind === 'road' || ev.kind === 'ship' ? ev.edgeId! : ev.vertexId!;
       nextLastPlaced = {
         kind: ev.kind,
         id,
+        key: ++placedEntityCounter,
+      };
+    } else if (ev.type === 'SHIP_MOVED') {
+      nextLastPlaced = {
+        kind: 'ship',
+        id: ev.toEdgeId,
         key: ++placedEntityCounter,
       };
     } else if (
@@ -682,6 +879,31 @@ function applyTransitionEffects(
             : curr,
         );
       }, MONOPOLY_NOTICE_TTL_MS);
+    } else if (ev.type === 'PIRATE_RAID' && ev.playerId === viewerId) {
+      const noticeId = ++pirateRaidNoticeCounter;
+      nextPirateRaidNotice = {
+        id: noticeId,
+        playerId: ev.playerId,
+        pirateStrength: ev.pirateStrength,
+        playerStrength: ev.playerStrength,
+        outcome: ev.outcome,
+        lostCount: ev.lostCount ?? 0,
+        ...(ev.lostResources ? { lostResources: { ...ev.lostResources } } : {}),
+      };
+      if (ev.outcome === 'loss' && (ev.lostCount ?? 0) > 0) {
+        activeSoundEngine.play('cardSteal');
+      }
+      if (pirateRaidNoticeTimerId !== null) {
+        clearTimeout(pirateRaidNoticeTimerId);
+      }
+      pirateRaidNoticeTimerId = setTimeout(() => {
+        pirateRaidNoticeTimerId = null;
+        useGameStore.setState((curr) =>
+          curr.pirateRaidNotice && curr.pirateRaidNotice.id === noticeId
+            ? { pirateRaidNotice: null }
+            : curr,
+        );
+      }, PIRATE_RAID_NOTICE_TTL_MS);
     }
   }
 
@@ -695,14 +917,87 @@ function applyTransitionEffects(
     floatingGainTimers.set(gainId, tId);
   }
 
+  for (const revealId of addedFogRevealIds) {
+    const tId = setTimeout(() => {
+      fogRevealTimers.delete(revealId);
+      useGameStore.setState((curr) => ({
+        fogReveals: curr.fogReveals.filter((r) => r.id !== revealId),
+      }));
+    }, FOG_REVEAL_TTL_MS);
+    fogRevealTimers.set(revealId, tId);
+  }
+
+  const localNeedsGoldPick =
+    nextState.phase === 'GOLD_PICK' && (nextState.pendingGoldPicks?.[viewerId] ?? 0) > 0;
+
+  if (!localNeedsGoldPick) {
+    if (goldPickDelayTimerId !== null) {
+      clearTimeout(goldPickDelayTimerId);
+      goldPickDelayTimerId = null;
+    }
+    nextGoldPickModalDelayed = false;
+  } else if (hasFogReveal && prevStore.boardAnimations) {
+    if (goldPickDelayTimerId !== null) {
+      clearTimeout(goldPickDelayTimerId);
+    }
+    nextGoldPickModalDelayed = true;
+    goldPickDelayTimerId = setTimeout(() => {
+      goldPickDelayTimerId = null;
+      const curr = useGameStore.getState();
+      if (curr.goldPickModalDelayed) {
+        useGameStore.setState({ goldPickModalDelayed: false });
+        if (curr.gameState?.phase === 'GOLD_PICK') {
+          activeSoundEngine.play('goldClink');
+        }
+      }
+    }, FOG_GOLD_MODAL_DELAY_MS);
+  } else if (!prevStore.boardAnimations) {
+    if (goldPickDelayTimerId !== null) {
+      clearTimeout(goldPickDelayTimerId);
+      goldPickDelayTimerId = null;
+    }
+    nextGoldPickModalDelayed = false;
+  } else if (!hasFogReveal && !prevStore.goldPickModalDelayed) {
+    nextGoldPickModalDelayed = false;
+  }
+
+  if (
+    localRolledDice &&
+    nextState.currentPlayerIndex === viewerId &&
+    nextState.phase !== 'GAME_OVER'
+  ) {
+    if (endTurnCooldownTimerId !== null) {
+      clearTimeout(endTurnCooldownTimerId);
+    }
+    nextEndTurnCooldown = true;
+    endTurnCooldownTimerId = setTimeout(() => {
+      endTurnCooldownTimerId = null;
+      useGameStore.setState({ endTurnCooldown: false });
+    }, END_TURN_ROLL_COOLDOWN_MS);
+  } else if (
+    nextState.currentPlayerIndex !== viewerId ||
+    nextState.phase === 'PRE_ROLL' ||
+    nextState.phase === 'GAME_OVER'
+  ) {
+    if (endTurnCooldownTimerId !== null) {
+      clearTimeout(endTurnCooldownTimerId);
+      endTurnCooldownTimerId = null;
+    }
+    nextEndTurnCooldown = false;
+  }
+
   return {
     interactionMode: computeInteractionMode(nextState, viewerId),
     diceAnimation: nextDiceAnimation,
+    endTurnCooldown: nextEndTurnCooldown,
     floatingGains: nextFloatingGains,
+    fogReveals: nextFogReveals,
+    goldPickModalDelayed: nextGoldPickModalDelayed,
     eventFeed: computeEventFeed(nextState, viewerId),
     lastPlacedEntity: nextLastPlaced,
     stealNotice: nextStealNotice,
     monopolyNotice: nextMonopolyNotice,
+    pirateRaidNotice: nextPirateRaidNotice,
   };
 }
 
@@ -745,24 +1040,36 @@ function createInitialStoreState(): GameStoreState {
     botSpeed: 1,
     uiScale: readPersistedUiScale(),
     boardAnimations: readPersistedBoardAnimations(),
+    actionButtonLabels: readPersistedActionButtonLabels(),
     muted: activeSoundEngine.isMuted(),
     sfxVolume: activeSoundEngine.getSfxVolume(),
     musicVolume: activeSoundEngine.getMusicVolume(),
     hasSavedMatch: false,
     gameState: null,
     menuPreviewMode: 'base',
+    menuPreviewPlayerCount: 4,
+    menuPreviewSeafarers: DEFAULT_SEAFARERS_CONFIG,
+    menuPreviewSeed: 42,
     menuPreviewBoard: MENU_PREVIEW_BOARDS.base,
     interactionMode: 'idle',
+    selectedMoveShipEdgeId: null,
+    setupEdgeChoice: 'road',
     diceAnimation: null,
+    endTurnCooldown: false,
     floatingGains: [],
+    fogReveals: [],
+    goldPickModalDelayed: false,
     eventFeed: [],
     tradeModalOpen: false,
+    wondersDrawerOpen: false,
+    chronicleDrawerOpen: true,
     pendingHumanOffer: null,
     botResponses: {},
     incomingBotTrade: null,
     lastPlacedEntity: null,
     stealNotice: null,
     monopolyNotice: null,
+    pirateRaidNotice: null,
     turnOrderIntroOpen: false,
     nickname: loadSavedNickname(),
     mpStatus: 'disconnected',
@@ -780,6 +1087,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const locale = readPersistedLocale();
     const uiScale = readPersistedUiScale();
     const boardAnimations = readPersistedBoardAnimations();
+    const actionButtonLabels = readPersistedActionButtonLabels();
     const muted = activeSoundEngine.isMuted();
     const sfxVolume = activeSoundEngine.getSfxVolume();
     const musicVolume = activeSoundEngine.getMusicVolume();
@@ -793,6 +1101,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       locale,
       uiScale,
       boardAnimations,
+      actionButtonLabels,
       muted,
       sfxVolume,
       musicVolume,
@@ -823,15 +1132,21 @@ export const useGameStore = create<GameStore>((set, get) => ({
       gameState: initialState,
       interactionMode: computeInteractionMode(initialState, humanId),
       diceAnimation: null,
+      endTurnCooldown: false,
       floatingGains: [],
+      fogReveals: [],
+      goldPickModalDelayed: false,
       eventFeed: computeEventFeed(initialState, humanId),
       tradeModalOpen: false,
+      wondersDrawerOpen: false,
+      chronicleDrawerOpen: true,
       pendingHumanOffer: null,
       botResponses: {},
       incomingBotTrade: null,
       lastPlacedEntity: null,
       stealNotice: null,
       monopolyNotice: null,
+      pirateRaidNotice: null,
       hasSavedMatch: true,
       turnOrderIntroOpen: (initialState.turnOrderRolls?.length ?? 0) > 0,
     });
@@ -874,20 +1189,35 @@ export const useGameStore = create<GameStore>((set, get) => ({
       gameState: loaded,
       interactionMode: computeInteractionMode(loaded, humanId),
       diceAnimation: null,
+      endTurnCooldown: false,
       floatingGains: [],
+      fogReveals: [],
+      goldPickModalDelayed: false,
       eventFeed: computeEventFeed(loaded, humanId),
       tradeModalOpen: false,
+      wondersDrawerOpen: false,
+      chronicleDrawerOpen: true,
       pendingHumanOffer: null,
       botResponses: {},
       incomingBotTrade: null,
       lastPlacedEntity: null,
       stealNotice: null,
       monopolyNotice: null,
+      pirateRaidNotice: null,
       hasSavedMatch: true,
       turnOrderIntroOpen: false,
     });
 
     syncBotTimer();
+  },
+
+  async clearSavedGame(): Promise<void> {
+    try {
+      await activeSaveStore.clearSave();
+    } catch {
+      // Ignore storage errors
+    }
+    set({ hasSavedMatch: false });
   },
 
   returnToMenu(): void {
@@ -904,13 +1234,19 @@ export const useGameStore = create<GameStore>((set, get) => ({
       gameState: null,
       interactionMode: 'idle',
       diceAnimation: null,
+      endTurnCooldown: false,
       floatingGains: [],
+      fogReveals: [],
+      goldPickModalDelayed: false,
       tradeModalOpen: false,
+      wondersDrawerOpen: false,
+      chronicleDrawerOpen: true,
       pendingHumanOffer: null,
       botResponses: {},
       incomingBotTrade: null,
       stealNotice: null,
       monopolyNotice: null,
+      pirateRaidNotice: null,
       turnOrderIntroOpen: false,
     });
   },
@@ -929,6 +1265,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
         ) {
           return;
         }
+      } else if (action.type === 'PICK_GOLD_RESOURCES') {
+        if (
+          action.playerId !== localPlayerId ||
+          (gameState.pendingGoldPicks?.[localPlayerId] ?? 0) <= 0
+        ) {
+          return;
+        }
       } else if (gameState.currentPlayerIndex !== localPlayerId) {
         return;
       }
@@ -940,14 +1283,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
         clientSeq: seq,
       });
       if (action.type === 'END_TURN') {
-        set({ tradeModalOpen: false, interactionMode: 'idle' });
+        set({ tradeModalOpen: false, interactionMode: 'idle', selectedMoveShipEdgeId: null });
       } else {
-        set({ interactionMode: 'idle' });
+        set({ interactionMode: 'idle', selectedMoveShipEdgeId: null });
       }
       return;
     }
 
-    if (action.type === 'DISCARD_RESOURCES') {
+    if (action.type === 'DISCARD_RESOURCES' || action.type === 'PICK_GOLD_RESOURCES') {
       const targetPlayer = gameState.players[action.playerId];
       if (!targetPlayer || !targetPlayer.isHuman) {
         return;
@@ -965,6 +1308,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const extra: Partial<GameStoreState> = {
       pendingHumanOffer: null,
       botResponses: {},
+      selectedMoveShipEdgeId: null,
     };
     if (action.type === 'END_TURN' || action.type === 'EXECUTE_TRADE') {
       extra.tradeModalOpen = false;
@@ -998,6 +1342,20 @@ export const useGameStore = create<GameStore>((set, get) => ({
     } else {
       set({ tradeModalOpen: true });
     }
+  },
+
+  setWondersDrawerOpen(open: boolean): void {
+    set((state) => ({
+      wondersDrawerOpen: open,
+      chronicleDrawerOpen: open ? false : state.chronicleDrawerOpen,
+    }));
+  },
+
+  setChronicleDrawerOpen(open: boolean): void {
+    set((state) => ({
+      chronicleDrawerOpen: open,
+      wondersDrawerOpen: open ? false : state.wondersDrawerOpen,
+    }));
   },
 
   proposeHumanTrade(give: ResourceBundle, want: ResourceBundle): void {
@@ -1184,11 +1542,97 @@ export const useGameStore = create<GameStore>((set, get) => ({
     set({ boardAnimations: enabled });
   },
 
+  setActionButtonLabels(mode: ActionButtonLabels): void {
+    persistActionButtonLabels(mode);
+    set({ actionButtonLabels: mode });
+  },
+
   setMenuPreviewMode(mode: BoardMode): void {
+    const { menuPreviewSeafarers, menuPreviewSeed, menuPreviewPlayerCount } = get();
+    const nextCount: 3 | 4 | 5 | 6 =
+      mode === 'expansion_5_6'
+        ? menuPreviewPlayerCount <= 4
+          ? 6
+          : menuPreviewPlayerCount
+        : menuPreviewPlayerCount >= 5
+          ? 4
+          : menuPreviewPlayerCount;
     set({
       menuPreviewMode: mode,
-      menuPreviewBoard: MENU_PREVIEW_BOARDS[mode],
+      menuPreviewPlayerCount: nextCount,
+      menuPreviewBoard:
+        mode === 'seafarers'
+          ? generateSeafarersBoard(
+              menuPreviewSeafarers,
+              getSeafarersPreviewPlayerCount(nextCount),
+              menuPreviewSeed,
+            )
+          : MENU_PREVIEW_BOARDS[mode],
     });
+  },
+
+  setMenuPreviewPlayerCount(count: 3 | 4 | 5 | 6): void {
+    const { menuPreviewMode, menuPreviewSeafarers, menuPreviewSeed, menuPreviewBoard } = get();
+    set({
+      menuPreviewPlayerCount: count,
+      menuPreviewBoard:
+        menuPreviewMode === 'seafarers'
+          ? generateSeafarersBoard(
+              menuPreviewSeafarers,
+              getSeafarersPreviewPlayerCount(count),
+              menuPreviewSeed,
+            )
+          : menuPreviewBoard,
+    });
+  },
+
+  setMenuPreviewSeafarers(patch: Partial<SeafarersConfig>): void {
+    const { menuPreviewSeafarers: prev, menuPreviewPlayerCount, menuPreviewSeed: seed } = get();
+    const merged: SeafarersConfig = { ...prev, ...patch };
+    const nextConfig: SeafarersConfig =
+      merged.scenarioId === 'pirate_islands'
+        ? { ...merged, mapVariant: 'official' }
+        : merged;
+    const nextCount: 3 | 4 | 5 | 6 =
+      menuPreviewPlayerCount >= 5 ? 4 : menuPreviewPlayerCount;
+    set({
+      menuPreviewMode: 'seafarers',
+      menuPreviewPlayerCount: nextCount,
+      menuPreviewSeafarers: nextConfig,
+      menuPreviewBoard: generateSeafarersBoard(
+        nextConfig,
+        getSeafarersPreviewPlayerCount(nextCount),
+        seed,
+      ),
+    });
+  },
+
+  rerollMenuPreviewSeed(): void {
+    const nextSeed = (get().menuPreviewSeed * 1664525 + 1013904223) >>> 0;
+    const { menuPreviewMode, menuPreviewPlayerCount, menuPreviewSeafarers } = get();
+    set({
+      menuPreviewSeed: nextSeed,
+      menuPreviewBoard:
+        menuPreviewMode === 'seafarers'
+          ? generateSeafarersBoard(
+              menuPreviewSeafarers,
+              getSeafarersPreviewPlayerCount(menuPreviewPlayerCount),
+              nextSeed,
+            )
+          : get().menuPreviewBoard,
+    });
+  },
+
+  selectMoveShipSource(edgeId: number | null): void {
+    if (edgeId === null) {
+      set({ selectedMoveShipEdgeId: null, interactionMode: 'idle' });
+      return;
+    }
+    set({ selectedMoveShipEdgeId: edgeId, interactionMode: 'move_ship_target' });
+  },
+
+  setSetupEdgeChoice(choice: 'road' | 'ship'): void {
+    set({ setupEdgeChoice: choice });
   },
 
   toggleMute(): void {
@@ -1223,6 +1667,25 @@ export const useGameStore = create<GameStore>((set, get) => ({
       if (botId === undefined) {
         return;
       }
+      const bot = gameState.players[botId];
+      const view = buildPublicView(gameState, botId);
+      const rng = makeStepRng(gameState, botId);
+      const action = chooseBotAction(view, bot.difficulty, rng, turnTradeContext);
+      const { state: nextState, events } = applyAction(gameState, action);
+      commitGameTransition(nextState, events);
+      return;
+    }
+
+    // Handle bot GOLD_PICK steps (any bot currently pending gold river choices)
+    if (gameState.phase === 'GOLD_PICK') {
+      const pending = gameState.pendingGoldPicks ?? {};
+      const entry = Object.entries(pending).find(
+        ([id, count]) => count > 0 && !gameState.players[Number(id)]?.isHuman,
+      );
+      if (!entry) {
+        return;
+      }
+      const botId = Number(entry[0]);
       const bot = gameState.players[botId];
       const view = buildPublicView(gameState, botId);
       const rng = makeStepRng(gameState, botId);
@@ -1455,15 +1918,21 @@ export const useGameStore = create<GameStore>((set, get) => ({
       gameState: null,
       interactionMode: 'idle',
       diceAnimation: null,
+      endTurnCooldown: false,
       floatingGains: [],
+      fogReveals: [],
+      goldPickModalDelayed: false,
       eventFeed: [],
       tradeModalOpen: false,
+      wondersDrawerOpen: false,
+      chronicleDrawerOpen: true,
       pendingHumanOffer: null,
       botResponses: {},
       incomingBotTrade: null,
       lastPlacedEntity: null,
       stealNotice: null,
       monopolyNotice: null,
+      pirateRaidNotice: null,
       turnOrderIntroOpen: false,
     });
   },
@@ -1500,21 +1969,51 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
         if (!msg.gameState) {
           clearTransientTimers();
+          const lobbyMode = msg.room.settings.boardMode ?? 'base';
+          const baseLobbySf = msg.room.settings.seafarers ?? DEFAULT_SEAFARERS_CONFIG;
+          const lobbySf: SeafarersConfig =
+            baseLobbySf.scenarioId === 'pirate_islands'
+              ? { ...baseLobbySf, mapVariant: 'official' }
+              : {
+                  ...baseLobbySf,
+                  mapVariant:
+                    msg.room.settings.mapPreset === 'random_balanced' ? 'random' : 'official',
+                };
+          const lobbyPlayerCount = msg.room.settings.playerCount;
+          const previewBoard =
+            lobbyMode === 'seafarers'
+              ? generateSeafarersBoard(
+                  lobbySf,
+                  getSeafarersPreviewPlayerCount(lobbyPlayerCount),
+                  prev.menuPreviewSeed,
+                )
+              : MENU_PREVIEW_BOARDS[lobbyMode];
           set({
             gameMode: 'online',
             screen: nextScreen,
             mpRoom: msg.room,
             mpError: null,
             botSpeed: msg.room.settings.botSpeed,
+            menuPreviewMode: lobbyMode,
+            menuPreviewPlayerCount: lobbyPlayerCount,
+            menuPreviewSeafarers: lobbySf,
+            menuPreviewBoard: previewBoard,
             gameState: null,
             activeOnlineTrade: null,
             interactionMode: 'idle',
+            selectedMoveShipEdgeId: null,
             diceAnimation: null,
+            endTurnCooldown: false,
             floatingGains: [],
+            fogReveals: [],
+            goldPickModalDelayed: false,
             eventFeed: [],
             tradeModalOpen: false,
+            wondersDrawerOpen: false,
+            chronicleDrawerOpen: true,
             stealNotice: null,
             monopolyNotice: null,
+            pirateRaidNotice: null,
             turnOrderIntroOpen: false,
           });
           break;
@@ -1575,7 +2074,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
             gameState: null,
             mpError: key,
             monopolyNotice: null,
+            pirateRaidNotice: null,
             tradeModalOpen: false,
+            wondersDrawerOpen: false,
+            chronicleDrawerOpen: true,
             turnOrderIntroOpen: false,
           });
         } else {
@@ -1603,6 +2105,7 @@ export function resetGameStore(deps: GameStoreDeps = {}): void {
   placedEntityCounter = 0;
   stealNoticeCounter = 0;
   monopolyNoticeCounter = 0;
+  pirateRaidNoticeCounter = 0;
 
   activeSaveStore = deps.saveStore ?? saveStore;
   activeSoundEngine = deps.soundEngine ?? soundEngine;

@@ -1,0 +1,26 @@
+# Sleek low coastal edge beach for harbors (clear of twin wooden piers) — seaward = -Y
+def lobe(rx, ry, h, ang, px, py) = cyl(1.0, h, segs=18, z0=0) | scale(rx, ry, 1.0) | rot(0, 0, ang) | move(px, py, 0)
+def lobe_bev(rx, ry, h, ang, px, py) = cyl(1.0, h, segs=16, z0=0) | bevel(top_rim, 0.012, segs=2) | scale(rx, ry, 1.0) | rot(0, 0, ang) | move(px, py, 0)
+
+_land_cut = cyl(0.995, 0.80, segs=6, z0=-0.20) | move(0, 0.8660254, 0)
+_side_cut = [cyl(0.995, 0.80, segs=6, z0=-0.20) | move(-1.5, 0.0, 0), cyl(0.995, 0.80, segs=6, z0=-0.20) | move(1.5, 0.0, 0)]
+_clip = extrude2d([(-0.502, 0.002), (0.502, 0.002), (0.56, -0.45), (0.0, -0.78), (-0.56, -0.45)], -0.10, 0.50)
+
+_s_base = cyl(1.19, 0.091, segs=14, z0=0, at=(0, 0.8660254, 0))
+_s_lobe = [lobe(0.50, 0.22, 0.091, 0, 0.0, -0.06)]
+sea_shallow = union([_s_base] + _s_lobe) | intersect(_clip) | cut(_land_cut) | cut(_side_cut)
+  | mat("sea_shallow", color=(0.23, 0.66, 0.78), metallic=0.03, roughness=0.26)
+
+_f_base = cyl(1.10, 0.096, segs=14, z0=0, at=(0, 0.8660254, 0))
+_f_lobe = [lobe(0.42, 0.135, 0.096, 0, 0.0, -0.03)]
+sea_foam = union([_f_base] + _f_lobe) | intersect(_clip) | cut(_land_cut) | cut(_side_cut)
+  | mat("sea_foam", color=(0.93, 0.96, 0.98), metallic=0.0, roughness=0.62)
+
+_w_base = cyl(1.072, 0.103, segs=14, z0=0, at=(0, 0.8660254, 0))
+_w_lobe = [lobe(0.38, 0.10, 0.103, 0, 0.0, -0.02)]
+coastal_sand_wet = union([_w_base] + _w_lobe) | intersect(_clip) | cut(_land_cut) | cut(_side_cut)
+  | mat("coastal_sand_wet", color=(0.79, 0.70, 0.49), metallic=0.0, roughness=0.74)
+
+_d_base = cyl(1.040, 0.112, segs=14, z0=0, at=(0, 0.8660254, 0)) | bevel(top_rim, 0.010, segs=2)
+coastal_sand = _d_base | intersect(_clip) | cut(_land_cut) | cut(_side_cut)
+  | mat("coastal_sand", color=(0.91, 0.83, 0.61), metallic=0.0, roughness=0.88)

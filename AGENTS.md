@@ -5,8 +5,9 @@
 - Always use plain tabletop wording: **«кубики»** / **«два кубики»** in Ukrainian and **"dice"** / **"two dice"** in English.
 
 ## Card Artwork & Graphics
-- Always use **vector graphics** for all cards — both new and existing (resource cards, development cards, card backs, cost/resource badges, and 3D tabletop bank/deck stacks).
-- Use React SVG components from `src/ui/ResourceCardArt.tsx` (`ResourceCardFace`, `ResourceEmblemSvg`, `ResourceBadgeIcon`, `DevCardFace`, `DevCardStackFace`) for UI surfaces, and procedural vector Canvas2D drawing in `src/scene/textures.ts` for 3D card textures.
+- Always use **vector graphics** for all cards — both new and existing (resource cards, development cards, wonder cards, card backs, cost/resource badges, and 3D tabletop bank/deck stacks).
+- Use React SVG components from `src/ui/ResourceCardArt.tsx` (`ResourceCardFace`, `ResourceEmblemSvg`, `ResourceBadgeIcon`, `DevCardFace`, `DevCardStackFace`, `WonderCardFace`) for UI surfaces, and procedural vector Canvas2D drawing in `src/scene/textures.ts` for 3D card textures.
+- Match the rich **Cozy Artisan layered SVG style** on all card and award illustrations (Resource, Development, Wonder, and future expansion cards): multi-stop jewel-toned gradient backdrops, radial spotlight glow with dark edge vignette, multi-layered architectural or scenic silhouettes with sunlit/shaded facets and sparkle glints, and the double ornate gilded inner border with corner pearl rivets and diamond pips. Never draw simplistic flat shapes on plain fills.
 - Do **not** use generated raster PNG assets (`public/cards/*.png`) on cards or introduce new AI-generated raster card artwork.
 
 ## Cozy Artisan UI & Offline Constraints

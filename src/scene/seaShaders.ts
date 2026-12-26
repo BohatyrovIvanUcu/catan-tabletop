@@ -80,7 +80,33 @@ varying vec3 vSeaWorldPos;`,
 function patchFoamMaterial(
   mat: THREE.MeshStandardMaterial,
   timeUniform: SeaTimeUniform,
+  foamMode: 'radial' | 'localZ' = 'radial',
 ): void {
+  if (foamMode === 'localZ') {
+    mat.customProgramCacheKey = () => 'catan_sea_foam_localz';
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = timeUniform;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+uniform float uTime;`,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+{
+  vec3 wp = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  float surge = sin(uTime * 1.55 + wp.x * 1.6 + wp.z * 1.9);
+  transformed.z += surge * 0.022;
+  transformed.y += sin(uTime * 1.55 + wp.x * 1.3 + wp.z * 1.7) * 0.0025;
+}`,
+        );
+    };
+    mat.needsUpdate = true;
+    return;
+  }
+
   mat.customProgramCacheKey = () => 'catan_sea_foam';
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = timeUniform;
@@ -110,8 +136,10 @@ uniform float uTime;`,
 export function enhanceSeaFrameModel(
   seaModel: THREE.Group,
   timeUniform: SeaTimeUniform,
+  options: { foamMode?: 'radial' | 'localZ' } = {},
 ): () => void {
   const clonedMaterials: THREE.Material[] = [];
+  const foamMode = options.foamMode ?? 'radial';
 
   seaModel.traverse((node) => {
     if (!(node instanceof THREE.Mesh)) return;
@@ -128,7 +156,7 @@ export function enhanceSeaFrameModel(
     if (role === 'deep' || role === 'shallow') {
       patchWaterMaterial(cloned, timeUniform, role);
     } else if (role === 'foam') {
-      patchFoamMaterial(cloned, timeUniform);
+      patchFoamMaterial(cloned, timeUniform, foamMode);
     }
   });
 

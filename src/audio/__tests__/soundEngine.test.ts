@@ -259,4 +259,72 @@ describe('soundEngine', () => {
     engine.stopMusic();
     expect(mockAudio.pause).toHaveBeenCalledTimes(3);
   });
+
+  it('resumes suspended AudioContext and unlocks on pointerdown before synthesizing SFX', async () => {
+    const windowListeners = new Map<string, Array<() => void>>();
+    const { ctx } = createMockAudioContext();
+    ctx.state = 'suspended';
+    ctx.resume = vi.fn(async () => {
+      ctx.state = 'running';
+    });
+
+    const AudioContextMock = vi.fn(function () {
+      return ctx;
+    });
+
+    vi.stubGlobal('window', {
+      AudioContext: AudioContextMock,
+      addEventListener: vi.fn((event: string, cb: () => void) => {
+        const list = windowListeners.get(event) ?? [];
+        list.push(cb);
+        windowListeners.set(event, list);
+      }),
+      removeEventListener: vi.fn((event: string, cb: () => void) => {
+        const list = windowListeners.get(event) ?? [];
+        windowListeners.set(
+          event,
+          list.filter((fn) => fn !== cb),
+        );
+      }),
+    });
+
+    const storage = createMemoryStorage();
+    const engine = createSoundEngine({ storage });
+    engine.play('diceRoll');
+
+    expect(ctx.resume).toHaveBeenCalledTimes(1);
+    expect(windowListeners.get('pointerdown')?.length).toBe(1);
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(ctx.createOscillator).toHaveBeenCalled();
+  });
+
+  it('falls back to PCM WAV HTMLAudioElement playback when AudioContext is absent or on Linux WebKitGTK', () => {
+    const playedUrls: string[] = [];
+    const mockAudio = {
+      volume: 1,
+      play: vi.fn(() => Promise.resolve()),
+    };
+    const AudioMock = vi.fn(function (src?: string) {
+      if (src) playedUrls.push(src);
+      return mockAudio;
+    });
+
+    vi.stubGlobal('window', { Audio: AudioMock });
+    vi.stubGlobal('navigator', {
+      userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15',
+    });
+    const createObjectURL = vi.fn(() => 'blob:mock-wav-url');
+    vi.stubGlobal('URL', { createObjectURL });
+
+    const storage = createMemoryStorage();
+    const engine = createSoundEngine({ storage });
+    engine.play('uiClick');
+
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    expect(AudioMock).toHaveBeenCalledWith('blob:mock-wav-url');
+    expect(mockAudio.play).toHaveBeenCalledTimes(1);
+    expect(playedUrls).toEqual(['blob:mock-wav-url']);
+  });
 });

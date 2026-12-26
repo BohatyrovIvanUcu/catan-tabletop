@@ -7,6 +7,7 @@ import {
   Hammer,
   Home,
   Route,
+  Sailboat,
   Shield,
   Swords,
   X,
@@ -21,7 +22,13 @@ import type {
   DevCardType,
   ResourceType,
 } from '../engine/types.ts';
-import { BUILDING_COSTS, PIECE_LIMITS, RESOURCE_TYPES } from '../engine/types.ts';
+import {
+  BUILDING_COSTS,
+  PIECE_LIMITS,
+  RESOURCE_TYPES,
+  SEAFARERS_PIECE_LIMITS,
+  WONDER_STAGE_COSTS,
+} from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
 import {
@@ -193,13 +200,17 @@ export function HandAndActions({
   const gameMode = useGameStore((s) => s.gameMode);
   const localPlayerId = useGameStore((s) => s.localPlayerId);
   const locale = useGameStore((s) => s.locale);
+  const iconOnlyActions = useGameStore((s) => s.actionButtonLabels) === 'icons';
   const interactionMode = useGameStore((s) => s.interactionMode);
+  const endTurnCooldown = useGameStore((s) => s.endTurnCooldown);
   const tradeModalOpen = useGameStore((s) => s.tradeModalOpen);
   const stealNotice = useGameStore((s) => s.stealNotice);
   const monopolyNotice = useGameStore((s) => s.monopolyNotice);
   const dispatchHumanAction = useGameStore((s) => s.dispatchHumanAction);
   const setInteractionMode = useGameStore((s) => s.setInteractionMode);
+  const selectMoveShipSource = useGameStore((s) => s.selectMoveShipSource);
   const setTradeModalOpen = useGameStore((s) => s.setTradeModalOpen);
+  const setWondersDrawerOpen = useGameStore((s) => s.setWondersDrawerOpen);
 
   const [selectedDevCard, setSelectedDevCard] = useState<DevCardType | null>(null);
   const [buildMenuOpen, setBuildMenuOpen] = useState(false);
@@ -248,12 +259,38 @@ export function HandAndActions({
   const hasLargestArmy = gameState.largestArmyHolder === human.id;
   const colorStyle = PLAYER_COLOR_STYLES[human.color];
 
+  const isSeafarers = gameState.board.boardMode === 'seafarers';
+  const hasWonders =
+    gameState.board.scenarioId === 'wonders_of_catan' &&
+    (gameState.board.wonders?.length ?? 0) > 0;
+  const myWonder = hasWonders
+    ? gameState.board.wonders!.find((w) => w.claimedBy === human.id) ?? null
+    : null;
+  const canClaimAnyWonder = hasWonders && legalActions.some((a) => a.type === 'CLAIM_WONDER');
+  const canBuildMyWonder = Boolean(
+    myWonder &&
+      legalActions.some(
+        (a) => a.type === 'BUILD_WONDER_STAGE' && a.wonderId === myWonder.id,
+      ),
+  );
+  const myWonderCostDots = useMemo(() => {
+    if (!myWonder) return [] as ResourceType[];
+    const cost = WONDER_STAGE_COSTS[myWonder.id];
+    const dots: ResourceType[] = [];
+    for (const res of RESOURCE_TYPES) {
+      for (let i = 0; i < cost[res]; i++) dots.push(res);
+    }
+    return dots;
+  }, [myWonder]);
   const canBuildRoad = legalActions.some((a) => a.type === 'BUILD_ROAD');
+  const canBuildShip = isSeafarers && legalActions.some((a) => a.type === 'BUILD_SHIP');
+  const canMoveShip = isSeafarers && legalActions.some((a) => a.type === 'MOVE_SHIP');
   const canBuildSettlement = legalActions.some((a) => a.type === 'BUILD_SETTLEMENT');
   const canBuildCity = legalActions.some((a) => a.type === 'BUILD_CITY');
   const canBuyDevCard = legalActions.some((a) => a.type === 'BUY_DEV_CARD');
   const canRollDice = legalActions.some((a) => a.type === 'ROLL_DICE');
   const canEndTurn = legalActions.some((a) => a.type === 'END_TURN');
+  const canClickEndTurn = canEndTurn && !endTurnCooldown;
   const canTrade = isHumanTurn && gameState.phase === 'MAIN';
   const isAdaptedTurn =
     isPairedTurnMode(gameState) && gameState.pairedTurnStage === 'SECOND';
@@ -265,18 +302,27 @@ export function HandAndActions({
         ? 2
         : null;
   const roadLimitReached = human.remainingPieces.road <= 0;
+  const shipRemaining = human.remainingPieces.ship ?? SEAFARERS_PIECE_LIMITS.ship;
+  const shipLimitReached = isSeafarers && shipRemaining <= 0;
   const settlementLimitReached = human.remainingPieces.settlement <= 0;
   const cityLimitReached = human.remainingPieces.city <= 0;
   const devDeckEmpty = (gameState.devDeckCount ?? gameState.devDeck.length) <= 0;
+  const vpGoal = gameState.vpToWin ?? 10;
+  const isMovingShip =
+    interactionMode === 'move_ship_select' || interactionMode === 'move_ship_target';
 
   const canPlayCardType = (cardType: DevCardType): boolean => {
-    if (cardType === 'victory_point') return false;
+    if (cardType === 'victory_point') {
+      return legalActions.some(
+        (a) => a.type === 'PLAY_DEV_CARD' && a.card === 'victory_point',
+      );
+    }
     return legalActions.some(
       (a) => a.type === 'PLAY_DEV_CARD' && a.card === cardType,
     );
   };
 
-  const handlePlayDevCard = (cardType: Exclude<DevCardType, 'victory_point'>) => {
+  const handlePlayDevCard = (cardType: DevCardType) => {
     setSelectedDevCard(null);
     if (cardType === 'year_of_plenty') {
       onOpenYearOfPlenty();
@@ -290,7 +336,7 @@ export function HandAndActions({
   };
 
   const toggleBuildMode = (
-    targetMode: 'build_road' | 'build_settlement' | 'build_city',
+    targetMode: 'build_road' | 'build_ship' | 'build_settlement' | 'build_city',
   ) => {
     if (gameState.phase !== 'MAIN') return;
     setInteractionMode(interactionMode === targetMode ? 'idle' : targetMode);
@@ -298,30 +344,35 @@ export function HandAndActions({
 
   const availableBuildCount =
     Number(canBuildRoad) +
+    Number(canBuildShip) +
     Number(canBuildSettlement) +
     Number(canBuildCity) +
-    Number(canBuyDevCard);
+    Number(canBuyDevCard) +
+    Number(canBuildMyWonder || canClaimAnyWonder);
   const isManualBuildActive =
     gameState.phase === 'MAIN' &&
     (interactionMode === 'build_road' ||
+      interactionMode === 'build_ship' ||
       interactionMode === 'build_settlement' ||
       interactionMode === 'build_city');
   const buildButtonLabel =
     isManualBuildActive && interactionMode === 'build_road'
       ? t('action.buildRoad')
-      : isManualBuildActive && interactionMode === 'build_settlement'
-        ? t('action.buildSettlement')
-        : isManualBuildActive && interactionMode === 'build_city'
-          ? t('action.buildCity')
-          : t('action.buildMenu');
+      : isManualBuildActive && interactionMode === 'build_ship'
+        ? t('action.buildShip')
+        : isManualBuildActive && interactionMode === 'build_settlement'
+          ? t('action.buildSettlement')
+          : isManualBuildActive && interactionMode === 'build_city'
+            ? t('action.buildCity')
+            : t('action.buildMenu');
 
   return (
-    <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-end justify-between gap-3 p-3 sm:p-4">
-      {/* Bottom-Left: Human Profile (Cozy Artisan Double-Framed Card) */}
+    <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-20 grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2 p-3 sm:gap-3 sm:p-4">
+      {/* Bottom-Left: Human Profile (Compact Cozy Artisan Double-Framed Card) */}
       <ArtisanPanel
         activeRing={isHumanTurn}
-        outerClassName="pointer-events-auto min-w-[13.5rem] max-w-xs"
-        innerClassName="relative flex flex-col gap-2 overflow-hidden py-2.5 pl-3.5 pr-3"
+        outerClassName="pointer-events-auto justify-self-start w-fit min-w-[12.2rem] max-w-[17.5rem]"
+        innerClassName="relative flex flex-col gap-1.5 overflow-hidden py-2 pl-3 pr-2.5"
       >
         {/* Crisp left player house color accent bar */}
         <span
@@ -333,8 +384,8 @@ export function HandAndActions({
         />
 
         {/* Row 1: Heraldic Shield + Name + Forest/Gold VP Badge */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex min-w-0 items-center gap-1.5">
             <HeraldicShield
               color={human.color}
               className="h-[1.35rem] w-[1.15rem]"
@@ -355,6 +406,7 @@ export function HandAndActions({
           <div className="flex shrink-0 items-center gap-1">
             <VpBadge
               value={totalVp}
+              max={vpGoal}
               title={
                 hiddenVp > 0
                   ? t('hud.vpWithHidden', { visible: visibleVp, hidden: hiddenVp })
@@ -378,50 +430,94 @@ export function HandAndActions({
           <div
             className="h-full transition-all duration-300"
             style={{
-              width: `${Math.min(100, (totalVp / 10) * 100)}%`,
+              width: `${Math.min(100, (totalVp / vpGoal) * 100)}%`,
               backgroundColor: colorStyle.accentBar,
             }}
           />
         </div>
 
-        {/* Row 2: Tactical Awards/Stats + Piece Stock */}
-        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[0.611rem] font-bold tabular-nums">
-          <div className="flex items-center gap-1">
-            <span
-              className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 ${
-                hasLargestArmy
-                  ? 'border-gold bg-gold/30 text-gold-ink'
-                  : 'border-gold/50 bg-vellum-deep/80 text-ink'
-              }`}
-              title={
-                hasLargestArmy
-                  ? `${t('award.largestArmy.name')} (+2)`
-                  : t('hud.knightsCount', { count: human.playedKnights })
-              }
-            >
-              <Shield className="h-3 w-3 text-crimson" />
-              {human.playedKnights}
-              {hasLargestArmy && <span className="text-[0.5rem] font-extrabold">+2</span>}
-            </span>
-            <span
-              className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 ${
-                hasLongestRoad
-                  ? 'border-gold bg-gold/30 text-gold-ink'
-                  : 'border-gold/50 bg-vellum-deep/80 text-ink'
-              }`}
-              title={
-                hasLongestRoad
-                  ? `${t('award.longestRoad.name')} (+2)`
-                  : t('hud.roadLength', { count: roadLen })
-              }
-            >
-              <Route className="h-3 w-3 text-gold" />
-              {roadLen}
-              {hasLongestRoad && <span className="text-[0.5rem] font-extrabold">+2</span>}
-            </span>
+        {/* Row 2: 2-Column Compact Body (Left: Knights/Road + Harbors, Right: 2x2 Piece Stock) */}
+        <div className="flex items-stretch justify-between gap-2 font-mono text-[0.611rem] font-bold tabular-nums">
+          <div className="flex min-w-0 flex-col justify-between gap-1">
+            <div className="flex items-center gap-1">
+              <span
+                className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 ${
+                  hasLargestArmy
+                    ? 'border-gold bg-gold/30 text-gold-ink'
+                    : 'border-gold/50 bg-vellum-deep/80 text-ink'
+                }`}
+                title={
+                  hasLargestArmy
+                    ? `${t('award.largestArmy.name')} (+2)`
+                    : t('hud.knightsCount', { count: human.playedKnights })
+                }
+              >
+                <Shield className="h-3 w-3 text-crimson" />
+                {human.playedKnights}
+                {hasLargestArmy && <span className="text-[0.5rem] font-extrabold">+2</span>}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 ${
+                  hasLongestRoad
+                    ? 'border-gold bg-gold/30 text-gold-ink'
+                    : 'border-gold/50 bg-vellum-deep/80 text-ink'
+                }`}
+                title={
+                  hasLongestRoad
+                    ? `${t('award.longestRoad.name')} (+2)`
+                    : t('hud.roadLength', { count: roadLen })
+                }
+              >
+                <Route className="h-3 w-3 text-gold" />
+                {roadLen}
+                {hasLongestRoad && <span className="text-[0.5rem] font-extrabold">+2</span>}
+              </span>
+            </div>
+
+            {(human.ownedHarbors.length > 0 || (human.pendingHarbors?.length ?? 0) > 0) && (
+              <div className="flex flex-wrap items-center gap-1">
+                {human.ownedHarbors.map((h) => (
+                  <span
+                    key={h}
+                    className="inline-flex items-center gap-0.5 rounded-sm border border-gold/55 bg-vellum-deep/85 px-1.5 py-0.5 font-mono text-[0.556rem] font-bold text-ink tabular-nums"
+                  >
+                    {h === 'generic' ? (
+                      <>
+                        <Anchor className="h-3 w-3 text-player-blue" />
+                        <span>3:1</span>
+                      </>
+                    ) : (
+                      <>
+                        <ResourceBadgeIcon resource={h} className="h-3.5 w-3.5 rounded-[2px]" />
+                        <span>2:1</span>
+                      </>
+                    )}
+                  </span>
+                ))}
+                {(human.pendingHarbors ?? []).map((h, idx) => (
+                  <span
+                    key={`pending-${h}-${idx}`}
+                    title={t('hud.pendingHarborHeld')}
+                    className="inline-flex items-center gap-0.5 rounded-sm border border-dashed border-player-blue bg-player-blue/15 px-1.5 py-0.5 font-mono text-[0.556rem] font-bold text-player-blue tabular-nums"
+                  >
+                    {h === 'generic' ? (
+                      <>
+                        <Anchor className="h-3 w-3 text-player-blue" />
+                        <span>3:1</span>
+                      </>
+                    ) : (
+                      <>
+                        <ResourceBadgeIcon resource={h} className="h-3.5 w-3.5 rounded-[2px]" />
+                        <span>2:1</span>
+                      </>
+                    )}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 rounded-sm border border-gold/45 bg-vellum-deep/70 px-2 py-0.5 font-semibold text-ink-soft">
+          <div className="grid shrink-0 grid-cols-2 items-center gap-x-2 gap-y-0.5 rounded-sm border border-gold/45 bg-vellum-deep/70 px-2 py-1 font-semibold text-ink-soft">
             <span
               className="inline-flex items-center gap-0.5"
               title={t('stock.settlementsLeft', {
@@ -445,32 +541,17 @@ export function HandAndActions({
               <Route className="h-3 w-3 text-ink-soft" />
               {15 - human.remainingPieces.road}
             </span>
+            {isSeafarers && (
+              <span
+                className="inline-flex items-center gap-0.5"
+                title={t('stock.shipsLeft', { count: shipRemaining })}
+              >
+                <Sailboat className="h-3 w-3 text-player-blue" />
+                {shipRemaining}
+              </span>
+            )}
           </div>
         </div>
-
-        {/* Owned Harbors */}
-        {human.ownedHarbors.length > 0 && (
-          <div className="flex flex-wrap gap-1 border-t border-gold/30 pt-1.5">
-            {human.ownedHarbors.map((h) => (
-              <span
-                key={h}
-                className="inline-flex items-center gap-1 rounded-sm border border-gold/55 bg-vellum-deep/85 px-1.5 py-0.5 font-mono text-[0.556rem] font-bold text-ink tabular-nums"
-              >
-                {h === 'generic' ? (
-                  <>
-                    <Anchor className="h-3 w-3 text-player-blue" />
-                    <span>3:1</span>
-                  </>
-                ) : (
-                  <>
-                    <ResourceBadgeIcon resource={h} className="h-3.5 w-3.5 rounded-[2px]" />
-                    <span>2:1</span>
-                  </>
-                )}
-              </span>
-            ))}
-          </div>
-        )}
       </ArtisanPanel>
 
       {/* Bottom-Center: Fanned Illustrated Resource Cards + Dev Cards Fan (owned only) */}
@@ -480,12 +561,13 @@ export function HandAndActions({
           const cards = human.devCards.filter((c) => c.type === type);
           const hasMature = cards.some((c) => c.boughtTurn < gameState.turnNumber);
           const isVp = type === 'victory_point';
-          const legal = !isVp && hasMature && canPlayCardType(type);
+          const canPlayVpAsWarship = isVp && canPlayCardType('victory_point');
+          const legal = canPlayVpAsWarship || (!isVp && hasMature && canPlayCardType(type));
           return { type, count: cards.length, hasMature, isVp, legal };
         }).filter((g) => g.count > 0);
 
         if (ownedResources.length === 0 && ownedDevGroups.length === 0) {
-          return null;
+          return <div />;
         }
 
         const totalCardsShown = ownedResources.length + ownedDevGroups.length;
@@ -512,7 +594,7 @@ export function HandAndActions({
         }
 
         return (
-          <div className="pointer-events-auto relative mx-auto flex items-end gap-2.5 sm:gap-3.5">
+          <div className="pointer-events-auto relative mx-auto flex items-end gap-2.5 justify-self-center sm:gap-3.5">
             {/* Main Resource Cards Fan */}
             {ownedResources.length > 0 && (
               <div className={`flex items-end ${fanOverlapClass}`}>
@@ -614,18 +696,14 @@ export function HandAndActions({
                     </div>
 
                     <div className="mt-2.5 flex items-center justify-end gap-2">
-                      {activeDevGroup.isVp ? (
+                      {activeDevGroup.isVp && !activeDevGroup.legal ? (
                         <span className="rounded-sm border border-gold bg-gold/25 px-2 py-1 font-mono text-[0.611rem] font-bold text-gold-ink tabular-nums">
                           +{t('hud.vpShort', { count: activeDevGroup.count })}
                         </span>
                       ) : activeDevGroup.legal ? (
                         <button
                           type="button"
-                          onClick={() =>
-                            handlePlayDevCard(
-                              activeDevGroup.type as Exclude<DevCardType, 'victory_point'>,
-                            )
-                          }
+                          onClick={() => handlePlayDevCard(activeDevGroup.type)}
                           className="artisan-btn-forest w-full cursor-pointer rounded-sm py-1.5 font-headline text-title-md font-bold"
                         >
                           {t('action.play')}
@@ -704,7 +782,7 @@ export function HandAndActions({
       })()}
 
       {/* Bottom-Right: Contextual Turn Actions (Cozy Artisan Forest Dock) */}
-      <div className="pointer-events-auto flex flex-col items-end gap-2">
+      <div className="pointer-events-auto flex flex-col items-end gap-2 justify-self-end">
         {isHumanTurn && gameState.phase === 'PRE_ROLL' ? (
           <div className="bg-forest-tapestry bevel-gold rounded-md border-2 border-gold p-gutter-xs">
             <button
@@ -784,6 +862,65 @@ export function HandAndActions({
                   active: isManualBuildActive && interactionMode === 'build_road',
                   onSelect: () => toggleBuildMode('build_road'),
                 },
+                ...(isSeafarers
+                  ? {
+                      ship: {
+                        id: 'ship' as const,
+                        label: t('action.buildShip'),
+                        costText: t('costs.ship'),
+                        costNode: (
+                          <ResourceBundlePills bundle={BUILDING_COSTS.ship} locale={locale} />
+                        ),
+                        limitBadge: shipLimitReached ? t('build.limitBadge') : undefined,
+                        limitHint: shipLimitReached
+                          ? t('build.limitReachedHint', {
+                              built: SEAFARERS_PIECE_LIMITS.ship,
+                              max: SEAFARERS_PIECE_LIMITS.ship,
+                            })
+                          : undefined,
+                        available: canBuildShip,
+                        active: isManualBuildActive && interactionMode === 'build_ship',
+                        onSelect: () => toggleBuildMode('build_ship'),
+                      },
+                    }
+                  : {}),
+                ...(hasWonders
+                  ? {
+                      wonder: myWonder
+                        ? {
+                            id: 'wonder' as const,
+                            label: t(`wonder.${myWonder.id}.name` as I18nKey),
+                            costText: '',
+                            costDots: myWonderCostDots,
+                            costNode: (
+                              <ResourceBundlePills
+                                bundle={WONDER_STAGE_COSTS[myWonder.id]}
+                                locale={locale}
+                              />
+                            ),
+                            limitBadge: myWonder.stage >= 4 ? '4/4' : undefined,
+                            limitHint:
+                              myWonder.stage >= 4 ? t('wonder.completed') : undefined,
+                            available: canBuildMyWonder,
+                            active: false,
+                            onSelect: () =>
+                              dispatchHumanAction({
+                                type: 'BUILD_WONDER_STAGE',
+                                wonderId: myWonder.id,
+                              }),
+                          }
+                        : {
+                            id: 'wonder' as const,
+                            label: t('action.buildWonder'),
+                            costText: t('wonder.chooseHint'),
+                            costDots: [],
+                            actionBadge: t('wonder.chooseBadge'),
+                            available: isHumanTurn && gameState.phase === 'MAIN',
+                            active: false,
+                            onSelect: () => setWondersDrawerOpen(true),
+                          },
+                    }
+                  : {}),
                 settlement: {
                   id: 'settlement',
                   label: t('action.buildSettlement'),
@@ -861,7 +998,11 @@ export function HandAndActions({
               }}
               aria-expanded={buildMenuOpen}
               aria-haspopup="menu"
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-2 font-headline text-title-md font-bold transition-all ${
+              aria-label={buildButtonLabel}
+              title={buildButtonLabel}
+              className={`relative inline-flex cursor-pointer items-center justify-center rounded-sm font-headline text-title-md font-bold transition-all ${
+                iconOnlyActions ? 'h-10 w-10 p-0' : 'gap-1.5 px-3 py-2'
+              } ${
                 isManualBuildActive || buildMenuOpen
                   ? 'artisan-btn-forest ring-1 ring-gold-bright/70'
                   : availableBuildCount > 0
@@ -869,11 +1010,15 @@ export function HandAndActions({
                     : 'artisan-btn-vellum opacity-80 text-ink-soft'
               }`}
             >
-              <Hammer className="h-3.5 w-3.5" />
-              <span>{buildButtonLabel}</span>
+              <Hammer className={iconOnlyActions ? 'h-4.5 w-4.5' : 'h-3.5 w-3.5'} />
+              {!iconOnlyActions && <span className="whitespace-nowrap">{buildButtonLabel}</span>}
               {availableBuildCount > 0 && !isManualBuildActive && (
                 <span
-                  className={`ml-0.5 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-sm border px-1 font-mono text-[0.556rem] font-bold tabular-nums ${
+                  className={`inline-flex items-center justify-center rounded-sm border font-mono text-[0.556rem] font-bold leading-none tabular-nums ${
+                    iconOnlyActions
+                      ? 'absolute -right-1 -top-1 h-4 min-w-4 px-0.5 shadow-xs'
+                      : 'ml-0.5 h-[1.1rem] min-w-[1.1rem] px-1'
+                  } ${
                     buildMenuOpen
                       ? 'border-gold-bright/70 bg-gold text-gold-ink'
                       : 'border-gold/70 bg-forest text-gold-bright'
@@ -884,6 +1029,41 @@ export function HandAndActions({
               )}
             </button>
 
+            {/* Seafarers: Move Ship action */}
+            {isSeafarers && (canMoveShip || isMovingShip) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setBuildMenuOpen(false);
+                  if (isMovingShip) {
+                    selectMoveShipSource(null);
+                  } else {
+                    setInteractionMode('move_ship_select');
+                  }
+                }}
+                aria-label={t(
+                  isMovingShip ? 'action.cancelMoveShipTooltip' : 'action.moveShipTooltip',
+                )}
+                title={t(
+                  isMovingShip ? 'action.cancelMoveShipTooltip' : 'action.moveShipTooltip',
+                )}
+                className={`inline-flex cursor-pointer items-center justify-center rounded-sm font-headline text-title-md font-bold transition-all ${
+                  iconOnlyActions ? 'h-10 w-10 p-0' : 'gap-1.5 px-2.5 py-2'
+                } ${
+                  isMovingShip
+                    ? 'artisan-btn-forest ring-1 ring-gold-bright/70'
+                    : 'artisan-btn-vellum text-ink'
+                }`}
+              >
+                <Sailboat className={iconOnlyActions ? 'h-4.5 w-4.5' : 'h-3.5 w-3.5'} />
+                {!iconOnlyActions && (
+                  <span className="whitespace-nowrap">
+                    {t(isMovingShip ? 'action.cancelMoveShip' : 'action.moveShip')}
+                  </span>
+                )}
+              </button>
+            )}
+
             {/* Trade */}
             <button
               type="button"
@@ -892,7 +1072,11 @@ export function HandAndActions({
                 setBuildMenuOpen(false);
                 setTradeModalOpen(!tradeModalOpen);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-sm px-3 py-2 font-headline text-title-md font-bold transition-all ${
+              aria-label={t(isAdaptedTurn ? 'action.tradeBankOnly' : 'action.trade')}
+              title={t(isAdaptedTurn ? 'action.tradeBankOnly' : 'action.trade')}
+              className={`inline-flex items-center justify-center rounded-sm font-headline text-title-md font-bold transition-all ${
+                iconOnlyActions ? 'h-10 w-10 p-0' : 'gap-1.5 px-3 py-2'
+              } ${
                 tradeModalOpen
                   ? 'artisan-btn-forest ring-1 ring-gold-bright/70'
                   : canTrade
@@ -900,26 +1084,40 @@ export function HandAndActions({
                     : 'cursor-not-allowed border border-gold/40 bg-vellum-deep/60 text-ink-soft/75'
               }`}
             >
-              <ArrowLeftRight className="h-3.5 w-3.5" />
-              <span>{t(isAdaptedTurn ? 'action.tradeBankOnly' : 'action.trade')}</span>
+              <ArrowLeftRight className={iconOnlyActions ? 'h-4.5 w-4.5' : 'h-3.5 w-3.5'} />
+              {!iconOnlyActions && (
+                <span className="whitespace-nowrap">
+                  {t(isAdaptedTurn ? 'action.tradeBankOnly' : 'action.trade')}
+                </span>
+              )}
             </button>
 
             {/* End Turn */}
             <button
               type="button"
-              disabled={!canEndTurn}
+              disabled={!canClickEndTurn}
               onClick={() => {
                 setBuildMenuOpen(false);
                 dispatchHumanAction({ type: 'END_TURN' });
               }}
-              className={`inline-flex items-center gap-1.5 rounded-sm px-3.5 py-2 font-headline text-title-md font-bold transition-all ${
-                canEndTurn
+              aria-label={t('action.endTurn')}
+              title={
+                endTurnCooldown && canEndTurn
+                  ? t('action.endTurnWait')
+                  : t('action.endTurn')
+              }
+              className={`inline-flex items-center justify-center rounded-sm font-headline text-title-md font-bold transition-all ${
+                iconOnlyActions ? 'h-10 w-10 p-0' : 'gap-1.5 px-3.5 py-2'
+              } ${
+                canClickEndTurn
                   ? 'artisan-btn-crimson cursor-pointer'
                   : 'cursor-not-allowed border border-gold/40 bg-vellum-deep/60 text-ink-soft/75'
               }`}
             >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>{t('action.endTurn')}</span>
+              <CheckCircle2 className={iconOnlyActions ? 'h-4.5 w-4.5' : 'h-3.5 w-3.5'} />
+              {!iconOnlyActions && (
+                <span className="whitespace-nowrap">{t('action.endTurn')}</span>
+              )}
             </button>
 
             {/* Quick hint badge for road_building */}

@@ -1192,4 +1192,248 @@ describe('online multiplayer store mode', () => {
     expect(useGameStore.getState().screen).toBe('menu');
     expect(useGameStore.getState().savedMpSession).toBeNull();
   });
+
+  it('updates menuPreviewBoard across 3p and 4p Seafarers scenarios and lobby ROOM_STATE', () => {
+    const store = useGameStore.getState();
+
+    // 1. S1 Heading for New Shores: 3p (35 hexes) vs 4p (42 hexes)
+    store.setMenuPreviewSeafarers({ scenarioId: 'heading_for_new_shores', mapVariant: 'official' });
+    expect(useGameStore.getState().menuPreviewPlayerCount).toBe(4);
+    expect(useGameStore.getState().menuPreviewBoard.hexes).toHaveLength(42);
+
+    store.setMenuPreviewPlayerCount(3);
+    expect(useGameStore.getState().menuPreviewPlayerCount).toBe(3);
+    expect(useGameStore.getState().menuPreviewBoard.hexes).toHaveLength(35);
+
+    store.setMenuPreviewPlayerCount(4);
+    expect(useGameStore.getState().menuPreviewBoard.hexes).toHaveLength(42);
+
+    // 2. S2 Four Islands: layout differs between 3p and 4p
+    store.setMenuPreviewPlayerCount(3);
+    store.setMenuPreviewSeafarers({ scenarioId: 'four_islands', mapVariant: 'official' });
+    const s2Layout3 = useGameStore
+      .getState()
+      .menuPreviewBoard.hexes.map((h) => `${h.terrain}:${h.number ?? ''}`)
+      .join(',');
+    store.setMenuPreviewPlayerCount(4);
+    const s2Layout4 = useGameStore
+      .getState()
+      .menuPreviewBoard.hexes.map((h) => `${h.terrain}:${h.number ?? ''}`)
+      .join(',');
+    expect(s2Layout3).not.toBe(s2Layout4);
+
+    // 3. S3 Fog Islands: layout differs between 3p and 4p
+    store.setMenuPreviewPlayerCount(3);
+    store.setMenuPreviewSeafarers({ scenarioId: 'fog_islands', mapVariant: 'official' });
+    const s3Layout3 = useGameStore
+      .getState()
+      .menuPreviewBoard.hexes.map((h) => `${h.terrain}:${h.number ?? ''}`)
+      .join(',');
+    store.setMenuPreviewPlayerCount(4);
+    const s3Layout4 = useGameStore
+      .getState()
+      .menuPreviewBoard.hexes.map((h) => `${h.terrain}:${h.number ?? ''}`)
+      .join(',');
+    expect(s3Layout3).not.toBe(s3Layout4);
+
+    // 4. S4 Through the Desert: preserves 3p when switching scenario (35 vs 42 hexes)
+    store.setMenuPreviewPlayerCount(3);
+    store.setMenuPreviewSeafarers({ scenarioId: 'through_the_desert', mapVariant: 'official' });
+    expect(useGameStore.getState().menuPreviewPlayerCount).toBe(3);
+    expect(useGameStore.getState().menuPreviewBoard.hexes).toHaveLength(35);
+    store.setMenuPreviewPlayerCount(4);
+    expect(useGameStore.getState().menuPreviewBoard.hexes).toHaveLength(42);
+
+    // 5. S7 Pirate Islands: 3 vs 4 fortresses/starting settlements
+    store.setMenuPreviewPlayerCount(3);
+    store.setMenuPreviewSeafarers({ scenarioId: 'pirate_islands' });
+    const s7Board3 = useGameStore.getState().menuPreviewBoard;
+    expect(s7Board3.vertices.filter((v) => v.pirateFortress)).toHaveLength(3);
+    expect(s7Board3.vertices.filter((v) => v.building?.kind === 'settlement')).toHaveLength(3);
+    store.setMenuPreviewPlayerCount(4);
+    const s7Board4 = useGameStore.getState().menuPreviewBoard;
+    expect(s7Board4.vertices.filter((v) => v.pirateFortress)).toHaveLength(4);
+    expect(s7Board4.vertices.filter((v) => v.building?.kind === 'settlement')).toHaveLength(4);
+
+    // 6. Lobby ROOM_STATE with Seafarers + 3 players updates menuPreviewPlayerCount & 35-hex board
+    const baseRoom = makeRoomSnapshot('lobby');
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: {
+        ...baseRoom,
+        settings: {
+          ...baseRoom.settings,
+          boardMode: 'seafarers',
+          playerCount: 3,
+          mapPreset: 'classic',
+          seafarers: {
+            scenarioId: 'heading_for_new_shores',
+            mapVariant: 'official',
+            newWorldGoldRivers: true,
+          },
+        },
+      },
+      gameState: null,
+      activeTrade: null,
+      events: [],
+      seq: 1,
+    });
+    expect(useGameStore.getState().menuPreviewMode).toBe('seafarers');
+    expect(useGameStore.getState().menuPreviewPlayerCount).toBe(3);
+    expect(useGameStore.getState().menuPreviewBoard.hexes).toHaveLength(35);
+  });
+
+  it('queues fogReveals and delays GOLD_PICK modal on gold fog reveal when animations are enabled', () => {
+    vi.useFakeTimers();
+    useGameStore.getState().setBoardAnimations(true);
+
+    useGameStore.getState().applyServerMessage({
+      type: 'WELCOME',
+      roomCode: 'K7M4XP',
+      seatIndex: 0,
+      playerToken: 'tok-fog-0',
+    });
+
+    const authoritative = createInitialState({
+      mapPreset: 'classic',
+      boardMode: 'seafarers',
+      seafarers: {
+        scenarioId: 'fog_islands',
+        mapVariant: 'official',
+      },
+      seed: 202,
+      players: [
+        { name: 'Іван', color: 'red', isHuman: true, difficulty: 'medium' },
+        { name: 'Саша', color: 'blue', isHuman: true, difficulty: 'medium' },
+        { name: 'Bot 1', color: 'orange', isHuman: false, difficulty: 'medium' },
+      ],
+    });
+    authoritative.phase = 'GOLD_PICK';
+    authoritative.goldReturnPhase = 'MAIN';
+    authoritative.pendingGoldPicks = { 0: 1 };
+
+    // 1. Gold fog reveal with boardAnimations = true delays modal until 1450ms and clears reveal at 1500ms
+    spySound.played.length = 0;
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: makeRoomSnapshot('playing'),
+      gameState: sanitizeGameStateForViewer(authoritative, 0),
+      activeTrade: null,
+      events: [{ type: 'FOG_REVEALED', playerId: 0, hexId: 0, terrain: 'gold', number: 6 }],
+      seq: 1,
+    });
+
+    expect(useGameStore.getState().fogReveals).toHaveLength(1);
+    expect(useGameStore.getState().fogReveals[0]).toMatchObject({
+      hexId: 0,
+      terrain: 'gold',
+      number: 6,
+      playerId: 0,
+    });
+    expect(useGameStore.getState().goldPickModalDelayed).toBe(true);
+    expect(spySound.played).toContain('fogReveal');
+    expect(spySound.played).not.toContain('goldClink');
+
+    vi.advanceTimersByTime(1400);
+    expect(useGameStore.getState().goldPickModalDelayed).toBe(true);
+    expect(useGameStore.getState().fogReveals).toHaveLength(1);
+
+    vi.advanceTimersByTime(50);
+    expect(useGameStore.getState().goldPickModalDelayed).toBe(false);
+    expect(spySound.played).toContain('goldClink');
+    expect(useGameStore.getState().fogReveals).toHaveLength(1);
+
+    vi.advanceTimersByTime(50);
+    expect(useGameStore.getState().fogReveals).toHaveLength(0);
+
+    // 2. With boardAnimations = false, no reveal animation or modal delay
+    useGameStore.getState().setBoardAnimations(false);
+    spySound.played.length = 0;
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: makeRoomSnapshot('playing'),
+      gameState: sanitizeGameStateForViewer(authoritative, 0),
+      activeTrade: null,
+      events: [{ type: 'FOG_REVEALED', playerId: 0, hexId: 1, terrain: 'gold', number: 8 }],
+      seq: 2,
+    });
+    expect(useGameStore.getState().fogReveals).toHaveLength(0);
+    expect(useGameStore.getState().goldPickModalDelayed).toBe(false);
+
+    // 3. Normal GOLD_PICK without FOG_REVEALED opens immediately even when animations are enabled
+    useGameStore.getState().setBoardAnimations(true);
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: makeRoomSnapshot('playing'),
+      gameState: sanitizeGameStateForViewer(authoritative, 0),
+      activeTrade: null,
+      events: [],
+      seq: 3,
+    });
+    expect(useGameStore.getState().goldPickModalDelayed).toBe(false);
+  });
+
+  it('applies a 2-second End Turn cooldown after the local player rolls dice and clears saved matches', async () => {
+    vi.useFakeTimers();
+    const localAdapter = createMemoryStorageAdapter();
+    const localSave = createSaveStore(localAdapter);
+    resetGameStore({ saveStore: localSave, soundEngine: spySound, mpClient: makeMockMpClient() });
+    useGameStore.getState().startNewGame(makeConfig());
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const gs = useGameStore.getState().gameState!;
+    const afterRoll = structuredClone(gs);
+    afterRoll.phase = 'MAIN';
+    afterRoll.currentPlayerIndex = 0;
+    afterRoll.diceRoll = [3, 4];
+
+    useGameStore.getState().applyServerMessage({
+      type: 'WELCOME',
+      roomCode: 'K7M4XP',
+      seatIndex: 0,
+      playerToken: 'tok-cd-0',
+    });
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: makeRoomSnapshot('playing'),
+      gameState: sanitizeGameStateForViewer(afterRoll, 0),
+      activeTrade: null,
+      events: [{ type: 'DICE_ROLLED', playerId: 0, d1: 3, d2: 4, sum: 7, turnNumber: afterRoll.turnNumber }],
+      seq: 1,
+    });
+
+    expect(useGameStore.getState().endTurnCooldown).toBe(true);
+    vi.advanceTimersByTime(1900);
+    expect(useGameStore.getState().endTurnCooldown).toBe(true);
+    vi.advanceTimersByTime(100);
+    expect(useGameStore.getState().endTurnCooldown).toBe(false);
+
+    // clearSavedGame removes persisted save and sets hasSavedMatch false
+    await useGameStore.getState().clearSavedGame();
+    expect(useGameStore.getState().hasSavedMatch).toBe(false);
+    expect(await localSave.hasSave()).toBe(false);
+  });
+
+  it('mutually auto-collapses wonders and chronicle drawers and resets them on startNewGame', () => {
+    expect(useGameStore.getState().wondersDrawerOpen).toBe(false);
+    expect(useGameStore.getState().chronicleDrawerOpen).toBe(true);
+
+    useGameStore.getState().setWondersDrawerOpen(true);
+    expect(useGameStore.getState().wondersDrawerOpen).toBe(true);
+    expect(useGameStore.getState().chronicleDrawerOpen).toBe(false);
+
+    useGameStore.getState().setChronicleDrawerOpen(true);
+    expect(useGameStore.getState().chronicleDrawerOpen).toBe(true);
+    expect(useGameStore.getState().wondersDrawerOpen).toBe(false);
+
+    useGameStore.getState().setChronicleDrawerOpen(false);
+    expect(useGameStore.getState().chronicleDrawerOpen).toBe(false);
+    expect(useGameStore.getState().wondersDrawerOpen).toBe(false);
+
+    useGameStore.getState().setWondersDrawerOpen(true);
+    useGameStore.getState().startNewGame(makeConfig());
+    expect(useGameStore.getState().wondersDrawerOpen).toBe(false);
+    expect(useGameStore.getState().chronicleDrawerOpen).toBe(true);
+  });
 });

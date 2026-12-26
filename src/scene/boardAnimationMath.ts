@@ -199,3 +199,109 @@ export function computeSheepPose(
   const lookAround = Math.sin(grazeU * Math.PI * 2) * 0.08;
   return { x, y, z, yaw: moveYaw + lookAround, pitch, scale };
 }
+
+export const FOG_REVEAL_DURATION_MS = 1350;
+export const FOG_REVEAL_TTL_MS = 1500;
+export const FOG_GOLD_MODAL_DELAY_MS = 1450;
+
+export interface FogRevealMotion {
+  cloudY: number;
+  cloudScaleXZ: number;
+  cloudScaleY: number;
+  cloudRotY: number;
+  cloudOpacity: number;
+  rippleScale: number;
+  rippleOpacity: number;
+  hexY: number;
+  hexScale: number;
+  coastY: number;
+  tokenVisible: boolean;
+  tokenYOffset: number;
+  tokenScale: number;
+  goldHaloOpacity: number;
+  goldHaloScale: number;
+}
+
+export function computeFogRevealMotion(progress: number, isLand: boolean): FogRevealMotion {
+  const p = Math.min(1, Math.max(0, progress));
+
+  // Fog clouds lift, expand, gently swirl, and dissipate (p = 0 -> 0.85)
+  const cloudT = Math.min(1, p / 0.85);
+  const cloudEase = 1 - Math.pow(1 - cloudT, 3);
+  const cloudY = cloudEase * 0.82;
+  const cloudScaleXZ = 1 + cloudEase * 0.42;
+  const cloudScaleY = 1 - cloudEase * 0.45;
+  const cloudRotY = cloudEase * 0.24;
+  const cloudOpacity = Math.max(0, Math.pow(1 - cloudT, 1.65));
+
+  // Water surf/mist ripple (p = 0.05 -> 0.82)
+  const rippleT = Math.min(1, Math.max(0, (p - 0.05) / 0.77));
+  const rippleScale = 0.72 + (1 - Math.pow(1 - rippleT, 2)) * 0.68;
+  const rippleOpacity = Math.sin(rippleT * Math.PI) * 0.58;
+
+  // Gold discovery halo (p = 0.28 -> 1.0)
+  const goldT = Math.min(1, Math.max(0, (p - 0.28) / 0.72));
+  const goldHaloOpacity = Math.sin(goldT * Math.PI) * 0.85;
+  const goldHaloScale = 0.94 + goldT * 0.16;
+
+  if (!isLand) {
+    return {
+      cloudY,
+      cloudScaleXZ,
+      cloudScaleY,
+      cloudRotY,
+      cloudOpacity,
+      rippleScale,
+      rippleOpacity,
+      hexY: 0,
+      hexScale: 1,
+      coastY: 0,
+      tokenVisible: true,
+      tokenYOffset: 0,
+      tokenScale: 1,
+      goldHaloOpacity,
+      goldHaloScale,
+    };
+  }
+
+  // Land tile emergence out of the sea (p = 0.08 -> 0.68)
+  const riseT = Math.min(1, Math.max(0, (p - 0.08) / 0.60));
+  const easeOut = 1 - Math.pow(1 - riseT, 3);
+  const buoyancy = Math.sin(riseT * Math.PI) * (1 - riseT) * 0.045;
+  const hexY = -0.34 * (1 - easeOut) + buoyancy;
+  const hexScale = 0.86 + 0.14 * easeOut;
+
+  // Coastal beach strips follow slightly behind (p = 0.20 -> 0.72)
+  const coastT = Math.min(1, Math.max(0, (p - 0.20) / 0.52));
+  const coastY = -0.22 * Math.pow(1 - coastT, 3);
+
+  // Number token drops in with a damped spring (p = 0.52 -> 0.90)
+  let tokenVisible = false;
+  let tokenYOffset = 0.52;
+  let tokenScale = 0.75;
+  if (p >= 0.52) {
+    const tokT = Math.min(1, (p - 0.52) / 0.38);
+    const spring = 1 - Math.exp(-9 * tokT) * Math.cos(10 * tokT);
+    tokenVisible = true;
+    tokenYOffset = tokT >= 1 ? 0 : Math.max(0, (1 - spring) * 0.52);
+    tokenScale = 0.75 + 0.25 * Math.min(1, tokT * 1.4);
+  }
+
+  return {
+    cloudY,
+    cloudScaleXZ,
+    cloudScaleY,
+    cloudRotY,
+    cloudOpacity,
+    rippleScale,
+    rippleOpacity,
+    hexY,
+    hexScale,
+    coastY,
+    tokenVisible,
+    tokenYOffset,
+    tokenScale,
+    goldHaloOpacity,
+    goldHaloScale,
+  };
+}

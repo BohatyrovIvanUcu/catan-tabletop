@@ -20,6 +20,12 @@ const RED_REST_BASE = new THREE.Vector3(6.65, DIE_REST_Y, 0.85);
 const YELLOW_REST_BASE = new THREE.Vector3(7.25, DIE_REST_Y, -0.15);
 const RED_REST_5_6 = new THREE.Vector3(7.85, DIE_REST_Y, 0.85);
 const YELLOW_REST_5_6 = new THREE.Vector3(8.45, DIE_REST_Y, -0.15);
+const RED_REST_SF35 = new THREE.Vector3(9.15, DIE_REST_Y, 0.75);
+const YELLOW_REST_SF35 = new THREE.Vector3(9.75, DIE_REST_Y, -0.25);
+const RED_REST_SF42 = new THREE.Vector3(10.05, DIE_REST_Y, 0.75);
+const YELLOW_REST_SF42 = new THREE.Vector3(10.65, DIE_REST_Y, -0.25);
+const RED_REST_SF49 = new THREE.Vector3(10.95, DIE_REST_Y, 0.75);
+const YELLOW_REST_SF49 = new THREE.Vector3(11.55, DIE_REST_Y, -0.25);
 
 // Launch origins arcing from lower-right toward the center of the Catan island
 const RED_LAUNCH = new THREE.Vector3(3.35, 2.95, 3.65);
@@ -83,12 +89,30 @@ export function DiceRoller(): React.JSX.Element {
   const diceAnimation = useGameStore((s) => s.diceAnimation);
   const botSpeed = useGameStore((s) => s.botSpeed);
 
-  const isExpansion =
-    (screen === 'playing' && gameState
+  const hexCount =
+    screen === 'playing' && gameState
       ? gameState.board.hexes.length
-      : menuPreviewBoard.hexes.length) > 19;
-  const redRest = isExpansion ? RED_REST_5_6 : RED_REST_BASE;
-  const yellowRest = isExpansion ? YELLOW_REST_5_6 : YELLOW_REST_BASE;
+      : menuPreviewBoard.hexes.length;
+  const redRest =
+    hexCount >= 49
+      ? RED_REST_SF49
+      : hexCount >= 42
+        ? RED_REST_SF42
+        : hexCount >= 35
+          ? RED_REST_SF35
+          : hexCount > 19
+            ? RED_REST_5_6
+            : RED_REST_BASE;
+  const yellowRest =
+    hexCount >= 49
+      ? YELLOW_REST_SF49
+      : hexCount >= 42
+        ? YELLOW_REST_SF42
+        : hexCount >= 35
+          ? YELLOW_REST_SF35
+          : hexCount > 19
+            ? YELLOW_REST_5_6
+            : YELLOW_REST_BASE;
 
   const redRef = useRef<THREE.Group | null>(null);
   const yellowRef = useRef<THREE.Group | null>(null);

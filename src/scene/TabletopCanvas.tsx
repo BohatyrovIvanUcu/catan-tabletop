@@ -11,20 +11,40 @@ const ALL_MODEL_PATHS = [
   '/models/table_surface.glb',
   '/models/sea_frame.glb',
   '/models/sea_frame_5_6.glb',
+  '/models/sea_frame_sf_35.glb',
+  '/models/sea_frame_sf_42.glb',
+  '/models/sea_frame_sf_49.glb',
   '/models/hex_forest.glb',
   '/models/hex_hills.glb',
   '/models/hex_pasture.glb',
   '/models/hex_fields.glb',
   '/models/hex_mountains.glb',
   '/models/hex_desert.glb',
+  '/models/hex_gold.glb',
+  '/models/hex_sea.glb',
+  '/models/hex_fog.glb',
+  '/models/coast_edge_a.glb',
+  '/models/coast_edge_b.glb',
+  '/models/coast_edge_rocky.glb',
+  '/models/coast_edge_harbor.glb',
+  '/models/coast_cape.glb',
+  '/models/coast_bay.glb',
+  '/models/coast_bay_rocky.glb',
   '/models/harbor_pier.glb',
   '/models/number_token.glb',
   '/models/settlement.glb',
   '/models/city.glb',
   '/models/road.glb',
+  '/models/ship.glb',
   '/models/robber.glb',
+  '/models/pirate.glb',
+  '/models/catan_chit.glb',
+  '/models/pirate_lair.glb',
+  '/models/village_hut.glb',
+  '/models/wonder_marker.glb',
   '/models/die.glb',
   '/models/player_tray.glb',
+  '/models/player_tray_seafarers.glb',
   '/models/card_tray.glb',
   '/models/player_marker_1.glb',
   '/models/player_marker_2.glb',
@@ -61,7 +81,7 @@ export function TabletopCanvas(): React.JSX.Element {
       >
         {/* Warm sunlit tabletop room ambience (never dark void) */}
         <color attach="background" args={['#E7D9C4']} />
-        <fog attach="fog" args={['#E7D9C4', 26, 56]} />
+        <fog attach="fog" args={['#E7D9C4', 34, 72]} />
 
         {/* Sky-to-warm-wood hemisphere fill */}
         <hemisphereLight args={['#D8EEFF', '#B68B61', 0.78]} />
@@ -75,11 +95,11 @@ export function TabletopCanvas(): React.JSX.Element {
           shadow-mapSize-width={2048}
           shadow-mapSize-height={2048}
           shadow-camera-near={2}
-          shadow-camera-far={42}
-          shadow-camera-left={-13.5}
-          shadow-camera-right={13.5}
-          shadow-camera-top={13.5}
-          shadow-camera-bottom={-13.5}
+          shadow-camera-far={52}
+          shadow-camera-left={-18.5}
+          shadow-camera-right={18.5}
+          shadow-camera-top={18.5}
+          shadow-camera-bottom={-18.5}
           shadow-bias={-0.0004}
         />
 

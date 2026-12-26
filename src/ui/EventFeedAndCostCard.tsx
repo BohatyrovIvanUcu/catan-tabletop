@@ -21,14 +21,22 @@ import {
 } from './chronicleGrouping.ts';
 import { getPlayerDisplayName } from './MainMenu.tsx';
 
-function formatBundleInline(bundle: ResourceBundle, locale: Locale): string {
+function formatPartialBundleInline(
+  bundle: Partial<Record<keyof ResourceBundle, number>>,
+  locale: Locale,
+): string {
   const parts: string[] = [];
   for (const r of RESOURCE_TYPES) {
-    if (bundle[r] > 0) {
-      parts.push(`${bundle[r]} ${translate(locale, `resource.${r}`)}`);
+    const count = bundle[r] ?? 0;
+    if (count > 0) {
+      parts.push(`${count} ${translate(locale, `resource.${r}`)}`);
     }
   }
   return parts.join(', ');
+}
+
+function formatBundleInline(bundle: ResourceBundle, locale: Locale): string {
+  return formatPartialBundleInline(bundle, locale);
 }
 
 function getActorName(
@@ -61,7 +69,93 @@ function formatCompactAction(
     case 'BUILDING_PLACED':
       if (ev.kind === 'settlement') return t('log.action.builtSettlement');
       if (ev.kind === 'city') return t('log.action.builtCity');
+      if (ev.kind === 'ship') return t('log.action.builtShip');
       return t('log.action.builtRoad');
+    case 'SHIP_MOVED':
+      return t('log.action.movedShip');
+    case 'PIRATE_MOVED':
+      return t('log.action.movedPirate');
+    case 'GOLD_PICKED':
+      return t('log.action.goldPicked', { count: ev.count });
+    case 'FOG_REVEALED':
+      return t('log.action.fogRevealed', {
+        terrain:
+          ev.terrain === 'gold'
+            ? t('biome.gold')
+            : ev.terrain === 'sea'
+              ? t('biome.sea')
+              : ev.terrain === 'desert'
+                ? t('biome.desert')
+                : ev.terrain === 'fog'
+                  ? t('biome.fog')
+                  : t(`resource.${ev.terrain}`),
+      });
+    case 'FOREIGN_ISLAND_BONUS':
+      return t('log.action.foreignIslandBonus', { vp: ev.vp });
+    case 'TRIBE_GIFT_CLAIMED':
+      return t('log.action.tribeGiftClaimed', {
+        kind: t(`log.tribeGift.${ev.kind}` as I18nKey),
+      });
+    case 'HARBOR_PLACED':
+      return t('log.action.harborPlaced', {
+        harbor: ev.harborType === 'generic' ? '3:1' : t(`resource.${ev.harborType}`),
+      });
+    case 'CLOTH_GAINED':
+      return t('log.action.clothGained', { amount: ev.amount });
+    case 'WARSHIP_CONVERTED':
+      return t('log.action.warshipConverted');
+    case 'PIRATE_FLEET_MOVED':
+      return t('log.action.pirateFleetMoved');
+    case 'PIRATE_RAID': {
+      const targetName = actor(ev.playerId);
+      if (ev.outcome === 'win') {
+        return t('log.action.pirateRaidWin', {
+          player: targetName,
+          playerStr: ev.playerStrength,
+          pirateStr: ev.pirateStrength,
+        });
+      }
+      if (ev.outcome === 'tie') {
+        return t('log.action.pirateRaidTie', {
+          player: targetName,
+          playerStr: ev.playerStrength,
+          pirateStr: ev.pirateStrength,
+        });
+      }
+      const lostText = ev.lostResources ? formatPartialBundleInline(ev.lostResources, locale) : '';
+      if (lostText) {
+        return t('log.action.pirateRaidLossExact', {
+          player: targetName,
+          playerStr: ev.playerStrength,
+          pirateStr: ev.pirateStrength,
+          resources: lostText,
+        });
+      }
+      if ((ev.lostCount ?? 0) > 0) {
+        return t('log.action.pirateRaidLossCount', {
+          player: targetName,
+          playerStr: ev.playerStrength,
+          pirateStr: ev.pirateStrength,
+          count: ev.lostCount ?? 0,
+        });
+      }
+      return t('log.action.pirateRaidLossEmpty', {
+        player: targetName,
+        playerStr: ev.playerStrength,
+        pirateStr: ev.pirateStrength,
+      });
+    }
+    case 'FORTRESS_ATTACKED':
+      return t('log.action.fortressAttacked', {
+        outcome: t(`log.outcome.${ev.outcome}` as I18nKey),
+      });
+    case 'WONDER_CLAIMED':
+      return t('log.action.wonderClaimed', { wonder: t(`wonder.${ev.wonderId}.name` as I18nKey) });
+    case 'WONDER_STAGE_BUILT':
+      return t('log.action.wonderStageBuilt', {
+        stage: ev.stage,
+        wonder: t(`wonder.${ev.wonderId}.name` as I18nKey),
+      });
     case 'DEV_CARD_BOUGHT':
       return t('log.action.boughtDevCard');
     case 'DEV_CARD_PLAYED':
@@ -75,6 +169,11 @@ function formatCompactAction(
     case 'ROBBER_MOVED':
       return t('log.action.movedRobber');
     case 'CARD_STOLEN':
+      if (ev.stealKind === 'cloth') {
+        return t('log.action.stoleCloth', {
+          target: actor(ev.victimId),
+        });
+      }
       if (ev.resource) {
         return t('log.action.stoleResourceExact', {
           resource: t(`resource.${ev.resource}`),
@@ -210,7 +309,9 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
   const gameMode = useGameStore((s) => s.gameMode);
   const localPlayerId = useGameStore((s) => s.localPlayerId);
   const locale = useGameStore((s) => s.locale);
-  const [collapsed, setCollapsed] = useState(false);
+  const chronicleDrawerOpen = useGameStore((s) => s.chronicleDrawerOpen);
+  const setChronicleDrawerOpen = useGameStore((s) => s.setChronicleDrawerOpen);
+  const collapsed = !chronicleDrawerOpen;
   const [isScrolledDown, setIsScrolledDown] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
 
@@ -245,10 +346,10 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
   };
 
   return (
-    <aside className="pointer-events-none fixed right-3 top-[5.2rem] z-10 flex w-[17.5rem] flex-col items-end gap-2 sm:right-4 sm:top-[5.5rem] sm:w-[19rem]">
+    <aside className="pointer-events-none flex w-[15.25rem] flex-col items-end gap-2 sm:w-[16.25rem]">
       <ArtisanPanel
         outerClassName={`pointer-events-auto transition-all ${
-          collapsed ? 'w-auto' : 'w-full'
+          collapsed ? 'w-[14.5rem]' : 'w-full'
         }`}
         innerClassName={
           collapsed ? 'px-[0.75rem] py-[0.38rem]' : 'px-[0.65rem] py-[0.55rem]'
@@ -256,7 +357,7 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
       >
         <button
           type="button"
-          onClick={() => setCollapsed((v) => !v)}
+          onClick={() => setChronicleDrawerOpen(collapsed)}
           aria-expanded={!collapsed}
           className={`flex w-full cursor-pointer items-center justify-between gap-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson ${
             collapsed ? '' : 'mb-1.5 border-b border-gold/40 pb-1.5'

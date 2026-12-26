@@ -1,9 +1,48 @@
 import { sanitizeEvent } from './publicView.ts';
 import { getTotalResourceCount } from './rules.ts';
-import type { GameState, PlayerState, ResourceBundle } from './types.ts';
+import type { BoardState, GameState, PlayerState, ResourceBundle } from './types.ts';
 
 function zeroBundle(): ResourceBundle {
   return { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 };
+}
+
+export function sanitizeBoardForClient(board: BoardState): BoardState {
+  return {
+    hexes: board.hexes.map((h) => {
+      if (h.terrain === 'fog') {
+        const { hiddenTerrain: _hidden, ...rest } = h;
+        return { ...rest };
+      }
+      return { ...h };
+    }),
+    harbors: board.harbors.map((h) => ({ ...h })),
+    desertHexId: board.desertHexId,
+    desertHexIds: board.desertHexIds ? [...board.desertHexIds] : undefined,
+    boardMode: board.boardMode,
+    frameSize: board.frameSize,
+    scenarioId: board.scenarioId,
+    pirateStartHexId: board.pirateStartHexId,
+    pirateFrameAnchor: board.pirateFrameAnchor ? [...board.pirateFrameAnchor] : undefined,
+    piratePatrolHexIds: board.piratePatrolHexIds ? [...board.piratePatrolHexIds] : undefined,
+    fogNumberDeck: board.fogNumberDeck ? [] : undefined,
+    fogNumberDeckCount: board.fogNumberDeckCount ?? board.fogNumberDeck?.length,
+    clothReserve: board.clothReserve,
+    wonders: board.wonders ? board.wonders.map((w) => ({ ...w })) : undefined,
+    vertices: board.vertices.map((v) => ({
+      ...v,
+      building: v.building ? { ...v.building } : null,
+      tribeGift: v.tribeGift
+        ? v.tribeGift.claimedBy === null && v.tribeGift.kind === 'dev_card'
+          ? { kind: 'dev_card', claimedBy: null }
+          : { ...v.tribeGift }
+        : v.tribeGift,
+      nativeVillage: v.nativeVillage
+        ? { ...v.nativeVillage, connectedPlayerIds: [...v.nativeVillage.connectedPlayerIds] }
+        : v.nativeVillage,
+      pirateFortress: v.pirateFortress ? { ...v.pirateFortress } : v.pirateFortress,
+    })),
+    edges: board.edges.map((e) => ({ ...e })),
+  };
 }
 
 function sanitizePlayer(
@@ -18,6 +57,11 @@ function sanitizePlayer(
       devCards: player.devCards.map((c) => ({ ...c })),
       remainingPieces: { ...player.remainingPieces },
       ownedHarbors: [...player.ownedHarbors],
+      homeIslandIds: player.homeIslandIds ? [...player.homeIslandIds] : undefined,
+      claimedForeignIslandIds: player.claimedForeignIslandIds
+        ? [...player.claimedForeignIslandIds]
+        : undefined,
+      pendingHarbors: player.pendingHarbors ? [...player.pendingHarbors] : undefined,
       publicResourceCount: getTotalResourceCount(player.resources),
       publicDevCardCount: player.devCards.length,
     };
@@ -29,6 +73,11 @@ function sanitizePlayer(
     devCards: [],
     remainingPieces: { ...player.remainingPieces },
     ownedHarbors: [...player.ownedHarbors],
+    homeIslandIds: player.homeIslandIds ? [...player.homeIslandIds] : undefined,
+    claimedForeignIslandIds: player.claimedForeignIslandIds
+      ? [...player.claimedForeignIslandIds]
+      : undefined,
+    pendingHarbors: player.pendingHarbors ? [...player.pendingHarbors] : undefined,
     publicResourceCount: getTotalResourceCount(player.resources),
     publicDevCardCount: player.devCards.length,
   };
@@ -37,6 +86,7 @@ function sanitizePlayer(
 /**
  * Produces a network-safe GameState snapshot tailored to `viewerId`.
  * Strips `rngState`, `devDeck` card order, unauthorized private event fields,
+ * Seafarers hidden fog terrains/deck & unclaimed S5 dev cards,
  * and (while the match is active) opponents' resource hands and unrevealed devCards.
  */
 export function sanitizeGameStateForViewer(
@@ -50,22 +100,12 @@ export function sanitizeGameStateForViewer(
     config: {
       mapPreset: state.config.mapPreset,
       boardMode: state.config.boardMode,
+      ...(state.config.seafarers ? { seafarers: { ...state.config.seafarers } } : {}),
       seed: 0,
       rollForTurnOrder: state.config.rollForTurnOrder,
       players: state.config.players.map((p) => ({ ...p })),
     },
-    board: {
-      hexes: state.board.hexes,
-      harbors: state.board.harbors,
-      desertHexId: state.board.desertHexId,
-      desertHexIds: state.board.desertHexIds ? [...state.board.desertHexIds] : undefined,
-      boardMode: state.board.boardMode,
-      vertices: state.board.vertices.map((v) => ({
-        ...v,
-        building: v.building ? { ...v.building } : null,
-      })),
-      edges: state.board.edges.map((e) => ({ ...e })),
-    },
+    board: sanitizeBoardForClient(state.board),
     players: state.players.map((p) => sanitizePlayer(p, viewerId, revealAll)),
     diceRoll: state.diceRoll ? [state.diceRoll[0], state.diceRoll[1]] : null,
     devDeck: [],
@@ -73,6 +113,7 @@ export function sanitizeGameStateForViewer(
     bank: { ...state.bank },
     longestRoadLengths: [...state.longestRoadLengths],
     pendingDiscardPlayerIds: [...state.pendingDiscardPlayerIds],
+    pendingGoldPicks: state.pendingGoldPicks ? { ...state.pendingGoldPicks } : undefined,
     rngState: 0,
     eventHistory: state.eventHistory.map((ev) => sanitizeEvent(ev, viewerId)),
     turnOrder: state.turnOrder ? [...state.turnOrder] : undefined,

@@ -28,6 +28,7 @@ export function sanitizeEvent(event: GameEvent, viewerId: number): GameEvent {
         seed: 0,
         playerCount: event.playerCount,
         ...(event.boardMode !== undefined ? { boardMode: event.boardMode } : {}),
+        ...(event.seafarers !== undefined ? { seafarers: { ...event.seafarers } } : {}),
       };
 
     case 'CARD_STOLEN': {
@@ -38,6 +39,7 @@ export function sanitizeEvent(event: GameEvent, viewerId: number): GameEvent {
         type: 'CARD_STOLEN',
         thiefId: event.thiefId,
         victimId: event.victimId,
+        ...(event.stealKind ? { stealKind: event.stealKind } : {}),
       };
     }
 
@@ -50,6 +52,41 @@ export function sanitizeEvent(event: GameEvent, viewerId: number): GameEvent {
         playerId: event.playerId,
       };
     }
+
+    case 'TRIBE_GIFT_CLAIMED': {
+      if (event.playerId === viewerId || event.kind !== 'dev_card') {
+        return { ...event };
+      }
+      return {
+        type: 'TRIBE_GIFT_CLAIMED',
+        playerId: event.playerId,
+        vertexId: event.vertexId,
+        kind: 'dev_card',
+      };
+    }
+
+    case 'PIRATE_RAID': {
+      if (event.playerId === viewerId) {
+        return {
+          ...event,
+          ...(event.lostResources ? { lostResources: { ...event.lostResources } } : {}),
+        };
+      }
+      return {
+        type: 'PIRATE_RAID',
+        playerId: event.playerId,
+        pirateStrength: event.pirateStrength,
+        playerStrength: event.playerStrength,
+        outcome: event.outcome,
+        ...(event.lostCount !== undefined ? { lostCount: event.lostCount } : {}),
+      };
+    }
+
+    case 'GOLD_PICKED':
+      return {
+        ...event,
+        resources: { ...event.resources },
+      };
 
     case 'RESOURCES_DISTRIBUTED':
       return {
@@ -95,6 +132,12 @@ export function buildPublicView(state: GameState, viewerId: number): PublicGameV
   const opponents: PublicOpponentView[] = [];
   for (const p of state.players) {
     if (p.id === viewerId) continue;
+    const ownedWonder = state.board.wonders?.find((w) => w.claimedBy === p.id) ?? null;
+    const fortV = state.board.vertices.find((v) => v.pirateFortress?.ownerPlayerId === p.id);
+    let warshipCount = 0;
+    for (const e of state.board.edges) {
+      if (e.shipPlayerId === p.id && e.isWarship) warshipCount += 1;
+    }
     opponents.push({
       id: p.id,
       name: p.name,
@@ -108,6 +151,11 @@ export function buildPublicView(state: GameState, viewerId: number): PublicGameV
       longestRoadLength: state.longestRoadLengths[p.id] ?? 0,
       remainingPieces: { ...p.remainingPieces },
       ownedHarbors: [...p.ownedHarbors],
+      ...(p.bonusVp !== undefined ? { bonusVp: p.bonusVp } : {}),
+      ...(p.clothCount !== undefined ? { clothCount: p.clothCount } : {}),
+      ...(state.config.boardMode === 'seafarers' ? { warshipCount } : {}),
+      ...(ownedWonder ? { wonderId: ownedWonder.id, wonderStage: ownedWonder.stage } : {}),
+      ...(fortV?.pirateFortress ? { fortressStrengthRemaining: fortV.pirateFortress.strengthRemaining } : {}),
     });
   }
 
@@ -122,14 +170,38 @@ export function buildPublicView(state: GameState, viewerId: number): PublicGameV
     self: clonePlayer(selfPlayer),
     opponents,
     board: {
-      hexes: state.board.hexes,
-      harbors: state.board.harbors,
+      hexes: state.board.hexes.map((h) => {
+        if (h.terrain === 'fog') {
+          const { hiddenTerrain: _hidden, ...rest } = h;
+          return { ...rest };
+        }
+        return { ...h };
+      }),
+      harbors: state.board.harbors.map((h) => ({ ...h })),
       desertHexId: state.board.desertHexId,
       desertHexIds: state.board.desertHexIds ? [...state.board.desertHexIds] : undefined,
       boardMode: state.board.boardMode,
+      frameSize: state.board.frameSize,
+      scenarioId: state.board.scenarioId,
+      pirateStartHexId: state.board.pirateStartHexId,
+      pirateFrameAnchor: state.board.pirateFrameAnchor ? [...state.board.pirateFrameAnchor] : undefined,
+      piratePatrolHexIds: state.board.piratePatrolHexIds ? [...state.board.piratePatrolHexIds] : undefined,
+      fogNumberDeck: state.board.fogNumberDeck ? [] : undefined,
+      fogNumberDeckCount: state.board.fogNumberDeckCount ?? state.board.fogNumberDeck?.length,
+      clothReserve: state.board.clothReserve,
+      wonders: state.board.wonders ? state.board.wonders.map((w) => ({ ...w })) : undefined,
       vertices: state.board.vertices.map((v) => ({
         ...v,
         building: v.building ? { ...v.building } : null,
+        tribeGift: v.tribeGift
+          ? v.tribeGift.claimedBy === null && v.tribeGift.kind === 'dev_card'
+            ? { kind: 'dev_card', claimedBy: null }
+            : { ...v.tribeGift }
+          : v.tribeGift,
+        nativeVillage: v.nativeVillage
+          ? { ...v.nativeVillage, connectedPlayerIds: [...v.nativeVillage.connectedPlayerIds] }
+          : v.nativeVillage,
+        pirateFortress: v.pirateFortress ? { ...v.pirateFortress } : v.pirateFortress,
       })),
       edges: state.board.edges.map((e) => ({ ...e })),
     },
@@ -150,6 +222,19 @@ export function buildPublicView(state: GameState, viewerId: number): PublicGameV
     devCardPlayedThisTurn: state.devCardPlayedThisTurn,
     recentPublicEvents,
     boardMode: getBoardMode(state),
+    seafarers: state.config.seafarers ? { ...state.config.seafarers } : undefined,
+    vpToWin: state.vpToWin,
+    pirateHexId: state.pirateHexId,
+    hasRobber: state.hasRobber,
+    hasPirate: state.hasPirate,
+    longestRoadEnabled: state.longestRoadEnabled,
+    largestArmyEnabled: state.largestArmyEnabled,
+    shipMovedThisTurn: state.shipMovedThisTurn,
+    pendingGoldPicks: state.pendingGoldPicks ? { ...state.pendingGoldPicks } : undefined,
+    activeStealTarget: state.activeStealTarget,
+    fortressAttackedThisTurn: state.fortressAttackedThisTurn,
+    pirateFleetDestroyed: state.pirateFleetDestroyed,
+    robberLeftDesert: state.robberLeftDesert,
     pairedTurnStage: state.pairedTurnStage,
     primaryPlayerIndex: state.primaryPlayerIndex,
     secondaryPlayerIndex: state.secondaryPlayerIndex,

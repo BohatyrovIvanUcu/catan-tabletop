@@ -1,0 +1,5 @@
+# Carved stone & brass medallion pedestal for S8 Great Wall/Bridge & S7 color claim tokens (r = 0.18, h = 0.046)
+marker_stone = cyl(0.18, 0.042, segs=24, z0=0) | bevel(top_rim, 0.009, segs=1)
+  | mat("marker_stone", color=(0.76, 0.72, 0.65), metallic=0.04, roughness=0.72)
+marker_brass = cyl(0.155, 0.010, segs=24, z0=0.038)
+  | mat("marker_brass", color=(0.82, 0.64, 0.26), metallic=0.65, roughness=0.30)
