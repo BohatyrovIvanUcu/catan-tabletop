@@ -475,4 +475,34 @@ describe('Task 2 tabletop & player prop GLB assets', () => {
       }
     }
   });
+
+  it('staged 3D Wonder GLBs and modular wall segment are grounded, player-tinted, and expose animation nodes', () => {
+    const wonders = [
+      { name: 'wonder_castle', minH: 0.72, maxH: 0.92, requiredNodes: ['base', 'stage_1', 'stage_2', 'stage_3', 'stage_4'] },
+      { name: 'wonder_great_theater', minH: 0.60, maxH: 0.78, requiredNodes: ['base', 'stage_1', 'stage_2', 'stage_3', 'stage_4'] },
+      { name: 'wonder_monument', minH: 0.84, maxH: 1.02, requiredNodes: ['base', 'stage_1', 'stage_2', 'stage_3', 'stage_4'] },
+      { name: 'wonder_great_wall', minH: 0.60, maxH: 0.78, requiredNodes: ['base', 'stage_1', 'stage_2', 'stage_3', 'stage_4'] },
+      { name: 'wonder_great_bridge', minH: 0.66, maxH: 0.82, requiredNodes: ['card_base', 'base', 'stage_1', 'stage_2', 'stage_3', 'stage_4'] },
+      { name: 'wonder_wall_segment', minH: 0.56, maxH: 0.70, requiredNodes: ['wall_body', 'tower_body', 'beacon'] },
+    ] as const;
+
+    for (const w of wonders) {
+      const file = modelPath(w.name);
+      expect(fs.existsSync(file), `Missing ${w.name}.glb`).toBe(true);
+      const glb = inspectGlb(file);
+      expect(glb.vertices.length, `${w.name} vertices`).toBeGreaterThan(100);
+      expect(glb.min[1], `${w.name} minY`).toBeGreaterThanOrEqual(-0.005);
+      expect(glb.min[1], `${w.name} minY`).toBeLessThanOrEqual(0.005);
+      expect(glb.max[1], `${w.name} maxY`).toBeGreaterThanOrEqual(w.minH);
+      expect(glb.max[1], `${w.name} maxY`).toBeLessThanOrEqual(w.maxH);
+      expect(glb.materialNames, `${w.name} player_primary`).toContain('player_primary');
+      for (const nodeName of w.requiredNodes) {
+        expect(glb.nodeNames, `${w.name} missing node ${nodeName}`).toContain(nodeName);
+      }
+    }
+
+    const bridge = inspectGlb(modelPath('wonder_great_bridge'));
+    expect(span(bridge.min[0], bridge.max[0])).toBeGreaterThanOrEqual(0.96);
+    expect(span(bridge.min[0], bridge.max[0])).toBeLessThanOrEqual(1.06);
+  });
 });

@@ -10,9 +10,14 @@ import type {
   PlayerColor,
   TerrainType,
   VertexNode,
+  WonderId,
   WonderState,
 } from '../engine/types.ts';
-import { useGameStore, type FogRevealAnimation } from '../store/gameStore.ts';
+import {
+  useGameStore,
+  type FogRevealAnimation,
+  type WonderBuildAnimation,
+} from '../store/gameStore.ts';
 import { BankCardTrays } from './BankCardTrays.tsx';
 import {
   HARBOR_BOAT_PIVOT_GLTF,
@@ -22,6 +27,8 @@ import {
   computeHarborBoatMotion,
   computeSheepPose,
   computeWindmillAngle,
+  computeWonderIdleMotion,
+  computeWonderStageMotion,
 } from './boardAnimationMath.ts';
 import {
   PLAYER_COLOR_HEX,
@@ -1620,6 +1627,488 @@ const PlayerTrayProp = React.memo(function PlayerTrayProp({
   );
 });
 
+const WONDER_MODEL_PATHS: Record<WonderId, string> = {
+  castle: '/models/wonder_castle.glb',
+  great_theater: '/models/wonder_great_theater.glb',
+  monument: '/models/wonder_monument.glb',
+  great_wall: '/models/wonder_great_wall.glb',
+  great_bridge: '/models/wonder_great_bridge.glb',
+};
+
+const WONDER_DIORAMA_SCALE: Record<WonderId, number> = {
+  castle: 0.9,
+  great_theater: 0.9,
+  monument: 0.88,
+  great_wall: 0.9,
+  great_bridge: 0.86,
+};
+
+const WONDER_WALL_SEGMENT_PATH = '/models/wonder_wall_segment.glb';
+
+const SPARKLE_ANGLES: readonly number[] = [0, 1.05, 2.09, 3.14, 4.19, 5.24];
+
+const WonderBuildBurstEffect = React.memo(function WonderBuildBurstEffect({
+  activeAnim,
+  position,
+  scale = 1,
+  isFinalStage,
+}: {
+  activeAnim: WonderBuildAnimation;
+  position: [number, number, number];
+  scale?: number;
+  isFinalStage: boolean;
+}): React.JSX.Element {
+  const ringRef = useRef<THREE.Mesh | null>(null);
+  const ringMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const motesGroupRef = useRef<THREE.Group | null>(null);
+  const moteMatRefs = useRef<Array<THREE.MeshBasicMaterial | null>>([]);
+  const haloRef = useRef<THREE.Mesh | null>(null);
+  const haloMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const startMsRef = useRef<number>(0);
+
+  useLayoutEffect(() => {
+    startMsRef.current = performance.now();
+  }, [activeAnim.id]);
+
+  useFrame(() => {
+    const elapsed = performance.now() - startMsRef.current;
+    const progress = Math.min(1, Math.max(0, elapsed / activeAnim.durationMs));
+    const motion = computeWonderStageMotion(progress, isFinalStage);
+
+    if (ringRef.current && ringMatRef.current) {
+      ringRef.current.scale.setScalar(motion.ringScale * scale);
+      ringMatRef.current.opacity = motion.ringOpacity;
+    }
+    if (motesGroupRef.current) {
+      motesGroupRef.current.position.y = motion.moteRiseY * scale;
+      motesGroupRef.current.rotation.y = progress * 1.4;
+      for (let i = 0; i < SPARKLE_ANGLES.length; i++) {
+        const m = moteMatRefs.current[i];
+        if (m) m.opacity = motion.moteOpacity;
+      }
+    }
+    if (haloRef.current && haloMatRef.current) {
+      haloRef.current.scale.set(motion.haloScale * scale, 1, motion.haloScale * scale);
+      haloMatRef.current.opacity = motion.haloOpacity;
+    }
+  });
+
+  return (
+    <group position={position}>
+      <mesh ref={ringRef} position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.38, 0.48, 32]} />
+        <meshBasicMaterial
+          ref={ringMatRef}
+          color="#FFE69E"
+          transparent
+          opacity={0}
+          depthWrite={false}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+      <group ref={motesGroupRef}>
+        {SPARKLE_ANGLES.map((ang, i) => (
+          <mesh
+            key={i}
+            position={[
+              Math.cos(ang) * 0.34 * scale,
+              (0.12 + (i % 3) * 0.08) * scale,
+              Math.sin(ang) * 0.34 * scale,
+            ]}
+            scale={0.036 * scale}
+          >
+            <octahedronGeometry args={[1, 0]} />
+            <meshBasicMaterial
+              ref={(el) => {
+                moteMatRefs.current[i] = el;
+              }}
+              color="#FFE9A3"
+              transparent
+              opacity={0}
+              depthWrite={false}
+            />
+          </mesh>
+        ))}
+      </group>
+      {isFinalStage && (
+        <mesh ref={haloRef} position={[0, 0.65 * scale, 0]}>
+          <cylinderGeometry args={[0.26, 0.42, 1.3 * scale, 20, 1, true]} />
+          <meshBasicMaterial
+            ref={haloMatRef}
+            color="#FFE28A"
+            transparent
+            opacity={0}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      )}
+    </group>
+  );
+});
+
+function collectWonderNodes(root: THREE.Object3D): {
+  cardBase: THREE.Object3D | null;
+  base: THREE.Object3D | null;
+  stages: Array<THREE.Object3D | null>;
+  pennants: THREE.Object3D[];
+  flames: THREE.Object3D[];
+  beacons: THREE.Object3D[];
+} {
+  const stages: Array<THREE.Object3D | null> = [null, null, null, null];
+  let cardBase: THREE.Object3D | null = null;
+  let base: THREE.Object3D | null = null;
+  const pennants: THREE.Object3D[] = [];
+  const flames: THREE.Object3D[] = [];
+  const beacons: THREE.Object3D[] = [];
+
+  root.traverse((node) => {
+    if (node.name === 'card_base') cardBase = node;
+    else if (node.name === 'base') base = node;
+    else if (node.name === 'stage_1') stages[0] = node;
+    else if (node.name === 'stage_2') stages[1] = node;
+    else if (node.name === 'stage_3') stages[2] = node;
+    else if (node.name === 'stage_4') stages[3] = node;
+    else if (node.name === 'fx_pennant') pennants.push(node);
+    else if (node.name === 'fx_flame') flames.push(node);
+    else if (node.name === 'fx_beacon') beacons.push(node);
+  });
+
+  return { cardBase, base, stages, pennants, flames, beacons };
+}
+
+function captureNodeBaseY(nodes: {
+  base: THREE.Object3D | null;
+  stages: Array<THREE.Object3D | null>;
+}): { baseY: number; stageYs: number[] } {
+  return {
+    baseY: nodes.base ? nodes.base.position.y : 0,
+    stageYs: nodes.stages.map((s) => (s ? s.position.y : 0)),
+  };
+}
+
+const WonderMiniatureDiorama = React.memo(function WonderMiniatureDiorama({
+  wonderId,
+  stage,
+  ownerColor,
+  activeAnim,
+  animationsEnabled,
+  isTabletop = true,
+  position,
+  rotationY = 0,
+  scale = 0.9,
+}: {
+  wonderId: WonderId;
+  stage: number;
+  ownerColor: PlayerColor;
+  activeAnim: WonderBuildAnimation | null;
+  animationsEnabled: boolean;
+  isTabletop?: boolean;
+  position: [number, number, number];
+  rotationY?: number;
+  scale?: number;
+}): React.JSX.Element {
+  const { scene } = useGLTF(WONDER_MODEL_PATHS[wonderId]);
+  const model = useMemo(() => clonePlayerPiece(scene, ownerColor), [scene, ownerColor]);
+  const nodes = useMemo(() => collectWonderNodes(model), [model]);
+  const restPos = useMemo(() => captureNodeBaseY(nodes), [nodes]);
+  const animStartRef = useRef<number>(0);
+  const idleTimeRef = useRef<number>(0);
+  const seed = useMemo(
+    () =>
+      wonderId === 'castle'
+        ? 1
+        : wonderId === 'great_theater'
+          ? 2
+          : wonderId === 'monument'
+            ? 3
+            : wonderId === 'great_wall'
+              ? 4
+              : 5,
+    [wonderId],
+  );
+
+  useLayoutEffect(() => {
+    if (nodes.cardBase) nodes.cardBase.visible = isTabletop;
+    if (nodes.base) {
+      nodes.base.visible = true;
+      nodes.base.position.y = restPos.baseY;
+      nodes.base.scale.set(1, 1, 1);
+    }
+    for (let i = 0; i < 4; i++) {
+      const s = nodes.stages[i];
+      if (!s) continue;
+      s.visible = stage >= i + 1;
+      s.position.y = restPos.stageYs[i];
+      s.scale.set(1, 1, 1);
+    }
+    if (activeAnim) {
+      animStartRef.current = performance.now();
+    }
+  }, [nodes, restPos, isTabletop, stage, activeAnim?.id]);
+
+  useFrame((_, delta) => {
+    if (!animationsEnabled) return;
+    idleTimeRef.current += Math.min(delta, 0.05);
+
+    if (activeAnim) {
+      const elapsed = performance.now() - animStartRef.current;
+      const progress = Math.min(1, Math.max(0, elapsed / activeAnim.durationMs));
+      const motion = computeWonderStageMotion(progress, activeAnim.stage >= 4);
+      const targetNode =
+        activeAnim.stage === 0 ? nodes.base : nodes.stages[activeAnim.stage - 1] ?? null;
+      const targetBaseY =
+        activeAnim.stage === 0 ? restPos.baseY : restPos.stageYs[activeAnim.stage - 1] ?? 0;
+      if (targetNode) {
+        targetNode.position.y = targetBaseY + motion.yOffset;
+        targetNode.scale.set(motion.scaleXZ, motion.scaleY, motion.scaleXZ);
+      }
+    }
+
+    if (stage >= 4) {
+      const idle = computeWonderIdleMotion(seed, idleTimeRef.current);
+      for (const p of nodes.pennants) {
+        p.rotation.y = idle.pennantYaw * 0.22;
+        p.rotation.z = idle.pennantRoll * 0.35;
+      }
+      for (const f of nodes.flames) {
+        f.scale.set(idle.flameScaleXZ, idle.flameScaleY, idle.flameScaleXZ);
+      }
+      for (const b of nodes.beacons) {
+        b.scale.setScalar(idle.beaconScale);
+      }
+    }
+  });
+
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      <group scale={scale}>
+        <primitive object={model} />
+      </group>
+      {activeAnim && animationsEnabled && (
+        <WonderBuildBurstEffect
+          key={activeAnim.id}
+          activeAnim={activeAnim}
+          position={[0, 0.02, 0]}
+          scale={scale}
+          isFinalStage={activeAnim.stage >= 4}
+        />
+      )}
+    </group>
+  );
+});
+
+const OnBoardWallSegmentPiece = React.memo(function OnBoardWallSegmentPiece({
+  x,
+  z,
+  rotationY,
+  ownerColor,
+  showTower,
+  showBeacon,
+  activeAnim,
+  animationsEnabled,
+  segIndex,
+}: {
+  x: number;
+  z: number;
+  rotationY: number;
+  ownerColor: PlayerColor;
+  showTower: boolean;
+  showBeacon: boolean;
+  activeAnim: WonderBuildAnimation | null;
+  animationsEnabled: boolean;
+  segIndex: number;
+}): React.JSX.Element {
+  const { scene } = useGLTF(WONDER_WALL_SEGMENT_PATH);
+  const model = useMemo(() => clonePlayerPiece(scene, ownerColor), [scene, ownerColor]);
+  const parts = useMemo(() => {
+    let wallBody: THREE.Object3D | null = null;
+    let towerBody: THREE.Object3D | null = null;
+    let beacon: THREE.Object3D | null = null;
+    const flames: THREE.Object3D[] = [];
+    const pennants: THREE.Object3D[] = [];
+    model.traverse((n) => {
+      if (n.name === 'wall_body') wallBody = n;
+      else if (n.name === 'tower_body') towerBody = n;
+      else if (n.name === 'beacon') beacon = n;
+      else if (n.name === 'fx_flame') flames.push(n);
+      else if (n.name === 'fx_pennant') pennants.push(n);
+    });
+    return { wallBody, towerBody, beacon, flames, pennants };
+  }, [model]);
+  const groupRef = useRef<THREE.Group | null>(null);
+  const animStartRef = useRef<number>(0);
+  const idleRef = useRef<number>(0);
+
+  const shouldAnimateThis =
+    activeAnim !== null &&
+    ((activeAnim.stage >= 1 && activeAnim.stage <= 4 && segIndex === activeAnim.stage - 1) ||
+      (activeAnim.stage === 3 && showTower) ||
+      (activeAnim.stage === 4 && (showTower || showBeacon)));
+
+  useLayoutEffect(() => {
+    if (parts.wallBody) (parts.wallBody as THREE.Object3D).visible = true;
+    if (parts.towerBody) (parts.towerBody as THREE.Object3D).visible = showTower;
+    if (parts.beacon) (parts.beacon as THREE.Object3D).visible = showBeacon;
+    if (groupRef.current) {
+      groupRef.current.position.set(x, TILE_HEIGHT + 0.002, z);
+      groupRef.current.scale.set(1, 1, 1);
+    }
+    if (shouldAnimateThis) {
+      animStartRef.current = performance.now();
+    }
+  }, [parts, x, z, showTower, showBeacon, shouldAnimateThis, activeAnim?.id]);
+
+  useFrame((_, delta) => {
+    if (!animationsEnabled) return;
+    idleRef.current += Math.min(delta, 0.05);
+
+    if (shouldAnimateThis && activeAnim && groupRef.current) {
+      const elapsed = performance.now() - animStartRef.current;
+      const progress = Math.min(1, Math.max(0, elapsed / activeAnim.durationMs));
+      const motion = computeWonderStageMotion(progress, activeAnim.stage >= 4);
+      groupRef.current.position.y = TILE_HEIGHT + 0.002 + motion.yOffset * 0.6;
+      groupRef.current.scale.set(motion.scaleXZ, motion.scaleY, motion.scaleXZ);
+    }
+
+    if (showBeacon) {
+      const idle = computeWonderIdleMotion(10 + segIndex, idleRef.current);
+      for (const f of parts.flames) {
+        f.scale.set(idle.flameScaleXZ, idle.flameScaleY, idle.flameScaleXZ);
+      }
+      for (const p of parts.pennants) {
+        p.rotation.y = idle.pennantYaw * 0.22;
+        p.rotation.z = idle.pennantRoll * 0.35;
+      }
+    }
+  });
+
+  return (
+    <group>
+      <group
+        ref={groupRef}
+        position={[x, TILE_HEIGHT + 0.002, z]}
+        rotation={[0, rotationY, 0]}
+      >
+        <primitive object={model} />
+      </group>
+      {shouldAnimateThis && activeAnim && animationsEnabled && (
+        <WonderBuildBurstEffect
+          key={`${activeAnim.id}-${segIndex}`}
+          activeAnim={activeAnim}
+          position={[x, TILE_HEIGHT + 0.02, z]}
+          scale={0.72}
+          isFinalStage={activeAnim.stage >= 4}
+        />
+      )}
+    </group>
+  );
+});
+
+const OnBoardGreatWall = React.memo(function OnBoardGreatWall({
+  board,
+  wonder,
+  ownerColor,
+  activeAnim,
+  animationsEnabled,
+}: {
+  board: { hexes: HexTile[]; vertices: VertexNode[]; edges: EdgeNode[] };
+  wonder: WonderState;
+  ownerColor: PlayerColor;
+  activeAnim: WonderBuildAnimation | null;
+  animationsEnabled: boolean;
+}): React.JSX.Element | null {
+  const wallEdges = useMemo(() => {
+    const wallVertIds = new Set(
+      board.vertices.filter((v) => v.wonderSite === 'great_wall').map((v) => v.id),
+    );
+    return board.edges
+      .filter((e) => wallVertIds.has(e.vertexIds[0]) && wallVertIds.has(e.vertexIds[1]))
+      .sort((a, b) => a.z - b.z)
+      .map((e) => {
+        const desertHex = e.hexIds
+          .map((hid) => board.hexes[hid])
+          .find((h) => h && h.terrain === 'desert');
+        let ox = 0;
+        let oz = 0;
+        if (desertHex) {
+          const dx = desertHex.x - e.x;
+          const dz = desertHex.z - e.z;
+          const len = Math.hypot(dx, dz) || 1;
+          ox = (dx / len) * 0.14;
+          oz = (dz / len) * 0.14;
+        }
+        return {
+          id: e.id,
+          x: e.x + ox,
+          z: e.z + oz,
+          rotationY: -e.angleRad,
+        };
+      });
+  }, [board]);
+
+  if (wonder.stage < 1 || wallEdges.length === 0) return null;
+  const visibleCount = Math.min(wonder.stage, wallEdges.length);
+
+  return (
+    <group name="onboard-great-wall">
+      {wallEdges.slice(0, visibleCount).map((seg, idx) => (
+        <OnBoardWallSegmentPiece
+          key={`gw-seg-${seg.id}`}
+          x={seg.x}
+          z={seg.z}
+          rotationY={seg.rotationY}
+          ownerColor={ownerColor}
+          showTower={(wonder.stage >= 3 && (idx === 0 || idx === 2)) || (wonder.stage >= 4 && idx === 3)}
+          showBeacon={wonder.stage >= 4 && (idx === 0 || idx === 3)}
+          activeAnim={activeAnim}
+          animationsEnabled={animationsEnabled}
+          segIndex={idx}
+        />
+      ))}
+    </group>
+  );
+});
+
+const OnBoardGreatBridge = React.memo(function OnBoardGreatBridge({
+  board,
+  wonder,
+  ownerColor,
+  activeAnim,
+  animationsEnabled,
+}: {
+  board: { vertices: VertexNode[]; edges: EdgeNode[] };
+  wonder: WonderState;
+  ownerColor: PlayerColor;
+  activeAnim: WonderBuildAnimation | null;
+  animationsEnabled: boolean;
+}): React.JSX.Element | null {
+  const bridgeEdge = useMemo(() => {
+    const ids = new Set(
+      board.vertices.filter((v) => v.wonderSite === 'great_bridge').map((v) => v.id),
+    );
+    return (
+      board.edges.find((e) => ids.has(e.vertexIds[0]) && ids.has(e.vertexIds[1])) ?? null
+    );
+  }, [board]);
+
+  if (!bridgeEdge || wonder.stage < 1) return null;
+
+  return (
+    <WonderMiniatureDiorama
+      wonderId="great_bridge"
+      stage={wonder.stage}
+      ownerColor={ownerColor}
+      activeAnim={activeAnim}
+      animationsEnabled={animationsEnabled}
+      isTabletop={false}
+      position={[bridgeEdge.x, SEA_WATER_Y + 0.002, bridgeEdge.z]}
+      rotationY={-bridgeEdge.angleRad}
+      scale={1}
+    />
+  );
+});
+
 const WONDER_CARD_SIZE = 1.62;
 const WONDER_CARD_HEIGHT = 0.036;
 const WONDER_CARD_ROW_Z = -8.25;
@@ -1639,12 +2128,14 @@ const WonderTabletopCard = React.memo(function WonderTabletopCard({
   x,
   z,
   ownerColor,
+  activeAnim,
   animationsEnabled,
 }: {
   wonder: WonderState;
   x: number;
   z: number;
   ownerColor: PlayerColor | null;
+  activeAnim: WonderBuildAnimation | null;
   animationsEnabled: boolean;
 }): React.JSX.Element {
   const tex = useMemo(() => getWonderTabletopCardTexture(wonder.id), [wonder.id]);
@@ -1692,6 +2183,19 @@ const WonderTabletopCard = React.memo(function WonderTabletopCard({
           <meshBasicMaterial color="#FFE69E" transparent opacity={0.45} depthWrite={false} />
         </mesh>
       )}
+      {/* Staged 3D Wonder miniature rising on top of the card artwork when claimed */}
+      {ownerColor !== null && (
+        <WonderMiniatureDiorama
+          wonderId={wonder.id}
+          stage={wonder.stage}
+          ownerColor={ownerColor}
+          activeAnim={activeAnim}
+          animationsEnabled={animationsEnabled}
+          isTabletop
+          position={[-0.08, WONDER_CARD_HEIGHT + 0.002, -0.10]}
+          scale={WONDER_DIORAMA_SCALE[wonder.id]}
+        />
+      )}
       {/* 3D wooden player claim/stage progress token */}
       {ownerColor !== null && (
         <group ref={tokenGroupRef} position={[targetX, WONDER_CARD_HEIGHT + 0.002, targetZ]}>
@@ -1716,10 +2220,12 @@ const WonderTabletopCard = React.memo(function WonderTabletopCard({
 const WonderTabletopRow = React.memo(function WonderTabletopRow({
   wonders,
   players,
+  wonderBuildAnimations,
   animationsEnabled,
 }: {
   wonders: ReadonlyArray<WonderState>;
   players: ReadonlyArray<{ id: number; color: PlayerColor }>;
+  wonderBuildAnimations: ReadonlyArray<WonderBuildAnimation>;
   animationsEnabled: boolean;
 }): React.JSX.Element {
   const halfSpan = ((wonders.length - 1) * WONDER_CARD_SPACING) / 2;
@@ -1727,6 +2233,7 @@ const WonderTabletopRow = React.memo(function WonderTabletopRow({
     <group name="wonder-tabletop-row">
       {wonders.map((w, idx) => {
         const owner = w.claimedBy !== null ? players[w.claimedBy] ?? null : null;
+        const activeAnim = wonderBuildAnimations.find((a) => a.wonderId === w.id) ?? null;
         return (
           <WonderTabletopCard
             key={w.id}
@@ -1734,6 +2241,7 @@ const WonderTabletopRow = React.memo(function WonderTabletopRow({
             x={-halfSpan + idx * WONDER_CARD_SPACING}
             z={WONDER_CARD_ROW_Z}
             ownerColor={owner?.color ?? null}
+            activeAnim={activeAnim}
             animationsEnabled={animationsEnabled}
           />
         );
@@ -1749,6 +2257,7 @@ export function BoardScene(): React.JSX.Element {
   const menuPreviewPlayerCount = useGameStore((s) => s.menuPreviewPlayerCount);
   const diceAnimation = useGameStore((s) => s.diceAnimation);
   const fogReveals = useGameStore((s) => s.fogReveals);
+  const wonderBuildAnimations = useGameStore((s) => s.wonderBuildAnimations);
   const lastPlacedEntity = useGameStore((s) => s.lastPlacedEntity);
   const animationsEnabled = useBoardAnimationsEnabled();
 
@@ -2097,9 +2606,49 @@ export function BoardScene(): React.JSX.Element {
                 }
               />
             )}
-            {vertex.wonderSite && <WonderSiteProp vertex={vertex} />}
+            {vertex.wonderSite &&
+              !(
+                (vertex.wonderSite === 'great_wall' &&
+                  (wonders.find((w) => w.id === 'great_wall')?.stage ?? 0) >= 1) ||
+                (vertex.wonderSite === 'great_bridge' &&
+                  (wonders.find((w) => w.id === 'great_bridge')?.stage ?? 0) >= 1)
+              ) && <WonderSiteProp vertex={vertex} />}
           </React.Fragment>
         ))}
+
+      {/* Live on-board Scenario 8 3D Great Wall segments & Great Bridge crossing */}
+      {isSeafarers && hasWonders && (() => {
+        const wallWonder = wonders.find((w) => w.id === 'great_wall');
+        const wallOwner =
+          wallWonder && wallWonder.claimedBy !== null ? players[wallWonder.claimedBy] ?? null : null;
+        const bridgeWonder = wonders.find((w) => w.id === 'great_bridge');
+        const bridgeOwner =
+          bridgeWonder && bridgeWonder.claimedBy !== null
+            ? players[bridgeWonder.claimedBy] ?? null
+            : null;
+        return (
+          <>
+            {wallWonder && wallOwner && (
+              <OnBoardGreatWall
+                board={activeBoard}
+                wonder={wallWonder}
+                ownerColor={wallOwner.color}
+                activeAnim={wonderBuildAnimations.find((a) => a.wonderId === 'great_wall') ?? null}
+                animationsEnabled={animationsEnabled}
+              />
+            )}
+            {bridgeWonder && bridgeOwner && (
+              <OnBoardGreatBridge
+                board={activeBoard}
+                wonder={bridgeWonder}
+                ownerColor={bridgeOwner.color}
+                activeAnim={wonderBuildAnimations.find((a) => a.wonderId === 'great_bridge') ?? null}
+                animationsEnabled={animationsEnabled}
+              />
+            )}
+          </>
+        );
+      })()}
 
       {/* Robber pawn (y=0.16 on desert, y=0.205 atop blocked number token) */}
       {robberHex && <RobberPiece hex={robberHex} />}
@@ -2152,6 +2701,7 @@ export function BoardScene(): React.JSX.Element {
         <WonderTabletopRow
           wonders={wonders}
           players={players}
+          wonderBuildAnimations={wonderBuildAnimations}
           animationsEnabled={animationsEnabled}
         />
       )}

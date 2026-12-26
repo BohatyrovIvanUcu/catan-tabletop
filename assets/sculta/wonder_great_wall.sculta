@@ -1,0 +1,132 @@
+# Wonder 4: Great Wall (Великий мур) — 5-part staged sweeping desert rampart diorama
+# Z-up in Sculta -> Y-up in glTF. Footprint ~0.86x0.56, height ~0.68, resting on z0 = 0.
+
+def pennant_pole(x, y, z0, h=0.11) = cyl(0.006, h, segs=8, at=(x, y, z0 + h/2))
+def pennant_cloth(x, y, z0, h=0.11, dir=1) = extrude2d([(0, -0.0045), (0, 0.0045), (0.078 * dir, 0.0)], z0 + h - 0.044, z0 + h - 0.008) | move(x, y, 0)
+
+def wall_seg(cx, cy, z0, len, h, ang) = union([
+  box(len, 0.145, h * 0.42, at=(0, 0, h * 0.21)),
+  box(len, 0.120, h * 0.62, at=(0, 0, h * 0.68)),
+  box(len * 0.98, 0.142, 0.022, at=(0, 0, h + 0.008)),
+]) | rot(0, 0, ang) | move(cx, cy, z0)
+
+def wall_merlons(cx, cy, z0, len, h, ang, n=4) = [
+  box(0.036, 0.026, 0.034) | move(-len/2 + 0.032 + i * (len - 0.064) / (n - 1), -0.056, h + 0.030) | rot(0, 0, ang) | move(cx, cy, z0)
+  for i in range(n)
+] + [
+  box(0.036, 0.026, 0.034) | move(-len/2 + 0.032 + i * (len - 0.064) / (n - 1),  0.056, h + 0.030) | rot(0, 0, ang) | move(cx, cy, z0)
+  for i in range(n)
+]
+
+def watchtower_stone(cx, cy, z0, h) = union([
+  box(0.215, 0.215, h * 0.55, at=(0, 0, h * 0.275)) | bevel(vertical, 0.012, segs=1),
+  box(0.190, 0.190, h * 0.48, at=(0, 0, h * 0.74)) | bevel(vertical, 0.010, segs=1),
+  box(0.228, 0.228, 0.030, at=(0, 0, h)) | bevel(bottom_rim, 0.006, segs=1),
+]) | move(cx, cy, z0)
+
+def watchtower_gallery(cx, cy, z0, h) = box(0.236, 0.236, 0.078, at=(cx, cy, z0 + h + 0.048)) | bevel(vertical, 0.008, segs=1)
+
+def pavilion_roof(cx, cy, z0, h) = union([
+  loft([
+    (0.0, [(-0.150, -0.150), (0.150, -0.150), (0.150, 0.150), (-0.150, 0.150)]),
+    (0.018, [(-0.150, -0.150), (0.150, -0.150), (0.150, 0.150), (-0.150, 0.150)]),
+    (0.092, [(-0.082, -0.082), (0.082, -0.082), (0.082, 0.082), (-0.082, 0.082)]),
+  ], segs=8),
+  loft([
+    (0.084, [(-0.105, -0.105), (0.105, -0.105), (0.105, 0.105), (-0.105, 0.105)]),
+    (0.168, [(-0.014, -0.014), (0.014, -0.014), (0.014, 0.014), (-0.014, 0.014)]),
+  ], segs=8),
+]) | move(cx, cy, z0 + h + 0.080)
+
+# --- base: Stepped warm sandstone ridge base ---
+base_rock = box(0.86, 0.56, 0.036, z0=0)
+  | bevel(vertical, 0.040, segs=2)
+  | bevel(top_rim, 0.008, segs=1)
+  | mat("wonder_stone_dark", color=(0.52, 0.48, 0.43), roughness=0.78)
+  | group("base")
+
+base_ridge = union([
+  box(0.76, 0.44, 0.034, z0=0.028) | bevel(vertical, 0.034, segs=2),
+  box(0.36, 0.34, 0.030, at=(-0.18, 0.02, 0.056)) | bevel(vertical, 0.028, segs=2),
+])
+  | mat("player_surface", color=(0.94, 0.92, 0.88), roughness=0.55)
+  | group("base")
+
+# --- stage_1: Left-to-center battered masonry rampart segments ---
+stage1_wall = union([
+  wall_seg(-0.22,  0.02, 0.052, 0.34, 0.195, -14),
+  wall_seg(-0.02, -0.04, 0.048, 0.24, 0.190,  18),
+] + wall_merlons(-0.22, 0.02, 0.052, 0.32, 0.195, -14, 4)
+  + wall_merlons(-0.02, -0.04, 0.048, 0.22, 0.190, 18, 3))
+  | mat("wonder_stone", color=(0.76, 0.72, 0.65), roughness=0.72)
+  | group("stage_1")
+
+# --- stage_2: Right sweeping rampart segment + recessed arched postern gate ---
+_postern_wall = wall_seg(0.20, 0.02, 0.048, 0.36, 0.195, 16)
+_postern_cut = box(0.082, 0.20, 0.105) | rot(0, 0, 16) | move(0.18, 0.015, 0.105)
+stage2_wall = union([
+  _postern_wall | cut(_postern_cut),
+  box(0.130, 0.165, 0.042) | rot(0, 0, 16) | move(0.18, 0.015, 0.180),
+] + wall_merlons(0.20, 0.02, 0.048, 0.34, 0.195, 16, 4))
+  | mat("wonder_stone", color=(0.76, 0.72, 0.65), roughness=0.72)
+  | group("stage_2")
+
+stage2_gate = (box(0.080, 0.024, 0.098) | rot(0, 0, 16) | move(0.18, 0.015, 0.102))
+  | mat("wonder_timber", color=(0.44, 0.27, 0.15), roughness=0.76)
+  | group("stage_2")
+
+# --- stage_3: Tall West/North Watchtower with timber gallery & double-eaved roof ---
+stage3_tower = watchtower_stone(-0.26, 0.04, 0.062, 0.285)
+  | mat("wonder_stone", color=(0.76, 0.72, 0.65), roughness=0.72)
+  | group("stage_3")
+
+stage3_gallery = watchtower_gallery(-0.26, 0.04, 0.062, 0.285)
+  | mat("wonder_timber", color=(0.44, 0.27, 0.15), roughness=0.76)
+  | group("stage_3")
+
+stage3_roof = pavilion_roof(-0.26, 0.04, 0.062, 0.285)
+  | mat("player_primary", color=(0.95, 0.95, 0.95), roughness=0.44)
+  | group("stage_3")
+
+stage3_gold = cone(0.022, 0.004, 0.072, segs=10, z0=0.594, at=(-0.26, 0.04, 0))
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("stage_3")
+
+# --- stage_4: East/South Gatehouse Watchtower, waving pennants & blazing signal brazier ---
+stage4_tower = watchtower_stone(0.28, 0.04, 0.048, 0.245)
+  | mat("wonder_stone", color=(0.76, 0.72, 0.65), roughness=0.72)
+  | group("stage_4")
+
+stage4_gallery = watchtower_gallery(0.28, 0.04, 0.048, 0.245)
+  | mat("wonder_timber", color=(0.44, 0.27, 0.15), roughness=0.76)
+  | group("stage_4")
+
+stage4_roof = pavilion_roof(0.28, 0.04, 0.048, 0.245)
+  | mat("player_primary", color=(0.95, 0.95, 0.95), roughness=0.44)
+  | group("stage_4")
+
+stage4_gold = cone(0.020, 0.004, 0.066, segs=10, z0=0.540, at=(0.28, 0.04, 0))
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("stage_4")
+
+_b_bowl = cone(0.024, 0.048, 0.040, segs=12, z0=0.245, at=(0.02, -0.055, 0))
+stage4_brazier = _b_bowl
+  | mat("wonder_bronze", color=(0.42, 0.30, 0.19), metallic=0.65, roughness=0.40)
+  | group("stage_4")
+
+stage4_flame = cone(0.034, 0.004, 0.088, segs=10, z0=0.278, at=(0.02, -0.055, 0))
+  | mat("wonder_glow", color=(1.0, 0.78, 0.36), emissive=(1.0, 0.72, 0.25), roughness=0.25)
+  | group("stage_4/fx_flame")
+
+stage4_pennant_pole = union([
+  pennant_pole(-0.26, 0.04, 0.594, 0.095),
+  pennant_pole( 0.28, 0.04, 0.540, 0.095),
+])
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("stage_4/fx_pennant")
+stage4_pennant_cloth = union([
+  pennant_cloth(-0.26, 0.04, 0.594, 0.095,  1),
+  pennant_cloth( 0.28, 0.04, 0.540, 0.095, -1),
+])
+  | mat("player_primary", color=(0.95, 0.95, 0.95), roughness=0.44)
+  | group("stage_4/fx_pennant")

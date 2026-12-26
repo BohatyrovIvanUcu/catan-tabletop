@@ -4,6 +4,7 @@ export interface GlbInspection {
   min: [number, number, number];
   max: [number, number, number];
   materialNames: string[];
+  nodeNames: string[];
   vertices: Array<[number, number, number]>;
 }
 
@@ -15,6 +16,7 @@ type Mat4 = [
 ];
 
 interface GltfNode {
+  name?: string;
   children?: number[];
   mesh?: number;
   matrix?: number[];
@@ -177,6 +179,9 @@ export function parseGlbBuffer(buffer: Buffer): GlbInspection {
   }
 
   const materialNames = (gltf.materials ?? []).map((mat) => mat.name ?? '');
+  const nodeNames = (gltf.nodes ?? [])
+    .map((node) => node.name ?? '')
+    .filter((name) => name.length > 0);
   const vertices: Array<[number, number, number]> = [];
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
@@ -271,11 +276,12 @@ export function parseGlbBuffer(buffer: Buffer): GlbInspection {
       min: [0, 0, 0],
       max: [0, 0, 0],
       materialNames,
+      nodeNames,
       vertices,
     };
   }
 
-  return { min, max, materialNames, vertices };
+  return { min, max, materialNames, nodeNames, vertices };
 }
 
 export function inspectGlb(filePath: string): GlbInspection {

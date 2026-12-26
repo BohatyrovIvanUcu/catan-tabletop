@@ -16,6 +16,8 @@ const ALL_SOUNDS: SoundId[] = [
   'tradeChime',
   'robberMove',
   'awardGain',
+  'wonderClaim',
+  'wonderStage',
   'victoryFanfare',
   'uiClick',
 ];

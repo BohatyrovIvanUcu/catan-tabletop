@@ -1436,4 +1436,58 @@ describe('online multiplayer store mode', () => {
     expect(useGameStore.getState().wondersDrawerOpen).toBe(false);
     expect(useGameStore.getState().chronicleDrawerOpen).toBe(true);
   });
+
+  it('queues wonderBuildAnimations on WONDER_CLAIMED/WONDER_STAGE_BUILT, plays distinct SFX, and clears after TTL', () => {
+    vi.useFakeTimers();
+    const authoritative = createInitialState(makeConfig());
+    useGameStore.setState({ screen: 'playing', gameState: authoritative, boardAnimations: true });
+
+    spySound.played.length = 0;
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: makeRoomSnapshot('playing'),
+      gameState: sanitizeGameStateForViewer(authoritative, 0),
+      activeTrade: null,
+      events: [{ type: 'WONDER_CLAIMED', playerId: 0, wonderId: 'castle' }],
+      seq: 1,
+    });
+    expect(spySound.played).toContain('wonderClaim');
+    expect(useGameStore.getState().wonderBuildAnimations).toHaveLength(1);
+    expect(useGameStore.getState().wonderBuildAnimations[0]).toMatchObject({
+      wonderId: 'castle',
+      stage: 0,
+      playerId: 0,
+    });
+
+    spySound.played.length = 0;
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: makeRoomSnapshot('playing'),
+      gameState: sanitizeGameStateForViewer(authoritative, 0),
+      activeTrade: null,
+      events: [{ type: 'WONDER_STAGE_BUILT', playerId: 0, wonderId: 'castle', stage: 2 }],
+      seq: 2,
+    });
+    expect(spySound.played).toContain('wonderStage');
+    expect(useGameStore.getState().wonderBuildAnimations).toHaveLength(1);
+    expect(useGameStore.getState().wonderBuildAnimations[0]).toMatchObject({
+      wonderId: 'castle',
+      stage: 2,
+    });
+
+    vi.advanceTimersByTime(1500);
+    expect(useGameStore.getState().wonderBuildAnimations).toHaveLength(0);
+
+    // Respects boardAnimations = false
+    useGameStore.getState().setBoardAnimations(false);
+    useGameStore.getState().applyServerMessage({
+      type: 'ROOM_STATE',
+      room: makeRoomSnapshot('playing'),
+      gameState: sanitizeGameStateForViewer(authoritative, 0),
+      activeTrade: null,
+      events: [{ type: 'WONDER_STAGE_BUILT', playerId: 0, wonderId: 'castle', stage: 3 }],
+      seq: 3,
+    });
+    expect(useGameStore.getState().wonderBuildAnimations).toHaveLength(0);
+  });
 });

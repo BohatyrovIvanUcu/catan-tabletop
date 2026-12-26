@@ -1,0 +1,115 @@
+# Wonder 2: Great Theater (Великий театр) — 5-part staged classical theater facing the camera (-Y)
+# Grand 6-column portico + crimson curtain + pediment sit on the BACK (+Y) facing -Y,
+# while open semicircular marble seating arcs sweep cleanly around the golden orchestra in front!
+# Z-up in Sculta -> Y-up in glTF. Footprint ~0.82x0.74, height ~0.68, resting on z0 = 0.
+
+def semi_ring_front(r_out, r_in, z0, z1, n=16) = extrude2d(
+  [(r_out * cos(pi * (1 + i / n)), 0.04 + r_out * sin(pi * (1 + i / n))) for i in range(n + 1)]
+  + [(r_in * cos(pi * (1 + (n - i) / n)), 0.04 + r_in * sin(pi * (1 + (n - i) / n))) for i in range(n + 1)],
+  z0, z1
+)
+
+# --- base: Broad stepped marble & dark-stone podium + golden orchestra medallion ---
+base_stone = box(0.84, 0.72, 0.032, z0=0)
+  | bevel(vertical, 0.028, segs=2)
+  | bevel(top_rim, 0.006, segs=1)
+  | mat("wonder_stone_dark", color=(0.52, 0.48, 0.43), roughness=0.78)
+  | group("base")
+
+base_marble = box(0.76, 0.64, 0.026, z0=0.026)
+  | bevel(vertical, 0.024, segs=2)
+  | mat("wonder_marble", color=(0.93, 0.90, 0.84), roughness=0.42)
+  | group("base")
+
+base_orch_trim = cyl(0.145, 0.012, segs=24, z0=0.048, at=(0, 0.04, 0))
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("base")
+
+# --- stage_1: Lower semicircular marble seating tiers (facing +Y stage) + raised stage deck ---
+_t1 = semi_ring_front(0.240, 0.146, 0.046, 0.090, 16)
+_t2 = semi_ring_front(0.288, 0.194, 0.046, 0.126, 16)
+_t3 = semi_ring_front(0.334, 0.240, 0.046, 0.162, 16)
+_stage_deck = box(0.62, 0.20, 0.068, at=(0, 0.175, 0.072)) | bevel(vertical, 0.012, segs=1)
+stage1_marble = union([_t1, _t2, _t3, _stage_deck])
+  | mat("wonder_marble", color=(0.93, 0.90, 0.84), roughness=0.42)
+  | group("stage_1")
+
+stage1_stage_top = box(0.56, 0.15, 0.014, at=(0, 0.175, 0.110))
+  | mat("player_surface", color=(0.94, 0.92, 0.88), roughness=0.55)
+  | group("stage_1")
+
+# --- stage_2: Upper grand outer seating arc + radial buttresses + flanking stage wings ---
+_u1 = semi_ring_front(0.368, 0.292, 0.046, 0.198, 16)
+_wing_l = box(0.092, 0.21, 0.235, at=(-0.292, 0.155, 0.158)) | bevel(vertical, 0.008, segs=1)
+_wing_r = box(0.092, 0.21, 0.235, at=( 0.292, 0.155, 0.158)) | bevel(vertical, 0.008, segs=1)
+# Rotate buttresses at origin FIRST, then move to radius
+_butt_arc = [
+  box(0.036, 0.036, 0.158) | rot(0, 0, a) | move(0.358 * cos(a * pi / 180), 0.04 + 0.358 * sin(a * pi / 180), 0.120)
+  for a in [205, 235, 270, 305, 335]
+]
+stage2_tiers = union([_u1, _wing_l, _wing_r] + _butt_arc)
+  | mat("wonder_stone", color=(0.76, 0.72, 0.65), roughness=0.72)
+  | group("stage_2")
+
+stage2_rim = semi_ring_front(0.376, 0.340, 0.194, 0.214, 16)
+  | mat("player_trim", color=(0.82, 0.78, 0.72), roughness=0.58)
+  | group("stage_2")
+
+# --- stage_3: Grand 6-column classical portico on BACK (+Y), architrave & crimson curtain ---
+_col_xs = [-0.24, -0.144, -0.048, 0.048, 0.144, 0.24]
+_col_bases = [box(0.052, 0.052, 0.028, at=(x, 0.218, 0.118)) for x in _col_xs]
+_col_shafts = [cyl(0.021, 0.285, segs=14, z0=0.128, at=(x, 0.218, 0)) for x in _col_xs]
+_col_caps = [box(0.056, 0.056, 0.028, at=(x, 0.218, 0.418)) for x in _col_xs]
+_entablature = box(0.62, 0.095, 0.058, at=(0, 0.225, 0.456)) | bevel(top_rim, 0.006, segs=1)
+_back_wall = box(0.56, 0.036, 0.315, at=(0, 0.270, 0.268))
+stage3_portico = union(_col_bases + _col_shafts + _col_caps + [_entablature, _back_wall])
+  | mat("wonder_marble", color=(0.93, 0.90, 0.84), roughness=0.42)
+  | group("stage_3")
+
+_curtain = box(0.36, 0.026, 0.278, at=(0, 0.246, 0.258))
+_valance = box(0.42, 0.040, 0.050, at=(0, 0.236, 0.398))
+stage3_curtain = union([_curtain, _valance])
+  | mat("wonder_crimson", color=(0.62, 0.14, 0.14), roughness=0.68)
+  | group("stage_3")
+
+stage3_banners = union([
+  box(0.052, 0.018, 0.155, at=(-0.292, 0.050, 0.185)),
+  box(0.052, 0.018, 0.155, at=( 0.292, 0.050, 0.185)),
+])
+  | mat("player_primary", color=(0.95, 0.95, 0.95), roughness=0.44)
+  | group("stage_3")
+
+# --- stage_4: Triangular pediment, player-colored pitched roof, gold sunburst & braziers ---
+_ped_front = extrude2d([(-0.330, 0.478), (0.330, 0.478), (0.0, 0.618)], -0.058, 0.058)
+  | rot(90, 0, 0)
+  | move(0, 0.225, 0)
+stage4_pediment = _ped_front
+  | mat("player_primary", color=(0.95, 0.95, 0.95), roughness=0.44)
+  | group("stage_4")
+
+# Rotate roof cornices at origin FIRST, then move cleanly onto the pediment slopes!
+_ped_trim_l = box(0.372, 0.130, 0.026) | rot(0, -23, 0) | move(-0.168, 0.225, 0.548)
+_ped_trim_r = box(0.372, 0.130, 0.026) | rot(0,  23, 0) | move( 0.168, 0.225, 0.548)
+_ped_base = box(0.675, 0.130, 0.026, at=(0, 0.225, 0.486))
+stage4_frame = union([_ped_trim_l, _ped_trim_r, _ped_base])
+  | mat("wonder_marble", color=(0.93, 0.90, 0.84), roughness=0.42)
+  | group("stage_4")
+
+_sunburst = cyl(0.044, 0.026, segs=16, axis=y, at=(0, 0.164, 0.534))
+_acro_l = sphere(0.022, segs=10, at=(-0.325, 0.225, 0.506))
+_acro_r = sphere(0.022, segs=10, at=( 0.325, 0.225, 0.506))
+_acro_top = cone(0.024, 0.004, 0.068, segs=10, z0=0.618, at=(0, 0.225, 0))
+stage4_gold = union([_sunburst, _acro_l, _acro_r, _acro_top])
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("stage_4")
+
+_brazier_pts = [(-0.22, 0.105), (0.22, 0.105)]
+_b_stands = [cyl(0.020, 0.095, segs=10, z0=0.102, at=(x, y, 0)) for (x, y) in _brazier_pts]
+_b_bowls = [cone(0.018, 0.040, 0.036, segs=12, z0=0.188, at=(x, y, 0)) for (x, y) in _brazier_pts]
+stage4_braziers = union(_b_stands + _b_bowls)
+  | mat("wonder_bronze", color=(0.42, 0.30, 0.19), metallic=0.65, roughness=0.40)
+  | group("stage_4")
+
+stage4_flames = union([cone(0.026, 0.003, 0.064, segs=10, z0=0.218, at=(x, y, 0)) for (x, y) in _brazier_pts])
+  | mat("wonder_glow", color=(1.0, 0.78, 0.36), emissive=(1.0, 0.72, 0.25), roughness=0.25)
+  | group("stage_4/fx_flame")

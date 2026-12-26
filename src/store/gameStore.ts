@@ -27,11 +27,15 @@ import {
   type SeafarersConfig,
   type TerrainType,
   type TradeResponse,
+  type WonderId,
 } from '../engine/types.ts';
 import {
   FOG_GOLD_MODAL_DELAY_MS,
   FOG_REVEAL_DURATION_MS,
   FOG_REVEAL_TTL_MS,
+  WONDER_BUILD_TTL_MS,
+  WONDER_CLAIM_DURATION_MS,
+  WONDER_STAGE_DURATION_MS,
 } from '../scene/boardAnimationMath.ts';
 import { DEFAULT_LOCALE, type Locale } from '../i18n/index.ts';
 import {
@@ -141,6 +145,14 @@ export interface FogRevealAnimation {
   durationMs: number;
 }
 
+export interface WonderBuildAnimation {
+  id: number;
+  wonderId: WonderId;
+  stage: number;
+  playerId: number;
+  durationMs: number;
+}
+
 export interface GameStoreState {
   screen: ScreenMode;
   gameMode: GameMode;
@@ -169,6 +181,7 @@ export interface GameStoreState {
   endTurnCooldown: boolean;
   floatingGains: FloatingGain[];
   fogReveals: FogRevealAnimation[];
+  wonderBuildAnimations: WonderBuildAnimation[];
   goldPickModalDelayed: boolean;
   eventFeed: GameEvent[];
   tradeModalOpen: boolean;
@@ -306,10 +319,12 @@ let goldPickDelayTimerId: ReturnType<typeof setTimeout> | null = null;
 let endTurnCooldownTimerId: ReturnType<typeof setTimeout> | null = null;
 const floatingGainTimers = new Map<number, ReturnType<typeof setTimeout>>();
 const fogRevealTimers = new Map<number, ReturnType<typeof setTimeout>>();
+const wonderBuildTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
 let rollCounter = 0;
 let gainCounter = 0;
 let fogRevealCounter = 0;
+let wonderBuildCounter = 0;
 let placedEntityCounter = 0;
 let stealNoticeCounter = 0;
 let monopolyNoticeCounter = 0;
@@ -503,6 +518,10 @@ function clearTransientTimers(): void {
     clearTimeout(timer);
   }
   fogRevealTimers.clear();
+  for (const timer of wonderBuildTimers.values()) {
+    clearTimeout(timer);
+  }
+  wonderBuildTimers.clear();
 }
 
 function resetTurnContext(): void {
@@ -620,6 +639,8 @@ function playEventSounds(events: GameEvent[]): void {
         activeSoundEngine.play('cannonRaid');
         break;
       case 'WONDER_CLAIMED':
+        activeSoundEngine.play('wonderClaim');
+        break;
       case 'WONDER_STAGE_BUILT':
         activeSoundEngine.play('wonderStage');
         break;
@@ -739,6 +760,7 @@ function applyTransitionEffects(
   | 'endTurnCooldown'
   | 'floatingGains'
   | 'fogReveals'
+  | 'wonderBuildAnimations'
   | 'goldPickModalDelayed'
   | 'eventFeed'
   | 'lastPlacedEntity'
@@ -752,6 +774,7 @@ function applyTransitionEffects(
   let nextEndTurnCooldown = prevStore.endTurnCooldown;
   let nextFloatingGains = prevStore.floatingGains;
   let nextFogReveals = prevStore.fogReveals;
+  let nextWonderBuildAnimations = prevStore.wonderBuildAnimations;
   let nextGoldPickModalDelayed = prevStore.goldPickModalDelayed;
   let nextLastPlaced = prevStore.lastPlacedEntity;
   let nextStealNotice = prevStore.stealNotice;
@@ -760,6 +783,7 @@ function applyTransitionEffects(
 
   const addedGainIds: number[] = [];
   const addedFogRevealIds: number[] = [];
+  const addedWonderBuildIds: number[] = [];
   let hasFogReveal = false;
   let localRolledDice = false;
 
@@ -787,6 +811,36 @@ function applyTransitionEffects(
             : curr,
         );
       }, settleMs);
+      } else if (ev.type === 'WONDER_CLAIMED') {
+      if (prevStore.boardAnimations) {
+        const animId = ++wonderBuildCounter;
+        addedWonderBuildIds.push(animId);
+        nextWonderBuildAnimations = [
+          ...nextWonderBuildAnimations.filter((w) => w.wonderId !== ev.wonderId),
+          {
+            id: animId,
+            wonderId: ev.wonderId,
+            stage: 0,
+            playerId: ev.playerId,
+            durationMs: WONDER_CLAIM_DURATION_MS,
+          },
+        ];
+      }
+    } else if (ev.type === 'WONDER_STAGE_BUILT') {
+      if (prevStore.boardAnimations) {
+        const animId = ++wonderBuildCounter;
+        addedWonderBuildIds.push(animId);
+        nextWonderBuildAnimations = [
+          ...nextWonderBuildAnimations.filter((w) => w.wonderId !== ev.wonderId),
+          {
+            id: animId,
+            wonderId: ev.wonderId,
+            stage: ev.stage,
+            playerId: ev.playerId,
+            durationMs: WONDER_STAGE_DURATION_MS,
+          },
+        ];
+      }
     } else if (ev.type === 'FOG_REVEALED') {
       hasFogReveal = true;
       if (prevStore.boardAnimations) {
@@ -927,6 +981,16 @@ function applyTransitionEffects(
     fogRevealTimers.set(revealId, tId);
   }
 
+  for (const animId of addedWonderBuildIds) {
+    const tId = setTimeout(() => {
+      wonderBuildTimers.delete(animId);
+      useGameStore.setState((curr) => ({
+        wonderBuildAnimations: curr.wonderBuildAnimations.filter((w) => w.id !== animId),
+      }));
+    }, WONDER_BUILD_TTL_MS);
+    wonderBuildTimers.set(animId, tId);
+  }
+
   const localNeedsGoldPick =
     nextState.phase === 'GOLD_PICK' && (nextState.pendingGoldPicks?.[viewerId] ?? 0) > 0;
 
@@ -992,6 +1056,7 @@ function applyTransitionEffects(
     endTurnCooldown: nextEndTurnCooldown,
     floatingGains: nextFloatingGains,
     fogReveals: nextFogReveals,
+    wonderBuildAnimations: nextWonderBuildAnimations,
     goldPickModalDelayed: nextGoldPickModalDelayed,
     eventFeed: computeEventFeed(nextState, viewerId),
     lastPlacedEntity: nextLastPlaced,
@@ -1058,6 +1123,7 @@ function createInitialStoreState(): GameStoreState {
     endTurnCooldown: false,
     floatingGains: [],
     fogReveals: [],
+    wonderBuildAnimations: [],
     goldPickModalDelayed: false,
     eventFeed: [],
     tradeModalOpen: false,
@@ -1135,6 +1201,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       endTurnCooldown: false,
       floatingGains: [],
       fogReveals: [],
+      wonderBuildAnimations: [],
       goldPickModalDelayed: false,
       eventFeed: computeEventFeed(initialState, humanId),
       tradeModalOpen: false,
@@ -1192,6 +1259,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       endTurnCooldown: false,
       floatingGains: [],
       fogReveals: [],
+      wonderBuildAnimations: [],
       goldPickModalDelayed: false,
       eventFeed: computeEventFeed(loaded, humanId),
       tradeModalOpen: false,
@@ -1237,6 +1305,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       endTurnCooldown: false,
       floatingGains: [],
       fogReveals: [],
+      wonderBuildAnimations: [],
       goldPickModalDelayed: false,
       tradeModalOpen: false,
       wondersDrawerOpen: false,
@@ -1921,6 +1990,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       endTurnCooldown: false,
       floatingGains: [],
       fogReveals: [],
+      wonderBuildAnimations: [],
       goldPickModalDelayed: false,
       eventFeed: [],
       tradeModalOpen: false,
@@ -2006,6 +2076,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
             endTurnCooldown: false,
             floatingGains: [],
             fogReveals: [],
+            wonderBuildAnimations: [],
             goldPickModalDelayed: false,
             eventFeed: [],
             tradeModalOpen: false,
@@ -2072,6 +2143,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
             activeOnlineTrade: null,
             savedMpSession: null,
             gameState: null,
+            wonderBuildAnimations: [],
             mpError: key,
             monopolyNotice: null,
             pirateRaidNotice: null,
@@ -2102,6 +2174,8 @@ export function resetGameStore(deps: GameStoreDeps = {}): void {
   clientActionSeq = 0;
   rollCounter = 0;
   gainCounter = 0;
+  fogRevealCounter = 0;
+  wonderBuildCounter = 0;
   placedEntityCounter = 0;
   stealNoticeCounter = 0;
   monopolyNoticeCounter = 0;

@@ -1,0 +1,68 @@
+# Modular on-board Great Wall segment for Scenario 8 desert frontier edges
+# Exact span along X = 0.78 world unit (x in [-0.39, +0.39]), width 0.17, resting on z0 = 0.
+# Groups: wall_body, tower_body, beacon (with beacon/fx_flame and beacon/fx_pennant).
+
+def pennant_pole(x, y, z0, h=0.095) = cyl(0.005, h, segs=8, at=(x, y, z0 + h/2))
+def pennant_cloth(x, y, z0, h=0.095, dir=1) = extrude2d([(0, -0.004), (0, 0.004), (0.068 * dir, 0.0)], z0 + h - 0.040, z0 + h - 0.006) | move(x, y, 0)
+
+# --- wall_body: Battered stone wall, buttresses, walkway & crenellations ---
+_base = box(0.78, 0.17, 0.075, z0=0) | bevel(vertical, 0.008, segs=1)
+_core = box(0.76, 0.138, 0.145, z0=0.068) | bevel(vertical, 0.006, segs=1)
+_lip = box(0.79, 0.162, 0.022, z0=0.205)
+_butt = [box(0.032, 0.032, 0.185, at=(x, -0.082, 0.092)) for x in [-0.26, 0.0, 0.26]]
+  + [box(0.032, 0.032, 0.185, at=(x,  0.082, 0.092)) for x in [-0.26, 0.0, 0.26]]
+_merlons = [box(0.048, 0.026, 0.034, at=(-0.33 + i * 0.11, -0.064, 0.242)) for i in range(7)]
+  + [box(0.048, 0.026, 0.034, at=(-0.33 + i * 0.11,  0.064, 0.242)) for i in range(7)]
+wall_stone = union([_base, _core, _lip] + _butt + _merlons)
+  | mat("wonder_stone", color=(0.76, 0.72, 0.65), roughness=0.72)
+  | group("wall_body")
+
+wall_walk = box(0.74, 0.096, 0.014, at=(0, 0, 0.228))
+  | mat("player_surface", color=(0.94, 0.92, 0.88), roughness=0.55)
+  | group("wall_body")
+
+# --- tower_body: Projecting watchtower with timber gallery & player-colored pavilion roof ---
+_t_low = box(0.225, 0.225, 0.175, z0=0) | bevel(vertical, 0.012, segs=1)
+_t_hi = box(0.200, 0.200, 0.155, z0=0.165) | bevel(vertical, 0.010, segs=1)
+_t_corb = box(0.236, 0.236, 0.028, z0=0.308) | bevel(bottom_rim, 0.006, segs=1)
+tower_stone = union([_t_low, _t_hi, _t_corb])
+  | mat("wonder_stone", color=(0.76, 0.72, 0.65), roughness=0.72)
+  | group("tower_body")
+
+tower_gallery = box(0.240, 0.240, 0.070, z0=0.328) | bevel(vertical, 0.008, segs=1)
+  | mat("wonder_timber", color=(0.44, 0.27, 0.15), roughness=0.76)
+  | group("tower_body")
+
+tower_roof = union([
+  loft([
+    (0.390, [(-0.155, -0.155), (0.155, -0.155), (0.155, 0.155), (-0.155, 0.155)]),
+    (0.408, [(-0.155, -0.155), (0.155, -0.155), (0.155, 0.155), (-0.155, 0.155)]),
+    (0.478, [(-0.082, -0.082), (0.082, -0.082), (0.082, 0.082), (-0.082, 0.082)]),
+  ], segs=8),
+  loft([
+    (0.470, [(-0.105, -0.105), (0.105, -0.105), (0.105, 0.105), (-0.105, 0.105)]),
+    (0.550, [(-0.014, -0.014), (0.014, -0.014), (0.014, 0.014), (-0.014, 0.014)]),
+  ], segs=8),
+])
+  | mat("player_primary", color=(0.95, 0.95, 0.95), roughness=0.44)
+  | group("tower_body")
+
+tower_finial = cone(0.020, 0.004, 0.064, segs=10, z0=0.546)
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("tower_body")
+
+# --- beacon: Brazier, glowing signal flame & waving pennant ---
+beacon_brazier = cone(0.024, 0.044, 0.036, segs=12, z0=0.228, at=(0.24, 0, 0))
+  | mat("wonder_bronze", color=(0.42, 0.30, 0.19), metallic=0.65, roughness=0.40)
+  | group("beacon")
+
+beacon_flame = cone(0.032, 0.004, 0.080, segs=10, z0=0.260, at=(0.24, 0, 0))
+  | mat("wonder_glow", color=(1.0, 0.78, 0.36), emissive=(1.0, 0.72, 0.25), roughness=0.25)
+  | group("beacon/fx_flame")
+
+beacon_pole = pennant_pole(0, 0, 0.546, 0.092)
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("beacon/fx_pennant")
+beacon_cloth = pennant_cloth(0, 0, 0.546, 0.092, 1)
+  | mat("player_primary", color=(0.95, 0.95, 0.95), roughness=0.44)
+  | group("beacon/fx_pennant")

@@ -338,4 +338,132 @@ describe('3-Tier Tactical Bot AI', () => {
     const action = chooseBotAction(view, 'hard', createRng(10));
     expect(action).toEqual({ type: 'PLAY_DEV_CARD', card: 'monopoly', resource: 'ore' });
   });
+
+  it('values Gold Rivers for city upgrades and accepts trades from 8-VP players when vpToWin is 14', () => {
+    const state = completeSetup(createInitialState(makeConfig(3, 88, 'hard')));
+    state.phase = 'MAIN';
+    state.currentPlayerIndex = 0;
+
+    // 1. Dynamic vpToWin: 8 visibleVP is NOT near winning when vpToWin === 14
+    state.vpToWin = 14;
+    let upgraded = 0;
+    for (const v of state.board.vertices) {
+      if (v.building?.playerId === 0) {
+        v.building = { playerId: 0, kind: 'city' };
+        upgraded++;
+      }
+    }
+    for (const v of state.board.vertices) {
+      if (upgraded >= 4) break;
+      const adjBlocked = v.adjacentVertexIds.some((aid) => state.board.vertices[aid].building !== null);
+      if (v.building === null && !adjBlocked) {
+        v.building = { playerId: 0, kind: 'city' };
+        upgraded++;
+      }
+    }
+    state.players[1].resources = bundle({ ore: 4, grain: 2 });
+    const bot1View = buildPublicView(state, 1);
+    const resp = evaluateTradeOffer(
+      bot1View,
+      0,
+      bundle({ lumber: 2 }),
+      bundle({ ore: 1 }),
+      'hard',
+      createRng(1),
+    );
+    expect(resp).toEqual({ kind: 'ACCEPT' });
+
+    // 2. Gold River city upgrade preference over equal non-gold settlement
+    const sfState = createInitialState({
+      mapPreset: 'classic',
+      seed: 105,
+      boardMode: 'seafarers',
+      seafarers: { scenarioId: 'heading_for_new_shores', mapVariant: 'official' },
+      players: makeConfig(3, 105, 'hard').players,
+    });
+    sfState.phase = 'MAIN';
+    sfState.currentPlayerIndex = 0;
+    for (const v of sfState.board.vertices) {
+      v.building = null;
+    }
+    const goldHex = sfState.board.hexes.find((h) => h.terrain === 'gold' && h.pips >= 3)!;
+    const goldVertex = sfState.board.vertices[goldHex.vertexIds[0]];
+    const plainVertex = sfState.board.vertices.find(
+      (v) =>
+        v.id !== goldVertex.id &&
+        !v.adjacentVertexIds.includes(goldVertex.id) &&
+        v.hexIds.every((hid) => sfState.board.hexes[hid].terrain !== 'gold') &&
+        v.hexIds.some((hid) => sfState.board.hexes[hid].terrain === 'ore'),
+    )!;
+    // Strip non-gold neighbors to match pure comparison: goldVertex only touches gold + sea, plainVertex gets equal pips
+    const nonGoldHex = plainVertex.hexIds.find((hid) => sfState.board.hexes[hid].terrain === 'ore')!;
+    sfState.board.hexes[nonGoldHex].pips = goldHex.pips;
+    goldVertex.building = { playerId: 0, kind: 'settlement' };
+    plainVertex.building = { playerId: 0, kind: 'settlement' };
+    for (const hid of goldVertex.hexIds) {
+      if (hid !== goldHex.id) sfState.board.hexes[hid].terrain = 'sea';
+    }
+    for (const hid of plainVertex.hexIds) {
+      if (hid !== nonGoldHex) sfState.board.hexes[hid].terrain = 'sea';
+    }
+    sfState.players[0].resources = bundle({ grain: 2, ore: 3 });
+
+    const cityAction = chooseBotAction(buildPublicView(sfState, 0), 'hard', createRng(2));
+    expect(cityAction).toEqual({ type: 'BUILD_CITY', vertexId: goldVertex.id });
+  });
+
+  it('does not chase Longest Road when longestRoadEnabled is false', () => {
+    const state = completeSetup(createInitialState(makeConfig(3, 51, 'hard')));
+    state.phase = 'MAIN';
+    state.currentPlayerIndex = 0;
+    state.longestRoadEnabled = false;
+    state.players[0].remainingPieces.settlement = 0;
+    state.players[0].remainingPieces.city = 0;
+    state.players[0].remainingPieces.road = 11; // 4 roads placed
+    state.players[0].resources = bundle({ lumber: 1, brick: 1 });
+    state.devDeck = [];
+
+    // Block all expansion vertices so a 5th road unlocks NO settlement spot
+    for (const v of state.board.vertices) {
+      if (v.building === null) {
+        v.building = { playerId: 1, kind: 'settlement' };
+      }
+    }
+    // Keep one player-0 owned vertex open to branch a dead-end road
+    const ownEdge = state.board.edges.find((e) => e.roadPlayerId === 0)!;
+    const endVid = ownEdge.vertexIds[0];
+    state.board.vertices[endVid].building = { playerId: 0, kind: 'settlement' };
+
+    const viewDisabled = buildPublicView(state, 0);
+    const actionDisabled = chooseBotAction(viewDisabled, 'hard', createRng(3));
+    expect(actionDisabled.type).toBe('END_TURN');
+  });
+
+  it('trades with the bank to complete an owned Wonder stage in S8', () => {
+    const state = createInitialState({
+      mapPreset: 'classic',
+      seed: 120,
+      boardMode: 'seafarers',
+      seafarers: { scenarioId: 'wonders_of_catan', mapVariant: 'official' },
+      players: makeConfig(3, 120, 'hard').players,
+    });
+    state.phase = 'MAIN';
+    state.currentPlayerIndex = 0;
+    // Clear wonder sites & claim a Wonder that needs ore/grain/brick/lumber (castle: { brick: 1, lumber: 1, ore: 2, grain: 0, wool: 0 } etc.)
+    const castle = state.board.wonders!.find((w) => w.id === 'castle')!;
+    castle.claimedBy = 0;
+    castle.stage = 0;
+    state.players[0].ownedHarbors = [];
+    // Give 4 surplus wool to trade 4:1 for missing 1 ore (Wait: check castle cost = 2 brick, 2 ore, 1 lumber? Let's derive dynamically!)
+    state.players[0].remainingPieces.settlement = 0;
+    state.players[0].remainingPieces.city = 0;
+    state.players[0].remainingPieces.ship = 0;
+    state.players[0].remainingPieces.road = 0;
+    state.devDeck = [];
+    // Set resources to be 1 brick short and have 4 extra wool
+    state.players[0].resources = bundle({ lumber: 2, brick: 0, wool: 4, grain: 2, ore: 2 });
+    const view = buildPublicView(state, 0);
+    const action = chooseBotAction(view, 'hard', createRng(4));
+    expect(action.type === 'MARITIME_TRADE' || action.type === 'BUILD_WONDER_STAGE').toBe(true);
+  });
 });

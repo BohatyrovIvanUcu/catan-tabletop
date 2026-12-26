@@ -5,6 +5,7 @@ import {
   BUILDING_COSTS,
   RESOURCE_TYPES,
   VP_TO_WIN,
+  WONDER_STAGE_COSTS,
   type BoardState,
   type Difficulty,
   type GameAction,
@@ -13,6 +14,10 @@ import {
   type ResourceType,
   type TradeResponse,
 } from './types.ts';
+
+function getVpToWin(view: PublicGameView): number {
+  return view.vpToWin ?? VP_TO_WIN;
+}
 
 export interface BotTurnTradeContext {
   tradesExecuted: number;
@@ -165,30 +170,53 @@ function getStealCandidatesOnView(view: PublicGameView, hexId: number): number[]
   return Array.from(ids).sort((a, b) => a - b);
 }
 
-function computeBoardLongestRoad(board: BoardState, playerId: number): number {
+function computeBoardLongestRoad(
+  board: BoardState,
+  playerId: number,
+  longestRoadEnabled = true,
+): number {
+  if (!longestRoadEnabled) return 0;
   const { vertices, edges } = board;
+  const isSeafarers = board.boardMode === 'seafarers';
   const starts: number[] = [];
   for (const v of vertices) {
-    if (v.edgeIds.some((eid) => edges[eid].roadPlayerId === playerId)) {
+    if (
+      v.edgeIds.some((eid) => {
+        const e = edges[eid];
+        return e.roadPlayerId === playerId || (isSeafarers && e.shipPlayerId === playerId);
+      })
+    ) {
       starts.push(v.id);
     }
   }
   if (starts.length === 0) return 0;
 
   const usedEdges = new Set<number>();
-  function dfs(vid: number): number {
-    const building = vertices[vid].building;
-    if (usedEdges.size > 0 && building !== null && building.playerId !== playerId) {
-      return 0;
+  function dfs(vid: number, prevKind: 'road' | 'ship' | null): number {
+    const vertex = vertices[vid];
+    const building = vertex.building;
+    if (usedEdges.size > 0) {
+      if (building !== null && building.playerId !== playerId) {
+        return 0;
+      }
+      if (vertex.nativeVillage) {
+        return 0;
+      }
     }
+    const hasOwnBuilding = building !== null && building.playerId === playerId;
     let best = 0;
-    for (const eid of vertices[vid].edgeIds) {
+    for (const eid of vertex.edgeIds) {
       if (usedEdges.has(eid)) continue;
       const edge = edges[eid];
-      if (edge.roadPlayerId !== playerId) continue;
+      let edgeKind: 'road' | 'ship' | null = null;
+      if (edge.roadPlayerId === playerId) edgeKind = 'road';
+      else if (isSeafarers && edge.shipPlayerId === playerId) edgeKind = 'ship';
+      if (edgeKind === null) continue;
+      if (prevKind !== null && prevKind !== edgeKind && !hasOwnBuilding) continue;
+
       const nextVid = edge.vertexIds[0] === vid ? edge.vertexIds[1] : edge.vertexIds[0];
       usedEdges.add(eid);
-      const len = 1 + dfs(nextVid);
+      const len = 1 + dfs(nextVid, edgeKind);
       usedEdges.delete(eid);
       if (len > best) best = len;
     }
@@ -197,7 +225,7 @@ function computeBoardLongestRoad(board: BoardState, playerId: number): number {
 
   let maxLen = 0;
   for (const s of starts) {
-    const len = dfs(s);
+    const len = dfs(s, null);
     if (len > maxLen) maxLen = len;
   }
   return maxLen;
@@ -239,12 +267,14 @@ function getPlayerProduction(
     for (const hid of v.hexIds) {
       if (hid === robberHexId) continue;
       const h = board.hexes[hid];
-      if (
-        h.terrain === 'desert' ||
-        h.terrain === 'sea' ||
-        h.terrain === 'fog' ||
-        h.terrain === 'gold'
-      ) {
+      if (h.terrain === 'desert' || h.terrain === 'sea' || h.terrain === 'fog' || h.noProduction) {
+        continue;
+      }
+      if (h.terrain === 'gold') {
+        const share = h.pips * mult * 0.25;
+        for (const r of RESOURCE_TYPES) {
+          prod[r] += share;
+        }
         continue;
       }
       prod[h.terrain] += h.pips * mult;
@@ -260,8 +290,10 @@ function getSelfTotalVP(view: PublicGameView): number {
       vp += v.building.kind === 'city' ? 2 : 1;
     }
   }
-  if (view.longestRoadHolder === view.viewerId) vp += 2;
-  if (view.largestArmyHolder === view.viewerId) vp += 2;
+  vp += view.self.bonusVp ?? 0;
+  vp += Math.floor((view.self.clothCount ?? 0) / 2);
+  if (view.longestRoadEnabled !== false && view.longestRoadHolder === view.viewerId) vp += 2;
+  if (view.largestArmyEnabled !== false && view.largestArmyHolder === view.viewerId) vp += 2;
   vp += view.self.devCards.filter((c) => c.type === 'victory_point').length;
   return vp;
 }
@@ -359,6 +391,31 @@ function estimateOpponentResources(view: PublicGameView): Map<number, ResourceBu
           if (victim) victim[ev.resource] = Math.max(0, victim[ev.resource] - 1);
         }
         break;
+
+      case 'GOLD_PICKED': {
+        const b = beliefs.get(ev.playerId);
+        if (b) {
+          for (const r of RESOURCE_TYPES) {
+            b[r] += ev.resources[r];
+          }
+        }
+        break;
+      }
+
+      case 'WONDER_STAGE_BUILT':
+        subtractCost(ev.playerId, WONDER_STAGE_COSTS[ev.wonderId]);
+        break;
+
+      case 'PIRATE_RAID':
+        if (ev.lostResources) {
+          const b = beliefs.get(ev.playerId);
+          if (b) {
+            for (const r of RESOURCE_TYPES) {
+              b[r] = Math.max(0, b[r] - (ev.lostResources[r] ?? 0));
+            }
+          }
+        }
+        break;
     }
   }
 
@@ -430,7 +487,38 @@ interface HandBoardCaps {
   canBuildCity: boolean;
   canBuyDev: boolean;
   canBuildRoad: boolean;
+  canBuildShip: boolean;
+  wonderStageCost: ResourceBundle | null;
   specHarbors: Record<ResourceType, boolean>;
+}
+
+function hasLegalShipEdgeOnView(view: PublicGameView): boolean {
+  if (view.boardMode !== 'seafarers' || (view.self.remainingPieces.ship ?? 0) <= 0) {
+    return false;
+  }
+  const pirateHex =
+    view.pirateHexId !== null && view.pirateHexId !== undefined
+      ? view.board.hexes[view.pirateHexId]
+      : undefined;
+  for (const e of view.board.edges) {
+    if (e.shipPlayerId != null || e.roadPlayerId != null) continue;
+    if (e.edgeKind === 'land') continue;
+    if (pirateHex && pirateHex.edgeIds.includes(e.id)) continue;
+    for (const vid of e.vertexIds) {
+      const v = view.board.vertices[vid];
+      if (v.building?.playerId === view.viewerId) return true;
+      if (
+        v.building === null &&
+        !v.nativeVillage &&
+        v.edgeIds.some(
+          (otherEid) => otherEid !== e.id && view.board.edges[otherEid].shipPlayerId === view.viewerId,
+        )
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 function computeHandBoardCaps(view: PublicGameView): HandBoardCaps {
@@ -444,6 +532,12 @@ function computeHandBoardCaps(view: PublicGameView): HandBoardCaps {
   const canBuyDev = view.devDeckCount > 0;
   const canBuildRoad =
     view.self.remainingPieces.road > 0 && getValidRoadEdges(view, null).length > 0;
+  const canBuildShip = hasLegalShipEdgeOnView(view);
+  const ownedWonder =
+    view.board.scenarioId === 'wonders_of_catan'
+      ? view.board.wonders?.find((w) => w.claimedBy === view.viewerId && w.stage < 4)
+      : undefined;
+  const wonderStageCost = ownedWonder ? WONDER_STAGE_COSTS[ownedWonder.id] : null;
 
   return {
     canBuildSettlementNow,
@@ -451,6 +545,8 @@ function computeHandBoardCaps(view: PublicGameView): HandBoardCaps {
     canBuildCity,
     canBuyDev,
     canBuildRoad,
+    canBuildShip,
+    wonderStageCost,
     specHarbors: {
       lumber: view.self.ownedHarbors.includes('lumber'),
       brick: view.self.ownedHarbors.includes('brick'),
@@ -476,6 +572,8 @@ function scoreHand(
     canBuildCity,
     canBuyDev,
     canBuildRoad,
+    canBuildShip,
+    wonderStageCost,
     specHarbors,
   } = caps;
 
@@ -489,6 +587,14 @@ function scoreHand(
     const excess = Math.max(0, count - cap);
     const baseWeight = r === 'ore' || r === 'grain' ? 1.15 : 1.0;
     score += core * baseWeight + excess * (hasSpecHarbor ? 0.75 : 0.45);
+  }
+
+  // Owned Wonder stage progress bonus (S8)
+  if (wonderStageCost) {
+    const def = deficitFor(resources, wonderStageCost);
+    if (def === 0) score += 16.5;
+    else if (def === 1) score += 6.5;
+    else if (def === 2) score += 2.8;
   }
 
   // Goal progress bonuses
@@ -519,6 +625,18 @@ function scoreHand(
     else if (def === 1) score += 1.3 * roadPriority;
   }
 
+  if (canBuildShip) {
+    const def = deficitFor(resources, BUILDING_COSTS.ship);
+    const sid = view.board.scenarioId;
+    const shipHighPriority =
+      sid === 'fog_islands' ||
+      sid === 'forgotten_tribe' ||
+      sid === 'cloth_for_catan' ||
+      sid === 'pirate_islands';
+    if (def === 0) score += shipHighPriority ? 6.2 : 4.5;
+    else if (def === 1) score += shipHighPriority ? 2.1 : 1.5;
+  }
+
   if (canBuyDev) {
     const def = deficitFor(resources, BUILDING_COSTS.dev_card);
     const armyBonus =
@@ -527,9 +645,10 @@ function scoreHand(
     else if (def === 1) score += 1.7 * armyBonus;
   }
 
-  // 7-roll discard risk penalty
+  // 7-roll discard risk penalty (slightly steeper with 5–6 players)
   if (total > 7) {
-    score -= (total - 7) * 1.45;
+    const discardPenalty = 1.45 + Math.max(0, view.opponents.length - 2) * 0.22;
+    score -= (total - 7) * discardPenalty;
   }
 
   return score;
@@ -538,18 +657,25 @@ function scoreHand(
 function getNeededResources(view: PublicGameView): Set<ResourceType> {
   const needed = new Set<ResourceType>();
   const res = view.self.resources;
+  const caps = computeHandBoardCaps(view);
 
   const goals: ResourceBundle[] = [];
-  if (view.self.remainingPieces.city > 0 && hasSettlementOnBoard(view)) {
+  if (caps.wonderStageCost) {
+    goals.push(caps.wonderStageCost);
+  }
+  if (caps.canBuildCity) {
     goals.push(BUILDING_COSTS.city);
   }
-  if (view.self.remainingPieces.settlement > 0 && canReachOpenSettlementInOneOrTwoRoads(view)) {
+  if (view.self.remainingPieces.settlement > 0 && caps.canExpandSettlement) {
     goals.push(BUILDING_COSTS.settlement);
   }
-  if (view.self.remainingPieces.road > 0 && getValidRoadEdges(view, null).length > 0) {
+  if (caps.canBuildRoad) {
     goals.push(BUILDING_COSTS.road);
   }
-  if (view.devDeckCount > 0) {
+  if (caps.canBuildShip) {
+    goals.push(BUILDING_COSTS.ship);
+  }
+  if (caps.canBuyDev) {
     goals.push(BUILDING_COSTS.dev_card);
   }
 
@@ -572,16 +698,18 @@ function scoreVertexExpansion(
 
   let pipSum = 0;
   let weightedPips = 0;
+  let goldBonus = 0;
   const newResources = new Set<ResourceType>();
 
   for (const hid of vertex.hexIds) {
     const h = view.board.hexes[hid];
-    if (
-      h.terrain === 'desert' ||
-      h.terrain === 'sea' ||
-      h.terrain === 'fog' ||
-      h.terrain === 'gold'
-    ) {
+    if (h.terrain === 'desert' || h.terrain === 'sea' || h.terrain === 'fog' || h.noProduction) {
+      continue;
+    }
+    if (h.terrain === 'gold') {
+      pipSum += h.pips;
+      weightedPips += h.pips * (difficulty === 'easy' ? 1.25 : 1.65);
+      goldBonus += difficulty === 'easy' ? 1.0 : 3.2;
       continue;
     }
     pipSum += h.pips;
@@ -601,7 +729,7 @@ function scoreVertexExpansion(
     weightedPips += h.pips * scarcityMult;
   }
 
-  let score = difficulty === 'easy' ? pipSum * 1.4 : weightedPips * 2.8;
+  let score = (difficulty === 'easy' ? pipSum * 1.4 : weightedPips * 2.8) + goldBonus;
 
   // Resource diversity bonus
   let newlyCoveredCount = 0;
@@ -728,11 +856,13 @@ function choosePreRollAction(
   if (hasPlayableKnight) {
     // Check immediate Largest Army victory
     const nextKnights = view.self.playedKnights + 1;
+    const vpTarget = getVpToWin(view);
     const takesArmy =
+      view.largestArmyEnabled !== false &&
       view.largestArmyHolder !== view.viewerId &&
       nextKnights >= 3 &&
       nextKnights > view.largestArmySize;
-    if (takesArmy && (getSelfTotalVP(view) + 2 >= VP_TO_WIN || difficulty !== 'easy')) {
+    if (takesArmy && (getSelfTotalVP(view) + 2 >= vpTarget || difficulty !== 'easy')) {
       return { type: 'PLAY_DEV_CARD', card: 'knight' };
     }
 
@@ -744,11 +874,14 @@ function choosePreRollAction(
       if (v.building?.playerId !== view.viewerId) continue;
       for (const hid of v.hexIds) {
         const h = view.board.hexes[hid];
-        if (h.terrain === 'desert') continue;
-        if (h.pips > maxOwnPips) maxOwnPips = h.pips;
+        if (h.terrain === 'desert' || h.terrain === 'sea' || h.terrain === 'fog' || h.noProduction) {
+          continue;
+        }
+        const effectivePips = h.terrain === 'gold' ? h.pips * 1.5 : h.pips;
+        if (effectivePips > maxOwnPips) maxOwnPips = effectivePips;
         if (hid === view.robberHexId) {
           robberBlocksOwn = true;
-          robberHexPips = h.pips;
+          robberHexPips = effectivePips;
         }
       }
     }
@@ -816,13 +949,16 @@ function chooseMoveRobberAction(
   const oppById = new Map(view.opponents.map((o) => [o.id, o]));
   const beliefs = difficulty === 'easy' ? null : estimateOpponentResources(view);
   const needed = getNeededResources(view);
+  const vpTarget = getVpToWin(view);
 
   let bestHexId = -1;
   let bestScore = -Infinity;
 
   for (const hex of view.board.hexes) {
     if (hex.id === view.robberHexId) continue;
+    if (hex.terrain === 'sea' || hex.terrain === 'fog') continue;
 
+    const goldMult = hex.terrain === 'gold' ? 1.55 : 1.0;
     let touchesSelf = false;
     let oppImpact = 0;
     let hasStealableVictim = false;
@@ -842,7 +978,7 @@ function chooseMoveRobberAction(
 
       const mult = b.kind === 'city' ? 2 : 1;
       const vpMult = difficulty === 'easy' ? 1.0 : 1.0 + opp.visibleVP * 0.45;
-      oppImpact += hex.pips * mult * vpMult;
+      oppImpact += hex.pips * mult * vpMult * goldMult;
 
       if (!seenOpps.has(opp.id)) {
         seenOpps.add(opp.id);
@@ -857,8 +993,11 @@ function chooseMoveRobberAction(
             }
           }
         }
-        if (difficulty !== 'easy' && opp.visibleVP >= 7) {
-          leaderBonus += (opp.visibleVP - 5) * 4.0;
+        if (difficulty !== 'easy' && opp.visibleVP >= vpTarget - 3) {
+          leaderBonus += (opp.visibleVP - (vpTarget - 5)) * 4.0;
+          if (opp.id === view.secondaryPlayerIndex) {
+            leaderBonus += 3.5;
+          }
         }
       }
     }
@@ -958,15 +1097,18 @@ function scoreRoadEdge(
   const roadsPlacedCount = 15 - view.self.remainingPieces.road;
   let newLen = roadsPlacedCount;
 
-  // Only run full DFS longest-road check once player has >= 3 roads placed
-  if (roadsPlacedCount >= 3) {
+  // Only run full DFS longest-road check when the award is enabled and player has >= 3 roads/ships
+  const longestRoadEnabled = view.longestRoadEnabled !== false;
+  const shipsPlacedCount =
+    view.boardMode === 'seafarers' ? 15 - (view.self.remainingPieces.ship ?? 15) : 0;
+  if (longestRoadEnabled && roadsPlacedCount + shipsPlacedCount >= 3) {
     const curLen =
       myCurRoadLen ??
       (view.longestRoadHolder === view.viewerId
         ? view.longestRoadLength
-        : computeBoardLongestRoad(view.board, view.viewerId));
+        : computeBoardLongestRoad(view.board, view.viewerId, true));
     edge.roadPlayerId = view.viewerId;
-    newLen = computeBoardLongestRoad(view.board, view.viewerId);
+    newLen = computeBoardLongestRoad(view.board, view.viewerId, true);
     edge.roadPlayerId = null;
 
     if (newLen > curLen) {
@@ -997,9 +1139,12 @@ function chooseBestCityVertex(view: PublicGameView): number | null {
     let score = 0;
     for (const hid of v.hexIds) {
       const h = view.board.hexes[hid];
-      if (h.terrain === 'desert') continue;
+      if (h.terrain === 'desert' || h.terrain === 'sea' || h.terrain === 'fog' || h.noProduction) {
+        continue;
+      }
       const mult = hid === view.robberHexId ? 0.6 : 1.0;
-      const weight = h.terrain === 'ore' || h.terrain === 'grain' ? 1.15 : 1.0;
+      const weight =
+        h.terrain === 'gold' ? 1.65 : h.terrain === 'ore' || h.terrain === 'grain' ? 1.15 : 1.0;
       score += h.pips * weight * mult;
     }
     if (score > bestScore) {
@@ -1038,6 +1183,8 @@ function chooseMainAction(
   const res = view.self.resources;
   const totalCards = getTotalResourceCount(res);
   const currentVP = getSelfTotalVP(view);
+  const vpTarget = getVpToWin(view);
+  const longestRoadEnabled = view.longestRoadEnabled !== false;
 
   const canCity =
     view.self.remainingPieces.city > 0 && canAfford(res, BUILDING_COSTS.city);
@@ -1061,18 +1208,21 @@ function chooseMainAction(
 
   if (legalRoadEdges.length > 0) {
     const roadsPlacedCount = 15 - view.self.remainingPieces.road;
+    const shipsPlacedCount =
+      view.boardMode === 'seafarers' ? 15 - (view.self.remainingPieces.ship ?? 15) : 0;
     const myCurLen =
-      roadsPlacedCount >= 3
+      longestRoadEnabled && roadsPlacedCount + shipsPlacedCount >= 3
         ? view.longestRoadHolder === view.viewerId
           ? view.longestRoadLength
-          : computeBoardLongestRoad(view.board, view.viewerId)
+          : computeBoardLongestRoad(view.board, view.viewerId, true)
         : roadsPlacedCount;
 
     for (const eid of legalRoadEdges) {
       const info = scoreRoadEdge(view, eid, difficulty, myCurLen);
       // Check if this road wins Longest Road AND wins the game immediately
       if (
-        currentVP + 2 >= VP_TO_WIN &&
+        longestRoadEnabled &&
+        currentVP + 2 >= vpTarget &&
         view.longestRoadHolder !== view.viewerId &&
         info.newRoadLen >= 5 &&
         info.newRoadLen > view.longestRoadLength
@@ -1089,7 +1239,7 @@ function chooseMainAction(
   }
 
   // 1. Immediate win check
-  if (currentVP + 1 >= VP_TO_WIN) {
+  if (currentVP + 1 >= vpTarget) {
     if (bestCityVid !== null) return { type: 'BUILD_CITY', vertexId: bestCityVid };
     if (bestSettlementVid !== null) {
       return { type: 'BUILD_SETTLEMENT', vertexId: bestSettlementVid };
@@ -1128,10 +1278,11 @@ function chooseMainAction(
   if (playableCards.has('knight')) {
     const nextKnights = view.self.playedKnights + 1;
     const takesArmy =
+      view.largestArmyEnabled !== false &&
       view.largestArmyHolder !== view.viewerId &&
       nextKnights >= 3 &&
       nextKnights > view.largestArmySize;
-    if (takesArmy && (currentVP + 2 >= VP_TO_WIN || difficulty !== 'easy')) {
+    if (takesArmy && (currentVP + 2 >= vpTarget || difficulty !== 'easy')) {
       return { type: 'PLAY_DEV_CARD', card: 'knight' };
     }
     const robberBlocksOwn = view.board.vertices.some(
@@ -1277,7 +1428,10 @@ function chooseMainAction(
     const shouldBuyDev =
       !closeToCity ||
       totalCards >= 7 ||
-      (difficulty === 'hard' && view.self.playedKnights >= 1 && view.largestArmyHolder !== view.viewerId);
+      (view.largestArmyEnabled !== false &&
+        difficulty === 'hard' &&
+        view.self.playedKnights >= 1 &&
+        view.largestArmyHolder !== view.viewerId);
 
     if (shouldBuyDev) {
       return { type: 'BUY_DEV_CARD' };
@@ -1412,8 +1566,8 @@ export function evaluateTradeOffer(
 
   const proposer = view.opponents.find((o) => o.id === proposerId);
 
-  // Hard mode leader denial: never help a player at >= 8 visible VP
-  if (difficulty === 'hard' && proposer && proposer.visibleVP >= 8) {
+  // Hard mode leader denial: never help a player within 2 VP of winning
+  if (difficulty === 'hard' && proposer && proposer.visibleVP >= getVpToWin(view) - 2) {
     return { kind: 'REJECT' };
   }
 

@@ -305,3 +305,101 @@ export function computeFogRevealMotion(progress: number, isLand: boolean): FogRe
     goldHaloScale,
   };
 }
+
+export const WONDER_CLAIM_DURATION_MS = 900;
+export const WONDER_STAGE_DURATION_MS = 1150;
+export const WONDER_BUILD_TTL_MS = 1450;
+
+export interface WonderStageMotion {
+  yOffset: number;
+  scaleXZ: number;
+  scaleY: number;
+  ringScale: number;
+  ringOpacity: number;
+  moteRiseY: number;
+  moteOpacity: number;
+  haloScale: number;
+  haloOpacity: number;
+}
+
+export function computeWonderStageMotion(
+  progress: number,
+  isFinalStage: boolean,
+): WonderStageMotion {
+  const p = Math.min(1, Math.max(0, progress));
+
+  // Damped spring rise for newly constructed masonry stage (settles cleanly to exact 0 / 1 at p = 1)
+  let yOffset = 0;
+  let scaleXZ = 1;
+  let scaleY = 1;
+  if (p < 1) {
+    const riseT = Math.min(1, p / 0.72);
+    const spring = 1 - Math.exp(-7.5 * riseT) * Math.cos(8.5 * riseT);
+    const settleFade = 1 - smoothstep01(Math.max(0, (p - 0.72) / 0.28));
+    yOffset = -0.22 * (1 - spring) * (p < 0.72 ? 1 : settleFade);
+    const easeOut = 1 - Math.pow(1 - riseT, 3);
+    scaleXZ = 0.78 + 0.22 * easeOut;
+    scaleY = 0.35 + 0.65 * Math.min(1.06, spring * 0.96 + 0.04 * easeOut);
+    if (p >= 0.72) {
+      scaleY = 1 + (scaleY - 1) * settleFade;
+    }
+  }
+
+  // Expanding golden dust/sparkle ring
+  const ringT = Math.min(1, p / 0.85);
+  const ringEase = 1 - Math.pow(1 - ringT, 2.2);
+  const ringScale = 0.55 + ringEase * 1.15;
+  const ringOpacity = p < 1 ? Math.sin(ringT * Math.PI) * 0.78 : 0;
+
+  // Rising golden sparkle motes
+  const moteT = Math.min(1, Math.max(0, (p - 0.06) / 0.94));
+  const moteRiseY = (1 - Math.pow(1 - moteT, 2)) * 0.68;
+  const moteOpacity = p < 1 ? Math.sin(moteT * Math.PI) * 0.92 : 0;
+
+  // Final stage (4/4) celebratory golden light column
+  const haloT = isFinalStage ? Math.min(1, p) : 0;
+  const haloScale = isFinalStage ? 0.88 + haloT * 0.42 : 1;
+  const haloOpacity = isFinalStage && p < 1 ? Math.sin(haloT * Math.PI) * 0.52 : 0;
+
+  return {
+    yOffset,
+    scaleXZ,
+    scaleY,
+    ringScale,
+    ringOpacity,
+    moteRiseY,
+    moteOpacity,
+    haloScale,
+    haloOpacity,
+  };
+}
+
+export interface WonderIdleMotion {
+  pennantYaw: number;
+  pennantRoll: number;
+  flameScaleY: number;
+  flameScaleXZ: number;
+  beaconScale: number;
+  beaconGlow: number;
+}
+
+export function computeWonderIdleMotion(seed: number, timeSec: number): WonderIdleMotion {
+  const phase = seed * 1.63;
+  const pennantYaw = Math.sin(timeSec * 2.4 + phase) * 0.075;
+  const pennantRoll = Math.sin(timeSec * 3.1 + phase * 1.3) * 0.045;
+  const flicker =
+    0.5 + 0.32 * Math.sin(timeSec * 7.8 + phase) + 0.18 * Math.sin(timeSec * 12.4 + phase * 2.1);
+  const flameScaleY = 0.88 + flicker * 0.24;
+  const flameScaleXZ = 0.94 + (1 - flicker) * 0.12;
+  const pulse = 0.5 + 0.5 * Math.sin(timeSec * 2.8 + phase);
+  const beaconScale = 0.96 + pulse * 0.09;
+  const beaconGlow = 0.65 + pulse * 0.35;
+  return {
+    pennantYaw,
+    pennantRoll,
+    flameScaleY,
+    flameScaleXZ,
+    beaconScale,
+    beaconGlow,
+  };
+}

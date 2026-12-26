@@ -5,6 +5,8 @@ import {
   computeHarborBoatMotion,
   computeSheepPose,
   computeWindmillAngle,
+  computeWonderIdleMotion,
+  computeWonderStageMotion,
   getPastureSurfaceY,
 } from '../boardAnimationMath.ts';
 
@@ -126,5 +128,46 @@ describe('boardAnimationMath', () => {
     expect(seaEnd.hexY).toBe(0);
     expect(seaStart.cloudOpacity).toBeCloseTo(1, 5);
     expect(seaEnd.cloudOpacity).toBeCloseTo(0, 5);
+  });
+
+  it('computes damped spring rise, sparkle burst, and final halo for Wonder stages', () => {
+    const start = computeWonderStageMotion(0, false);
+    expect(start.yOffset).toBeCloseTo(-0.22, 5);
+    expect(start.scaleXZ).toBeCloseTo(0.78, 5);
+    expect(start.haloOpacity).toBe(0);
+
+    const mid = computeWonderStageMotion(0.45, false);
+    expect(mid.yOffset).toBeGreaterThan(-0.22);
+    expect(mid.ringOpacity).toBeGreaterThan(0);
+    expect(mid.moteOpacity).toBeGreaterThan(0);
+    expect(mid.haloOpacity).toBe(0);
+
+    const end = computeWonderStageMotion(1, false);
+    expect(end.yOffset).toBe(0);
+    expect(end.scaleXZ).toBe(1);
+    expect(end.scaleY).toBe(1);
+    expect(end.ringOpacity).toBe(0);
+    expect(end.moteOpacity).toBe(0);
+
+    const finalMid = computeWonderStageMotion(0.5, true);
+    expect(finalMid.haloOpacity).toBeGreaterThan(0);
+    expect(finalMid.haloScale).toBeGreaterThan(0.88);
+    expect(computeWonderStageMotion(1, true).haloOpacity).toBe(0);
+  });
+
+  it('keeps Wonder idle pennant, flame, and beacon motions finite and bounded', () => {
+    for (let seed = 0; seed < 6; seed++) {
+      for (let i = 0; i < 40; i++) {
+        const m = computeWonderIdleMotion(seed, i * 0.2);
+        expect(Math.abs(m.pennantYaw)).toBeLessThanOrEqual(0.08);
+        expect(Math.abs(m.pennantRoll)).toBeLessThanOrEqual(0.05);
+        expect(m.flameScaleY).toBeGreaterThanOrEqual(0.85);
+        expect(m.flameScaleY).toBeLessThanOrEqual(1.15);
+        expect(m.beaconScale).toBeGreaterThanOrEqual(0.95);
+        expect(m.beaconScale).toBeLessThanOrEqual(1.06);
+        expect(m.beaconGlow).toBeGreaterThanOrEqual(0.6);
+        expect(m.beaconGlow).toBeLessThanOrEqual(1.01);
+      }
+    }
   });
 });

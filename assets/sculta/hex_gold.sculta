@@ -1,53 +1,222 @@
-# Pointy-top Gold River diorama hex (clearance contract: r in [0.305, 0.765] above z = 0.165)
-gold_base = cyl(0.985, 0.16, segs=6, z0=0) | rot(0, 0, 30) | bevel(top_rim, 0.015, segs=1)
-  | mat("gold_meadow", color=(0.45, 0.67, 0.30), metallic=0.0, roughness=0.82)
+# Hex Tile: Gold River (Dorfromantik rocky cliff cave source with embedded gold veins,
+# layered river & foam, wooden sluice trough, stacked gold bullion ingots, multi-tier pines)
+# Pointy-top base R = 0.985, top plate z = 0.160
+# Strict prop clearance: 0.32 <= r <= 0.74 for all z > 0.165 (contract: [0.305, 0.765])
 
-_riv_pts = [
-  (-0.62, 0.32, 0.156),
-  (-0.46, 0.38, 0.156),
-  (-0.22, 0.46, 0.156),
-  (0.10, 0.48, 0.156),
-  (0.36, 0.36, 0.156),
-  (0.52, 0.10, 0.156),
-  (0.52, -0.22, 0.156),
-  (0.42, -0.46, 0.156),
-]
-gold_river = tube(_riv_pts, r=0.115) | scale(1, 1, 0.06) | move(0, 0, 0.152)
-  | mat("river_water", color=(0.18, 0.68, 0.80), metallic=0.05, roughness=0.20)
+base_skirt = cyl(0.985, 0.125, segs=6, z0=0)
+  | rot(0, 0, 30)
+  | bevel(top_rim, 0.012, segs=1)
+  | mat("gold_skirt", color=(0.35, 0.28, 0.21), roughness=0.90)
 
-def boulder(px, py, sx, sy, sz, a) = icosphere(0.12, subdiv=1) | scale(sx, sy, sz) | rot(0, 0, a) | move(px, py, 0.15)
-_rocks = [
-  boulder(-0.56, 0.10, 1.15, 0.90, 1.65, 20),
-  boulder(-0.48, 0.30, 1.05, 0.85, 2.05, -15),
-  boulder(-0.34, 0.46, 0.95, 0.80, 1.50, 45),
-  boulder(0.48, -0.20, 0.95, 0.85, 1.25, 30),
-  boulder(0.38, 0.44, 0.85, 0.78, 1.10, -25),
-]
-gold_cliffs = union(_rocks)
-  | mat("gold_rock", color=(0.48, 0.50, 0.52), metallic=0.05, roughness=0.80)
+base_top = cyl(0.955, 0.045, segs=6, z0=0.115)
+  | rot(0, 0, 30)
+  | bevel(top_rim, 0.010, segs=1)
+  | mat("gold_meadow", color=(0.43, 0.63, 0.30), roughness=0.84)
 
-_nugs = [
-  icosphere(0.052, subdiv=1) | scale(1.2, 0.9, 0.8) | move(0.02, 0.50, 0.175),
-  icosphere(0.044, subdiv=1) | scale(0.9, 1.2, 0.7) | move(0.15, 0.46, 0.175),
-  icosphere(0.055, subdiv=1) | scale(1.1, 1.0, 0.85) | move(0.48, 0.12, 0.178),
-  icosphere(0.042, subdiv=1) | scale(1.0, 1.1, 0.75) | move(0.46, 0.25, 0.174),
-  icosphere(0.048, subdiv=1) | scale(1.15, 0.85, 0.8) | move(-0.22, -0.48, 0.175),
-  icosphere(0.040, subdiv=1) | scale(1.0, 1.0, 0.75) | move(-0.34, -0.40, 0.174),
-  icosphere(0.046, subdiv=1) | scale(1.1, 0.95, 0.8) | move(0.28, -0.46, 0.176),
-]
-gold_nuggets = union(_nugs)
-  | mat("gold_nuggets", color=(0.94, 0.76, 0.20), metallic=0.88, roughness=0.22)
+# Soft mossy pads under the pine arc (NE/E)
+moss_pads = [
+  cyl(0.155, 0.018, segs=12, z0=0.146) | bevel(top_rim, 0.006) | move(0.30, 0.44, 0),
+  cyl(0.145, 0.016, segs=12, z0=0.146) | bevel(top_rim, 0.006) | move(0.50, 0.18, 0),
+  cyl(0.135, 0.016, segs=12, z0=0.146) | bevel(top_rim, 0.006) | move(0.06, 0.52, 0),
+] | mat("gold_moss", color=(0.34, 0.54, 0.28), roughness=0.88)
 
-def pine(px, py, s) = cone(0.11 * s, 0.0, 0.26 * s, segs=7, z0=0.19) | move(px, py, 0)
-_pines = [
-  pine(-0.46, -0.24, 1.05),
-  pine(-0.56, -0.10, 0.82),
-  pine(-0.14, -0.56, 0.92),
-  pine(0.14, -0.54, 1.02),
-  pine(0.56, 0.02, 0.86),
+# ---------------------------------------------------------------------------
+# 1. Layered Gold River emerging directly from the NW cave mouth -> W -> S -> SE
+# ---------------------------------------------------------------------------
+_bank_poly = [
+  (-0.30, 0.25), (-0.34, 0.05), (-0.32, -0.15), (-0.19, -0.31), (0.00, -0.38), (0.21, -0.32), (0.36, -0.17), (0.49, -0.14),
+  (0.60, -0.25), (0.50, -0.43), (0.32, -0.57), (0.00, -0.66), (-0.39, -0.54), (-0.59, -0.25), (-0.61, 0.05), (-0.54, 0.31)
 ]
-_trunks = [cyl(0.022, 0.08, segs=6, z0=0.14, at=(px, py, 0)) for (px, py) in [(-0.46,-0.24),(-0.56,-0.10),(-0.14,-0.56),(0.14,-0.54),(0.56,0.02)]]
-gold_pines = union(_pines)
-  | mat("gold_pine", color=(0.18, 0.44, 0.25), metallic=0.0, roughness=0.78)
-gold_trunks = union(_trunks)
-  | mat("gold_trunk", color=(0.38, 0.24, 0.14), metallic=0.0, roughness=0.86)
+river_bank = extrude2d(_bank_poly, 0.145, 0.163)
+  | mat("gold_river_bank", color=(0.80, 0.69, 0.46), roughness=0.88)
+
+_water_poly = [
+  (-0.35, 0.24), (-0.40, 0.04), (-0.38, -0.17), (-0.23, -0.35), (0.00, -0.43), (0.24, -0.36), (0.38, -0.21), (0.48, -0.20),
+  (0.55, -0.27), (0.45, -0.41), (0.28, -0.53), (0.00, -0.61), (-0.34, -0.50), (-0.53, -0.23), (-0.55, 0.04), (-0.49, 0.28)
+]
+river_water = extrude2d(_water_poly, 0.152, 0.172)
+  | mat("gold_river_water", color=(0.14, 0.56, 0.72), metallic=0.06, roughness=0.18)
+
+# Deeper mid-stream channel ribbon for visual depth
+_deep_poly = [
+  (-0.39, 0.22), (-0.44, 0.04), (-0.42, -0.18), (-0.26, -0.39), (0.00, -0.48), (0.26, -0.40), (0.42, -0.23),
+  (0.49, -0.27), (0.31, -0.46), (0.00, -0.54), (-0.30, -0.44), (-0.48, -0.21), (-0.50, 0.04), (-0.44, 0.25)
+]
+river_deep = extrude2d(_deep_poly, 0.156, 0.175)
+  | mat("gold_river_deep", color=(0.09, 0.40, 0.58), metallic=0.08, roughness=0.14)
+
+# Crisp whitewater foam riffles at cave outflow and mid-stream step
+_foam_strips = [
+  extrude2d([(-0.47, 0.18), (-0.39, 0.16), (-0.40, 0.12), (-0.49, 0.14)], 0.158, 0.179),
+  extrude2d([(-0.51, 0.09), (-0.43, 0.08), (-0.44, 0.04), (-0.52, 0.05)], 0.158, 0.179),
+  extrude2d([(-0.43, -0.22), (-0.36, -0.27), (-0.38, -0.31), (-0.46, -0.26)], 0.158, 0.178),
+  extrude2d([(-0.10, -0.47), (0.02, -0.48), (0.02, -0.51), (-0.11, -0.50)], 0.158, 0.178),
+  extrude2d([(0.05, -0.51), (0.14, -0.49), (0.13, -0.52), (0.04, -0.54)], 0.158, 0.178),
+  extrude2d([(0.40, -0.30), (0.47, -0.27), (0.46, -0.31), (0.39, -0.33)], 0.158, 0.178),
+]
+river_foam = union(_foam_strips)
+  | mat("gold_river_foam", color=(0.90, 0.96, 0.98), roughness=0.45)
+
+# ---------------------------------------------------------------------------
+# 2. Faceted Slate Cliff Massif & Gold-Veined Cave Source at NW (-0.43, 0.30)
+# ---------------------------------------------------------------------------
+_cave_yaw = -12
+_cx = -0.43
+_cy = 0.30
+
+cliff_slate = [
+  # Main tall faceted peak behind the cave
+  cone(0.165, 0.012, 0.42, segs=6, z0=0.152) | rot(0, 0, 18) | move(-0.36, 0.46, 0),
+  # East cliff shoulder framing the valley
+  cone(0.140, 0.016, 0.31, segs=5, z0=0.152) | rot(0, 0, 34) | move(-0.14, 0.50, 0),
+  # West buttress wall beside the cave
+  cone(0.135, 0.018, 0.27, segs=5, z0=0.152) | rot(0, 0, 8) | move(-0.53, 0.24, 0),
+] | mat("gold_cliff_slate", color=(0.40, 0.43, 0.48), roughness=0.88)
+
+cliff_crag = [
+  # Cave roof boulder hood
+  cone(0.152, 0.072, 0.190, segs=6, z0=0.152) | rot(0, 0, _cave_yaw) | move(_cx, _cy, 0),
+  # Flanking rocky crags hugging the cliff massif
+  cone(0.118, 0.024, 0.17, segs=5, z0=0.152) | rot(0, 0, 42) | move(-0.24, 0.40, 0),
+  cone(0.095, 0.020, 0.125, segs=5, z0=0.152) | rot(0, 0, 15) | move(-0.57, 0.08, 0),
+  cone(0.072, 0.018, 0.090, segs=5, z0=0.152) | rot(0, 0, 28) | move(-0.33, 0.08, 0),
+  # Angular river bank stones (no round eggs)
+  cone(0.055, 0.014, 0.068, segs=5, z0=0.152) | rot(0, 0, 12) | move(-0.54, -0.18, 0),
+  cone(0.044, 0.012, 0.055, segs=5, z0=0.152) | rot(0, 0, 40) | move(-0.36, -0.32, 0),
+  cone(0.052, 0.014, 0.062, segs=5, z0=0.152) | rot(0, 0, 25) | move(0.18, -0.54, 0),
+  cone(0.050, 0.016, 0.065, segs=5, z0=0.152) | rot(0, 0, 50) | move(0.56, -0.22, 0),
+  cone(0.044, 0.012, 0.050, segs=5, z0=0.152) | rot(0, 0, 5) | move(0.51, -0.38, 0),
+] | mat("gold_cliff_crag", color=(0.31, 0.34, 0.39), roughness=0.90)
+
+# Dark recessed cave tunnel interior facing directly down the river outflow
+cave_dark = box(0.104, 0.090, 0.116, z0=0.155)
+  | move(0, -0.066, 0)
+  | rot(0, 0, _cave_yaw)
+  | move(_cx, _cy, 0)
+  | mat("gold_cave_dark", color=(0.06, 0.05, 0.07), roughness=0.96)
+
+# Timber cave portal arch framing the spring outflow (local-pivot rotations)
+cave_timber = [
+  box(0.024, 0.032, 0.125, z0=0.152) | move(-0.064, -0.088, 0),
+  box(0.024, 0.032, 0.125, z0=0.152) | move(0.064, -0.088, 0),
+  box(0.162, 0.036, 0.026, z0=0.272) | move(0, -0.088, 0),
+  box(0.014, 0.022, 0.044) | rot(0, 38, 0) | move(-0.048, -0.088, 0.256),
+  box(0.014, 0.022, 0.044) | rot(0, -38, 0) | move(0.048, -0.088, 0.256),
+] | rot(0, 0, _cave_yaw) | move(_cx, _cy, 0) | mat("gold_timber", color=(0.45, 0.28, 0.15), roughness=0.86)
+
+# Warm glowing miner's lantern mounted cleanly on the front of the right timber post
+cave_lantern = sphere(0.015, segs=8, rings=6)
+  | move(0.066, -0.106, 0.228)
+  | rot(0, 0, _cave_yaw)
+  | move(_cx, _cy, 0)
+  | mat("gold_lantern", color=(1.0, 0.80, 0.30), emissive=(1.0, 0.72, 0.22), emissive_strength=1.6, roughness=0.28)
+
+# ---------------------------------------------------------------------------
+# 3. Embedded Gold Veins strictly anchored INSIDE the cliff cones (local pivot)
+# ---------------------------------------------------------------------------
+gold_veins = [
+  # Rich diagonal gold veins slicing flush through the main tall peak (-0.36, 0.46)
+  box(0.022, 0.150, 0.016) | rot(0, 26, -20) | move(-0.36, 0.42, 0.275),
+  box(0.018, 0.120, 0.014) | rot(0, -28, 16) | move(-0.35, 0.43, 0.355),
+  box(0.016, 0.095, 0.012) | rot(0, 22, 24) | move(-0.37, 0.44, 0.425),
+  # Gold vein inlaid cleanly through east shoulder peak (-0.14, 0.50)
+  box(0.020, 0.145, 0.015) | rot(0, 26, 16) | move(-0.14, 0.45, 0.245),
+  box(0.016, 0.115, 0.013) | rot(0, -22, -18) | move(-0.14, 0.46, 0.315),
+  # Gold vein inlaid cleanly through west buttress (-0.53, 0.24)
+  box(0.018, 0.130, 0.014) | rot(0, 22, -16) | move(-0.52, 0.20, 0.235),
+  # Prominent glowing gold veins embedded across the cave hood stone above the timber arch
+  box(0.112, 0.110, 0.016) | rot(0, -14, 0) | move(0.0, -0.025, 0.305) | rot(0, 0, _cave_yaw) | move(_cx, _cy, 0),
+  box(0.078, 0.090, 0.014) | rot(0, 20, 0) | move(0.01, -0.018, 0.328) | rot(0, 0, _cave_yaw) | move(_cx, _cy, 0),
+  # Crisp diagonal vein inside lower flanking crag (-0.24, 0.40)
+  box(0.090, 0.090, 0.014) | rot(0, 20, 24) | move(-0.24, 0.37, 0.225),
+  # Small angular vein cutting across the stone beside river bank (-0.57, 0.08)
+  box(0.078, 0.068, 0.012) | rot(0, -24, 15) | move(-0.56, 0.06, 0.205),
+  # Sharp angular gold crystal outcrops seated cleanly at cave base & gravel shore
+  cone(0.022, 0.002, 0.048, segs=4) | rot(14, 10, 20) | move(-0.33, 0.13, 0.176),
+  cone(0.018, 0.002, 0.040, segs=4) | rot(-12, 16, 48) | move(-0.54, 0.02, 0.174),
+  cone(0.016, 0.002, 0.036, segs=4) | rot(10, -14, 12) | move(-0.26, -0.34, 0.172),
+  # Flat alluvial gold flakes resting flush on the sunlit sandy gravel bank
+  box(0.030, 0.020, 0.010, z0=0.160) | rot(0, 0, 22) | move(-0.08, -0.41, 0),
+  box(0.024, 0.018, 0.010, z0=0.160) | rot(0, 0, -35) | move(0.14, -0.38, 0),
+  box(0.026, 0.018, 0.010, z0=0.160) | rot(0, 0, 12) | move(-0.48, -0.14, 0),
+] | mat("gold_vein", color=(0.98, 0.78, 0.18), metallic=0.92, roughness=0.20)
+
+# ---------------------------------------------------------------------------
+# 4. Prospector's Timber Deck, Stacked Gold Bullion Ingots & Sluice Trough
+# ---------------------------------------------------------------------------
+_dx = 0.45
+_dy = -0.02
+_dyaw = -20
+
+# Sturdy wooden platform resting on the sunny east/south-east bank
+deck_planks = [
+  box(0.21, 0.155, 0.018, z0=0.156) | bevel(top_rim, 0.004, segs=1),
+  box(0.020, 0.020, 0.028, z0=0.148) | move(-0.086, -0.058, 0),
+  box(0.020, 0.020, 0.028, z0=0.148) | move(0.086, -0.058, 0),
+  box(0.020, 0.020, 0.028, z0=0.148) | move(-0.086, 0.058, 0),
+  box(0.020, 0.020, 0.028, z0=0.148) | move(0.086, 0.058, 0),
+] | rot(0, 0, _dyaw) | move(_dx, _dy, 0) | mat("gold_deck_wood", color=(0.54, 0.36, 0.20), roughness=0.84)
+
+# Authentic beveled trapezoidal gold bullion bar macro (using loft)
+def ingot(px, py, pz, yaw=0) = loft([
+  (0.000, [(-0.025, -0.046), (0.025, -0.046), (0.025, 0.046), (-0.025, 0.046)]),
+  (0.030, [(-0.017, -0.036), (0.017, -0.036), (0.017, 0.036), (-0.017, 0.036)]),
+]) | rot(0, 0, yaw) | move(px, py, pz)
+
+gold_ingots = [
+  # Clean crisp pyramid of 3 stacked gold bullion bars on left of deck
+  ingot(-0.058, 0.008, 0.173, 0),
+  ingot(0.002, 0.008, 0.173, 0),
+  ingot(-0.028, 0.008, 0.202, 0),
+  # 4th gleaming bullion bar laid cleanly beside the stack with visible gap
+  ingot(0.064, -0.004, 0.173, 14),
+] | rot(0, 0, _dyaw) | move(_dx, _dy, 0) | mat("gold_ingot", color=(1.00, 0.82, 0.22), metallic=0.94, roughness=0.16)
+
+# Wooden gold-panning sluice trough dipping into the sunlit front-right river edge
+_sx = 0.27
+_sy = -0.34
+_syaw = -52
+sluice_wood = [
+  box(0.068, 0.18, 0.012, z0=0.168),
+  box(0.012, 0.18, 0.032, z0=0.168) | move(-0.028, 0, 0),
+  box(0.012, 0.18, 0.032, z0=0.168) | move(0.028, 0, 0),
+  box(0.048, 0.010, 0.012, z0=0.178) | move(0, -0.052, 0),
+  box(0.048, 0.010, 0.012, z0=0.178) | move(0, -0.014, 0),
+  box(0.048, 0.010, 0.012, z0=0.178) | move(0, 0.024, 0),
+  box(0.048, 0.010, 0.012, z0=0.178) | move(0, 0.062, 0),
+] | rot(6, 0, _syaw) | move(_sx, _sy, 0) | mat("gold_sluice_wood", color=(0.50, 0.32, 0.17), roughness=0.85)
+
+# Thin shimmering gold strips trapped along the sluice riffles
+sluice_gold = [
+  box(0.036, 0.012, 0.008, z0=0.179) | move(0, -0.034, 0),
+  box(0.036, 0.012, 0.008, z0=0.179) | move(0, 0.004, 0),
+  box(0.036, 0.012, 0.008, z0=0.179) | move(0, 0.042, 0),
+] | rot(6, 0, _syaw) | move(_sx, _sy, 0) | mat("gold_dust", color=(0.99, 0.81, 0.20), metallic=0.92, roughness=0.18)
+
+# ---------------------------------------------------------------------------
+# 5. Stylized Multi-Tier Dorfromantik Pines on the NE/E grassy arc
+# ---------------------------------------------------------------------------
+def pine_trunk(x, y, h, r=0.024) = cyl(r, h, segs=7, z0=0.152) | move(x, y, 0)
+
+def pine_crown_3(x, y, z_base, r, h_tier, yaw=0) = [
+  cone(r, r * 0.18, h_tier, segs=7, z0=z_base) | rot(0, 0, yaw),
+  cone(r * 0.80, r * 0.14, h_tier * 0.92, segs=7, z0=z_base + h_tier * 0.58) | rot(0, 0, yaw + 22),
+  cone(r * 0.58, 0.006, h_tier * 0.88, segs=7, z0=z_base + h_tier * 1.15) | rot(0, 0, yaw + 45),
+] | move(x, y, 0)
+
+pine_trunks = [
+  pine_trunk(0.06, 0.53, 0.11, 0.024),
+  pine_trunk(0.28, 0.45, 0.12, 0.026),
+  pine_trunk(0.45, 0.31, 0.10, 0.022),
+  pine_trunk(0.51, 0.16, 0.11, 0.024),
+] | mat("gold_pine_bark", color=(0.39, 0.25, 0.16), roughness=0.88)
+
+pines_deep = [
+  pine_crown_3(0.28, 0.45, 0.22, 0.115, 0.13, 18),
+  pine_crown_3(0.51, 0.16, 0.21, 0.105, 0.12, 34),
+] | mat("gold_pine_deep", color=(0.18, 0.40, 0.25), roughness=0.82)
+
+pines_bright = [
+  pine_crown_3(0.06, 0.53, 0.21, 0.105, 0.12, 8),
+  pine_crown_3(0.45, 0.31, 0.20, 0.095, 0.11, 42),
+] | mat("gold_pine_bright", color=(0.27, 0.50, 0.31), roughness=0.80)

@@ -1,0 +1,112 @@
+# Wonder 3: Monument (Монумент) — 5-part staged harbor obelisk & lighthouse beacon
+# Z-up in Sculta -> Y-up in glTF. Footprint ~0.76x0.76, height ~0.92, resting on z0 = 0.
+
+# --- base: Harbor-stone quay plinth + 4 corner brass mooring bollards ---
+_q_low = box(0.76, 0.76, 0.034, z0=0) | bevel(vertical, 0.042, segs=2) | bevel(top_rim, 0.008, segs=1)
+base_stone = _q_low
+  | mat("wonder_stone_dark", color=(0.52, 0.48, 0.43), roughness=0.78)
+  | group("base")
+
+_q_top = box(0.68, 0.68, 0.024, z0=0.026) | bevel(vertical, 0.034, segs=2)
+base_marble = _q_top
+  | mat("wonder_marble", color=(0.93, 0.90, 0.84), roughness=0.42)
+  | group("base")
+
+_bollards = [
+  cyl(0.024, 0.056, segs=12, z0=0.028, at=(x, y, 0))
+  for (x, y) in [(-0.295, -0.295), (0.295, -0.295), (-0.295, 0.295), (0.295, 0.295)]
+]
+base_bollards = union(_bollards)
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("base")
+
+# --- stage_1: Two-tier stepped marble pedestal, 4 cardinal stairs & laurel plaques ---
+_p1 = box(0.46, 0.46, 0.070, z0=0.044) | bevel(vertical, 0.018, segs=1)
+_p2 = box(0.36, 0.36, 0.095, z0=0.106) | bevel(vertical, 0.014, segs=1)
+_p_cornice = box(0.40, 0.40, 0.028, z0=0.194) | bevel(top_rim, 0.006, segs=1)
+_stairs = [
+  box(0.145, 0.088, 0.036, at=(0, -0.258, 0.062)),
+  box(0.145, 0.088, 0.036, at=(0,  0.258, 0.062)),
+  box(0.088, 0.145, 0.036, at=(-0.258, 0, 0.062)),
+  box(0.088, 0.145, 0.036, at=( 0.258, 0, 0.062)),
+]
+stage1_pedestal = union([_p1, _p2, _p_cornice] + _stairs)
+  | mat("wonder_marble", color=(0.93, 0.90, 0.84), roughness=0.42)
+  | group("stage_1")
+
+stage1_plaques = union([
+  box(0.14, 0.024, 0.066, at=(0, -0.180, 0.150)),
+  box(0.14, 0.024, 0.066, at=(0,  0.180, 0.150)),
+  box(0.024, 0.14, 0.066, at=(-0.180, 0, 0.150)),
+  box(0.024, 0.14, 0.066, at=( 0.180, 0, 0.150)),
+])
+  | mat("player_primary", color=(0.95, 0.95, 0.95), roughness=0.44)
+  | group("stage_1")
+
+# --- stage_2: Lower tapered marble obelisk shaft + 4 flanking corner columns ---
+_ob_low = loft([
+  (0.214, [(-0.120, -0.120), (0.120, -0.120), (0.120, 0.120), (-0.120, 0.120)]),
+  (0.455, [(-0.095, -0.095), (0.095, -0.095), (0.095, 0.095), (-0.095, 0.095)]),
+], segs=8)
+_col_pts = [(-0.22, -0.22), (0.22, -0.22), (-0.22, 0.22), (0.22, 0.22)]
+_cols = [cyl(0.032, 0.245, segs=14, z0=0.044, at=(x, y, 0)) for (x, y) in _col_pts]
+_col_bases = [box(0.088, 0.088, 0.032, z0=0.044, at=(x, y, 0)) for (x, y) in _col_pts]
+stage2_marble = union([_ob_low] + _cols)
+  | mat("wonder_marble", color=(0.93, 0.90, 0.84), roughness=0.42)
+  | group("stage_2")
+
+stage2_trim = union(_col_bases + [box(0.088, 0.088, 0.028, z0=0.280, at=(x, y, 0)) for (x, y) in _col_pts])
+  | mat("player_trim", color=(0.82, 0.78, 0.72), roughness=0.58)
+  | group("stage_2")
+
+stage2_orbs = union([sphere(0.030, segs=14, at=(x, y, 0.326)) for (x, y) in _col_pts])
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("stage_2")
+
+# --- stage_3: Upper obelisk monolith, gilded inlay bands, cornice & heraldic shields ---
+_ob_hi = loft([
+  (0.448, [(-0.096, -0.096), (0.096, -0.096), (0.096, 0.096), (-0.096, 0.096)]),
+  (0.735, [(-0.068, -0.068), (0.068, -0.068), (0.068, 0.068), (-0.068, 0.068)]),
+], segs=8)
+_mid_collar = box(0.214, 0.214, 0.030, at=(0, 0, 0.456)) | bevel(vertical, 0.010, segs=1)
+_top_collar = box(0.156, 0.156, 0.026, at=(0, 0, 0.728)) | bevel(top_rim, 0.006, segs=1)
+stage3_marble = union([_ob_hi, _mid_collar, _top_collar])
+  | mat("wonder_marble", color=(0.93, 0.90, 0.84), roughness=0.42)
+  | group("stage_3")
+
+_inlay_x = loft([
+  (0.468, [(-0.098, -0.012), (0.098, -0.012), (0.098, 0.012), (-0.098, 0.012)]),
+  (0.718, [(-0.072, -0.010), (0.072, -0.010), (0.072, 0.010), (-0.072, 0.010)]),
+], segs=8)
+_inlay_y = loft([
+  (0.468, [(-0.012, -0.098), (0.012, -0.098), (0.012, 0.098), (-0.012, 0.098)]),
+  (0.718, [(-0.010, -0.072), (0.010, -0.072), (0.010, 0.072), (-0.010, 0.072)]),
+], segs=8)
+stage3_gold = union([_inlay_x, _inlay_y])
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("stage_3")
+
+stage3_shields = union([
+  box(0.095, 0.024, 0.125, at=(0, -0.098, 0.365)),
+  box(0.095, 0.024, 0.125, at=(0,  0.098, 0.365)),
+  box(0.024, 0.095, 0.125, at=(-0.098, 0, 0.365)),
+  box(0.024, 0.095, 0.125, at=( 0.098, 0, 0.365)),
+])
+  | mat("player_primary", color=(0.95, 0.95, 0.95), roughness=0.44)
+  | group("stage_3")
+
+# --- stage_4: Gilded pyramidion capstone, star finial & lighthouse beacon ---
+_pyr = loft([
+  (0.738, [(-0.074, -0.074), (0.074, -0.074), (0.074, 0.074), (-0.074, 0.074)]),
+  (0.868, [(-0.008, -0.008), (0.008, -0.008), (0.008, 0.008), (-0.008, 0.008)]),
+], segs=8)
+_finial_stem = cyl(0.012, 0.056, segs=10, z0=0.860, at=(0, 0, 0))
+stage4_gold = union([_pyr, _finial_stem])
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("stage_4")
+
+_beacon_ring = torus(0.092, 0.012, segs=24, rings=10) | move(0, 0, 0.752)
+_beacon_orb = sphere(0.036, segs=14, at=(0, 0, 0.916))
+stage4_beacon = union([_beacon_ring, _beacon_orb])
+  | mat("wonder_glow", color=(1.0, 0.78, 0.36), emissive=(1.0, 0.72, 0.25), roughness=0.25)
+  | group("stage_4/fx_beacon")

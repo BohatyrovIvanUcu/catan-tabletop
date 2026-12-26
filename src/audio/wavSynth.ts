@@ -112,6 +112,9 @@ export function renderCueSamples(id: SoundId): Float32Array {
     case 'victoryFanfare':
       lengthSec = 0.92;
       break;
+    case 'wonderClaim':
+      lengthSec = 0.68;
+      break;
     case 'wonderStage':
       lengthSec = 0.72;
       break;
@@ -201,7 +204,14 @@ export function renderCueSamples(id: SoundId): Float32Array {
       addTone(buf, 0, 0.28, 110, 34, 0.42, 'sine');
       break;
     }
+    case 'wonderClaim': {
+      addTone(buf, 0, 0.34, 293.66, 293.66, 0.24, 'triangle');
+      addTone(buf, 0.09, 0.44, 440, 440, 0.22, 'triangle');
+      addTone(buf, 0.18, 0.48, 587.33, 587.33, 0.16, 'sine');
+      break;
+    }
     case 'wonderStage': {
+      addNoiseBurst(buf, 0, 0.08, 'lowpass', 360, 0.9, 0.20, 953);
       const notes = [392, 493.88, 587.33, 783.99];
       notes.forEach((freq, idx) => {
         addTone(buf, idx * 0.08, 0.36, freq, freq, 0.22, 'triangle');

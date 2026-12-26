@@ -11,6 +11,7 @@ export type SoundId =
   | 'fogReveal'
   | 'goldClink'
   | 'cannonRaid'
+  | 'wonderClaim'
   | 'wonderStage'
   | 'cardRustle'
   | 'cardSteal'
@@ -263,7 +264,14 @@ function synthesizeSound(ctx: AudioContext, destination: AudioNode, id: SoundId)
       playTone(ctx, destination, now, 0.28, 110, 34, 0.3, 'sine');
       break;
     }
+    case 'wonderClaim': {
+      playTone(ctx, destination, now, 0.34, 293.66, 293.66, 0.16, 'triangle');
+      playTone(ctx, destination, now + 0.09, 0.44, 440, 440, 0.15, 'triangle');
+      playTone(ctx, destination, now + 0.18, 0.48, 587.33, 587.33, 0.11, 'sine');
+      break;
+    }
     case 'wonderStage': {
+      playNoiseBurst(ctx, destination, now, 0.08, 'lowpass', 360, 0.9, 0.14);
       const notes = [392, 493.88, 587.33, 783.99];
       notes.forEach((freq, idx) => {
         playTone(ctx, destination, now + idx * 0.08, 0.36, freq, freq, 0.14, 'triangle');

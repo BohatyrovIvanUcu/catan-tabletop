@@ -1,0 +1,173 @@
+# Wonder 1: Castle (Замок) — 5-part staged diorama (base, stage_1..4, stage_4/fx_pennant)
+# Z-up in Sculta -> Y-up in glTF. Footprint ~0.80x0.80, height ~0.84, resting on z0 = 0.
+
+def merlons_line(n, span, y, z0, mw=0.036, md=0.032, mh=0.036) = [
+  box(mw, md, mh, at=(-span/2 + i * span / (n - 1), y, z0 + mh/2))
+  for i in range(n)
+]
+
+def pennant_pole(x, y, z0, h=0.11) = cyl(0.006, h, segs=8, at=(x, y, z0 + h/2))
+def pennant_cloth(x, y, z0, h=0.11, dir=1) = extrude2d([(0, -0.0045), (0, 0.0045), (0.082 * dir, 0.0)], z0 + h - 0.044, z0 + h - 0.008) | move(x, y, 0)
+
+# --- base ---
+_plinth_low = cyl(0.415, 0.034, segs=8, z0=0) | rot(0, 0, 22.5) | bevel(top_rim, 0.008, segs=2)
+_plinth_top = cyl(0.365, 0.028, segs=8, z0=0.026) | rot(0, 0, 22.5) | bevel(top_rim, 0.006, segs=2)
+_stair_1 = box(0.16, 0.075, 0.022, at=(0, -0.375, 0.011))
+_stair_2 = box(0.135, 0.055, 0.036, at=(0, -0.342, 0.018))
+base_stone = union([_plinth_low, _plinth_top, _stair_1, _stair_2])
+  | mat("wonder_stone_dark", color=(0.52, 0.48, 0.43), roughness=0.78)
+  | group("base")
+
+# Brass mooring studs flanking the entry staircase & outer octagonal flanks (clear of towers)
+_studs = [
+  cyl(0.018, 0.036, segs=12, z0=0.018, at=(-0.115, -0.355, 0)),
+  cyl(0.018, 0.036, segs=12, z0=0.018, at=( 0.115, -0.355, 0)),
+  cyl(0.018, 0.032, segs=12, z0=0.022, at=(-0.355,  0.0, 0)),
+  cyl(0.018, 0.032, segs=12, z0=0.022, at=( 0.355,  0.0, 0)),
+]
+base_studs = union(_studs)
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("base")
+
+# --- stage_1: Curtain wall, battlements, buttresses & front gatehouse ---
+_w_outer = box(0.56, 0.56, 0.165, z0=0.044) | bevel(vertical, 0.024, segs=1)
+_w_inner = box(0.45, 0.45, 0.24, z0=0.060)
+_gate_cut = box(0.092, 0.22, 0.118, at=(0, -0.27, 0.100))
+_walls = _w_outer | cut(_w_inner) | cut(_gate_cut)
+
+_buttresses = [
+  box(0.036, 0.030, 0.145, at=(x, -0.282, 0.116)) for x in [-0.14, 0.14]
+] + [
+  box(0.036, 0.030, 0.145, at=(x, 0.282, 0.116)) for x in [-0.14, 0.0, 0.14]
+] + [
+  box(0.030, 0.036, 0.145, at=(-0.282, y, 0.116)) for y in [-0.14, 0.0, 0.14]
+] + [
+  box(0.030, 0.036, 0.145, at=(0.282, y, 0.116)) for y in [-0.14, 0.0, 0.14]
+]
+
+_merlons = (
+  merlons_line(5, 0.34, 0.264, 0.205, 0.036, 0.030, 0.034)
+  + merlons_line(2, 0.22, -0.264, 0.205, 0.038, 0.030, 0.034)
+  + [box(0.030, 0.036, 0.034, at=(-0.264, y, 0.222)) for y in [-0.15, -0.075, 0.0, 0.075, 0.15]]
+  + [box(0.030, 0.036, 0.034, at=(0.264, y, 0.222)) for y in [-0.15, -0.075, 0.0, 0.075, 0.15]]
+)
+
+_gate_pillar_l = box(0.056, 0.095, 0.205, at=(-0.072, -0.285, 0.146)) | bevel(vertical, 0.008, segs=1)
+_gate_pillar_r = box(0.056, 0.095, 0.205, at=( 0.072, -0.285, 0.146)) | bevel(vertical, 0.008, segs=1)
+_gate_lintel = box(0.20, 0.098, 0.068, at=(0, -0.285, 0.220)) | bevel(vertical, 0.008, segs=1)
+_gate_merlons = [box(0.034, 0.030, 0.034, at=(x, -0.318, 0.268)) for x in [-0.072, -0.024, 0.024, 0.072]]
+
+stage1_walls = union([_walls, _gate_pillar_l, _gate_pillar_r, _gate_lintel] + _buttresses + _merlons + _gate_merlons)
+  | mat("wonder_stone", color=(0.76, 0.72, 0.65), roughness=0.72)
+  | group("stage_1")
+
+_bars = [
+  cyl(0.006, 0.115, segs=8, at=(x, -0.295, 0.106)) for x in [-0.032, -0.011, 0.011, 0.032]
+] + [
+  box(0.092, 0.012, 0.012, at=(0, -0.295, z)) for z in [0.090, 0.125, 0.155]
+]
+stage1_portcullis = union(_bars)
+  | mat("wonder_bronze", color=(0.42, 0.30, 0.19), metallic=0.65, roughness=0.40)
+  | group("stage_1")
+
+# --- stage_2: 4 corner bastion towers + conical roofs + courtyard ---
+_tc = 0.258
+_tower_pts = [(-_tc, -_tc), (_tc, -_tc), (-_tc, _tc), (_tc, _tc)]
+_tower_bodies = [cyl(0.082, 0.275, segs=16, z0=0.044, at=(x, y, 0)) for (x, y) in _tower_pts]
+_tower_collars = [cyl(0.096, 0.038, segs=16, z0=0.302, at=(x, y, 0)) | bevel(bottom_rim, 0.008, segs=1) for (x, y) in _tower_pts]
+stage2_towers = union(_tower_bodies + _tower_collars)
+  | mat("wonder_stone", color=(0.76, 0.72, 0.65), roughness=0.72)
+  | group("stage_2")
+
+stage2_courtyard = box(0.46, 0.46, 0.038, z0=0.044)
+  | mat("player_surface", color=(0.94, 0.92, 0.88), roughness=0.55)
+  | group("stage_2")
+
+_roofs = [cone(0.112, 0.010, 0.155, segs=16, z0=0.334, at=(x, y, 0)) for (x, y) in _tower_pts]
+stage2_roofs = union(_roofs)
+  | mat("player_primary", color=(0.95, 0.95, 0.95), roughness=0.44)
+  | group("stage_2")
+
+_finials = [sphere(0.016, segs=12, at=(x, y, 0.494)) for (x, y) in _tower_pts]
+stage2_finials = union(_finials)
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("stage_2")
+
+_slits = [
+  box(0.016, 0.022, 0.056, at=(x, y - 0.078, 0.220)) for (x, y) in [(-_tc, -_tc), (_tc, -_tc)]
+] + [
+  box(0.016, 0.022, 0.056, at=(x, y + 0.078, 0.220)) for (x, y) in [(-_tc, _tc), (_tc, _tc)]
+]
+stage2_slits = union(_slits)
+  | mat("wonder_stone_dark", color=(0.52, 0.48, 0.43), roughness=0.78)
+  | group("stage_2")
+
+# --- stage_3: Central Royal Keep (Donjon) + turret + glowing lancet windows ---
+_keep_base = box(0.285, 0.255, 0.075, z0=0.068) | bevel(vertical, 0.014, segs=1)
+_keep_body = box(0.255, 0.225, 0.365, z0=0.130) | bevel(vertical, 0.014, segs=1)
+_keep_collar = box(0.285, 0.255, 0.044, z0=0.482) | bevel(bottom_rim, 0.008, segs=1)
+_keep_merlons = (
+  merlons_line(4, 0.22, -0.114, 0.520, 0.032, 0.026, 0.026)
+  + merlons_line(4, 0.22,  0.114, 0.520, 0.032, 0.026, 0.026)
+  + [box(0.026, 0.032, 0.026, at=(-0.128, y, 0.533)) for y in [-0.07, 0.0, 0.07]]
+  + [box(0.026, 0.032, 0.026, at=( 0.128, y, 0.533)) for y in [-0.07, 0.0, 0.07]]
+)
+_turret = cyl(0.064, 0.485, segs=14, z0=0.068, at=(0.125, -0.095, 0))
+_turret_collar = cyl(0.076, 0.032, segs=14, z0=0.538, at=(0.125, -0.095, 0))
+_keep_butt = [
+  box(0.030, 0.030, 0.320, at=(x, y, 0.290))
+  for (x, y) in [(-0.125, -0.112), (0.125, 0.112), (-0.125, 0.112)]
+]
+stage3_keep = union([_keep_base, _keep_body, _keep_collar, _turret, _turret_collar] + _keep_merlons + _keep_butt)
+  | mat("wonder_stone", color=(0.76, 0.72, 0.65), roughness=0.72)
+  | group("stage_3")
+
+_wins = [
+  box(0.028, 0.018, 0.088, at=(-0.056, -0.110, 0.365)),
+  box(0.028, 0.018, 0.088, at=( 0.020, -0.110, 0.365)),
+  box(0.028, 0.018, 0.088, at=(-0.048,  0.110, 0.365)),
+  box(0.028, 0.018, 0.088, at=( 0.048,  0.110, 0.365)),
+  box(0.018, 0.028, 0.088, at=(-0.124,  0.000, 0.365)),
+  box(0.018, 0.028, 0.088, at=( 0.124,  0.025, 0.365)),
+  box(0.026, 0.018, 0.062, at=( 0.125, -0.155, 0.415)),
+]
+stage3_windows = union(_wins)
+  | mat("wonder_glow", color=(1.0, 0.78, 0.36), emissive=(1.0, 0.72, 0.25), roughness=0.25)
+  | group("stage_3")
+
+# --- stage_4: Royal keep roof, gold spire, gate shield & rooftop pennants ---
+# Roof eaves clear merlons completely (starts at z=0.526 with wide overhang)
+_keep_roof = loft([
+  (0.526, [(-0.158, -0.144), (0.158, -0.144), (0.158, 0.144), (-0.158, 0.144)]),
+  (0.556, [(-0.158, -0.144), (0.158, -0.144), (0.158, 0.144), (-0.158, 0.144)]),
+  (0.715, [(-0.072, -0.008), (0.072, -0.008), (0.072, 0.008), (-0.072, 0.008)]),
+], segs=8)
+_turret_roof = cone(0.090, 0.008, 0.158, segs=14, z0=0.562, at=(0.125, -0.095, 0))
+_shield = box(0.068, 0.024, 0.078, at=(0, -0.335, 0.214)) | bevel(vertical, 0.008, segs=1)
+stage4_roof = union([_keep_roof, _turret_roof, _shield])
+  | mat("player_primary", color=(0.95, 0.95, 0.95), roughness=0.44)
+  | group("stage_4")
+
+_ridge = box(0.165, 0.022, 0.022, at=(0, 0, 0.718))
+_spire = cone(0.024, 0.004, 0.135, segs=12, z0=0.718, at=(0, 0, 0))
+_spire_orb = sphere(0.018, segs=12, at=(0, 0, 0.740))
+_shield_rim = box(0.080, 0.016, 0.090, at=(0, -0.330, 0.214)) | bevel(vertical, 0.008, segs=1)
+_turret_orb = sphere(0.014, segs=10, at=(0.125, -0.095, 0.725))
+stage4_gold = union([_ridge, _spire, _spire_orb, _shield_rim, _turret_orb])
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("stage_4")
+
+stage4_pennant_pole = union([
+  pennant_pole(-0.085, 0, 0.700, 0.115),
+  pennant_pole( 0.085, 0, 0.700, 0.105),
+  pennant_pole( 0.0, -0.285, 0.245, 0.105),
+])
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("stage_4/fx_pennant")
+stage4_pennant_cloth = union([
+  pennant_cloth(-0.085, 0, 0.700, 0.115, -1),
+  pennant_cloth( 0.085, 0, 0.700, 0.105,  1),
+  pennant_cloth( 0.0, -0.285, 0.245, 0.105, 1),
+])
+  | mat("player_primary", color=(0.95, 0.95, 0.95), roughness=0.44)
+  | group("stage_4/fx_pennant")
