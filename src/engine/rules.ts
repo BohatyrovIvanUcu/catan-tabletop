@@ -35,6 +35,8 @@ import {
   WONDER_STAGE_COSTS,
   getBankInitialCount,
   getBoardModeForPlayerCount,
+  isExpansion56BoardMode,
+  isSeafarersBoardMode,
   type BoardMode,
   type DevCardType,
   type GameAction,
@@ -52,7 +54,7 @@ export function getBoardMode(state: Pick<GameState, 'config' | 'players'>): Boar
 }
 
 export function isPairedTurnMode(state: Pick<GameState, 'config' | 'players'>): boolean {
-  return getBoardMode(state) === 'expansion_5_6';
+  return isExpansion56BoardMode(getBoardMode(state));
 }
 
 export function isSecondaryPlayerTurn(state: Pick<GameState, 'pairedTurnStage'>): boolean {
@@ -79,7 +81,7 @@ function createShuffledDevDeck(
   boardMode: BoardMode,
   options?: { removeVpCards?: boolean },
 ): { deck: DevCardType[]; nextRngState: number } {
-  const isExpansion = boardMode === 'expansion_5_6';
+  const isExpansion = isExpansion56BoardMode(boardMode);
   const raw: DevCardType[] = isExpansion
     ? [
         ...Array<DevCardType>(20).fill('knight'),
@@ -478,14 +480,16 @@ export function createInitialState(config: GameConfig): GameState {
   if ((boardMode === 'base' || boardMode === 'seafarers') && playerCount !== 3 && playerCount !== 4) {
     throw new Error(`${boardMode} Catan requires 3 or 4 players, got ${playerCount}`);
   }
-  if (boardMode === 'expansion_5_6' && playerCount !== 5 && playerCount !== 6) {
-    throw new Error(`Catan 5-6 Extension requires 5 or 6 players, got ${playerCount}`);
+  if ((boardMode === 'expansion_5_6' || boardMode === 'seafarers_5_6') && playerCount !== 5 && playerCount !== 6) {
+    throw new Error(`${boardMode} requires 5 or 6 players, got ${playerCount}`);
   }
 
-  const seafarersConfig =
-    boardMode === 'seafarers'
-      ? (config.seafarers ?? { scenarioId: 'heading_for_new_shores', mapVariant: 'official' })
-      : undefined;
+  const isExpansion = isExpansion56BoardMode(boardMode);
+  const isSeafarers = isSeafarersBoardMode(boardMode);
+
+  const seafarersConfig = isSeafarers
+    ? (config.seafarers ?? { scenarioId: 'heading_for_new_shores', mapVariant: 'official' })
+    : undefined;
   const seafarersMeta = seafarersConfig
     ? getScenarioMeta({ config: { ...config, boardMode, seafarers: seafarersConfig }, board: {} as GameState['board'] })
     : null;
@@ -499,10 +503,11 @@ export function createInitialState(config: GameConfig): GameState {
     { removeVpCards: isS7_3p },
   );
 
-  // S5 draws the top 4 dev cards face-down onto the outer islets
+  // S5 draws the top 4 dev cards (6 in 5–6 player extension) face-down onto the outer islets
+  const s5DevCount = isExpansion ? 6 : 4;
   const drawnForS5: DevCardType[] = [];
   if (isS5) {
-    for (let i = 0; i < 4 && deck.length > 0; i++) {
+    for (let i = 0; i < s5DevCount && deck.length > 0; i++) {
       drawnForS5.push(deck.pop()!);
     }
   }
@@ -523,9 +528,6 @@ export function createInitialState(config: GameConfig): GameState {
     turnOrderRolls = rolled.rolls;
     rngState = rng.getState();
   }
-
-  const isExpansion = boardMode === 'expansion_5_6';
-  const isSeafarers = boardMode === 'seafarers';
   const players: PlayerState[] = config.players.map((p, id) => {
     const remainingPieces: PlayerState['remainingPieces'] = isSeafarers
       ? { ...SEAFARERS_PIECE_LIMITS }
@@ -958,6 +960,96 @@ function updateLongestRoadAndEmit(next: GameState, events: GameEvent[]): void {
   } else {
     next.longestRoadLength = length;
   }
+}
+
+function advanceTurn(next: GameState, prevPlayerId: number, events: GameEvent[]): void {
+  const order = getTurnOrder(next);
+
+  if (isPairedTurnMode(next)) {
+    const stage = next.pairedTurnStage ?? 'FIRST';
+    if (stage === 'FIRST') {
+      const primaryId = next.primaryPlayerIndex ?? prevPlayerId;
+      const secondaryId =
+        next.secondaryPlayerIndex ?? order[(order.indexOf(primaryId) + 3) % order.length];
+      next.primaryPlayerIndex = primaryId;
+      next.secondaryPlayerIndex = secondaryId;
+      next.pairedTurnStage = 'SECOND';
+      next.currentPlayerIndex = secondaryId;
+      next.devCardPlayedThisTurn = false;
+      next.roadBuildingRemaining = 0;
+      next.shipMovedThisTurn = false;
+      next.fortressAttackedThisTurn = false;
+      // Player 2 takes an adapted turn immediately in MAIN without rolling dice
+      next.phase = 'MAIN';
+
+      events.push({
+        type: 'TURN_ENDED',
+        playerId: prevPlayerId,
+        nextPlayerId: next.players[secondaryId].id,
+        turnNumber: next.turnNumber,
+        endedStage: 'FIRST',
+        nextStage: 'SECOND',
+        primaryPlayerId: primaryId,
+        secondaryPlayerId: secondaryId,
+      });
+
+      checkActivePlayerVictory(next, events);
+      return;
+    }
+
+    const prevPrimaryId = next.primaryPlayerIndex ?? order[0];
+    const prevPrimaryPos = order.indexOf(prevPrimaryId);
+    const nextPrimaryPos = ((prevPrimaryPos >= 0 ? prevPrimaryPos : 0) + 1) % order.length;
+    const nextPrimary = order[nextPrimaryPos];
+    const nextSecondary = order[(nextPrimaryPos + 3) % order.length];
+    next.primaryPlayerIndex = nextPrimary;
+    next.secondaryPlayerIndex = nextSecondary;
+    next.pairedTurnStage = 'FIRST';
+    next.currentPlayerIndex = nextPrimary;
+    next.turnNumber += 1;
+    next.diceRoll = null;
+    next.devCardPlayedThisTurn = false;
+    next.roadBuildingRemaining = 0;
+    next.shipMovedThisTurn = false;
+    next.fortressAttackedThisTurn = false;
+    next.phase = 'PRE_ROLL';
+
+    events.push({
+      type: 'TURN_ENDED',
+      playerId: prevPlayerId,
+      nextPlayerId: next.players[nextPrimary].id,
+      turnNumber: next.turnNumber,
+      endedStage: 'SECOND',
+      nextStage: 'FIRST',
+      primaryPlayerId: nextPrimary,
+      secondaryPlayerId: nextSecondary,
+    });
+
+    checkActivePlayerVictory(next, events);
+    return;
+  }
+
+  const pos = order.indexOf(next.currentPlayerIndex);
+  const nextIndex = order[(pos + 1) % order.length];
+  next.currentPlayerIndex = nextIndex;
+  next.turnNumber += 1;
+  next.diceRoll = null;
+  next.devCardPlayedThisTurn = false;
+  next.roadBuildingRemaining = 0;
+  next.shipMovedThisTurn = false;
+  next.fortressAttackedThisTurn = false;
+  next.phase = 'PRE_ROLL';
+
+  events.push({
+    type: 'TURN_ENDED',
+    playerId: prevPlayerId,
+    nextPlayerId: next.players[nextIndex].id,
+    turnNumber: next.turnNumber,
+  });
+
+  // If the new active player already has >= 10 VP (e.g. inherited Longest Road on opponent's turn),
+  // they win immediately upon starting their turn!
+  checkActivePlayerVictory(next, events);
 }
 
 function checkActivePlayerVictory(next: GameState, events: GameEvent[]): boolean {
@@ -1962,25 +2054,8 @@ export function applyAction(
 
       const won = checkActivePlayerVictory(next, events);
       if (!won) {
-        // Per rules p.22: battle ends the active player's turn immediately!
-        const order = getTurnOrder(next);
-        const pos = order.indexOf(next.currentPlayerIndex);
-        const nextIndex = order[(pos + 1) % order.length];
-        next.currentPlayerIndex = nextIndex;
-        next.turnNumber += 1;
-        next.diceRoll = null;
-        next.devCardPlayedThisTurn = false;
-        next.roadBuildingRemaining = 0;
-        next.shipMovedThisTurn = false;
-        next.fortressAttackedThisTurn = false;
-        next.phase = 'PRE_ROLL';
-        events.push({
-          type: 'TURN_ENDED',
-          playerId: player.id,
-          nextPlayerId: next.players[nextIndex].id,
-          turnNumber: next.turnNumber,
-        });
-        checkActivePlayerVictory(next, events);
+        // Per rules p.22: battle ends the active player's turn immediately (advancing paired stage in 5–6)!
+        advanceTurn(next, player.id, events);
       }
       break;
     }
@@ -2397,90 +2472,7 @@ export function applyAction(
       if (next.phase !== 'MAIN') {
         throw new Error(`Cannot end turn in phase ${next.phase}`);
       }
-      const prevPlayerId = player.id;
-      const order = getTurnOrder(next);
-
-      if (isPairedTurnMode(next)) {
-        const stage = next.pairedTurnStage ?? 'FIRST';
-        if (stage === 'FIRST') {
-          const primaryId = next.primaryPlayerIndex ?? prevPlayerId;
-          const secondaryId =
-            next.secondaryPlayerIndex ?? order[(order.indexOf(primaryId) + 3) % order.length];
-          next.primaryPlayerIndex = primaryId;
-          next.secondaryPlayerIndex = secondaryId;
-          next.pairedTurnStage = 'SECOND';
-          next.currentPlayerIndex = secondaryId;
-          next.devCardPlayedThisTurn = false;
-          next.roadBuildingRemaining = 0;
-          // Player 2 takes an adapted turn immediately in MAIN without rolling dice
-          next.phase = 'MAIN';
-
-          events.push({
-            type: 'TURN_ENDED',
-            playerId: prevPlayerId,
-            nextPlayerId: next.players[secondaryId].id,
-            turnNumber: next.turnNumber,
-            endedStage: 'FIRST',
-            nextStage: 'SECOND',
-            primaryPlayerId: primaryId,
-            secondaryPlayerId: secondaryId,
-          });
-
-          checkActivePlayerVictory(next, events);
-          break;
-        }
-
-        const prevPrimaryId = next.primaryPlayerIndex ?? order[0];
-        const prevPrimaryPos = order.indexOf(prevPrimaryId);
-        const nextPrimaryPos = ((prevPrimaryPos >= 0 ? prevPrimaryPos : 0) + 1) % order.length;
-        const nextPrimary = order[nextPrimaryPos];
-        const nextSecondary = order[(nextPrimaryPos + 3) % order.length];
-        next.primaryPlayerIndex = nextPrimary;
-        next.secondaryPlayerIndex = nextSecondary;
-        next.pairedTurnStage = 'FIRST';
-        next.currentPlayerIndex = nextPrimary;
-        next.turnNumber += 1;
-        next.diceRoll = null;
-        next.devCardPlayedThisTurn = false;
-        next.roadBuildingRemaining = 0;
-        next.phase = 'PRE_ROLL';
-
-        events.push({
-          type: 'TURN_ENDED',
-          playerId: prevPlayerId,
-          nextPlayerId: next.players[nextPrimary].id,
-          turnNumber: next.turnNumber,
-          endedStage: 'SECOND',
-          nextStage: 'FIRST',
-          primaryPlayerId: nextPrimary,
-          secondaryPlayerId: nextSecondary,
-        });
-
-        checkActivePlayerVictory(next, events);
-        break;
-      }
-
-      const pos = order.indexOf(next.currentPlayerIndex);
-      const nextIndex = order[(pos + 1) % order.length];
-      next.currentPlayerIndex = nextIndex;
-      next.turnNumber += 1;
-      next.diceRoll = null;
-      next.devCardPlayedThisTurn = false;
-      next.roadBuildingRemaining = 0;
-      next.shipMovedThisTurn = false;
-      next.fortressAttackedThisTurn = false;
-      next.phase = 'PRE_ROLL';
-
-      events.push({
-        type: 'TURN_ENDED',
-        playerId: prevPlayerId,
-        nextPlayerId: next.players[nextIndex].id,
-        turnNumber: next.turnNumber,
-      });
-
-      // If the new active player already has >= 10 VP (e.g. inherited Longest Road on opponent's turn),
-      // they win immediately upon starting their turn!
-      checkActivePlayerVictory(next, events);
+      advanceTurn(next, player.id, events);
       break;
     }
   }

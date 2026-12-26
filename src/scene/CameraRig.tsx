@@ -75,6 +75,34 @@ const PRESET_TARGETS_SF49: Record<
   },
 };
 
+const PRESET_TARGETS_SF56: Record<
+  CameraPreset,
+  { position: THREE.Vector3; target: THREE.Vector3 }
+> = {
+  table45: {
+    position: new THREE.Vector3(0.3, 21.0, 15.6),
+    target: new THREE.Vector3(0.2, 0.2, 0.35),
+  },
+  top: {
+    position: new THREE.Vector3(0.2, 28.4, 7.8),
+    target: new THREE.Vector3(0.2, 0.2, 0.5),
+  },
+};
+
+const PRESET_TARGETS_SF63: Record<
+  CameraPreset,
+  { position: THREE.Vector3; target: THREE.Vector3 }
+> = {
+  table45: {
+    position: new THREE.Vector3(0.3, 22.8, 16.8),
+    target: new THREE.Vector3(0.2, 0.2, 0.35),
+  },
+  top: {
+    position: new THREE.Vector3(0.2, 30.8, 8.2),
+    target: new THREE.Vector3(0.2, 0.2, 0.5),
+  },
+};
+
 const MIN_POLAR_ANGLE = THREE.MathUtils.degToRad(15);
 const MAX_POLAR_ANGLE = THREE.MathUtils.degToRad(68);
 const MIN_DISTANCE = 5.5;
@@ -83,6 +111,8 @@ const MAX_DISTANCE_5_6 = 24.5;
 const MAX_DISTANCE_SF35 = 28.0;
 const MAX_DISTANCE_SF42 = 30.0;
 const MAX_DISTANCE_SF49 = 32.0;
+const MAX_DISTANCE_SF56 = 35.0;
+const MAX_DISTANCE_SF63 = 38.5;
 const PAN_CLAMP_X_BASE = 4.5;
 const PAN_CLAMP_Z_BASE = 4.2;
 const PAN_CLAMP_X_5_6 = 6.8;
@@ -93,6 +123,10 @@ const PAN_CLAMP_X_SF42 = 10.2;
 const PAN_CLAMP_Z_SF42 = 8.4;
 const PAN_CLAMP_X_SF49 = 11.2;
 const PAN_CLAMP_Z_SF49 = 8.6;
+const PAN_CLAMP_X_SF56 = 12.4;
+const PAN_CLAMP_Z_SF56 = 9.0;
+const PAN_CLAMP_X_SF63 = 13.6;
+const PAN_CLAMP_Z_SF63 = 9.4;
 
 const MENU_SCRATCH_POS = new THREE.Vector3();
 const MENU_TARGET = new THREE.Vector3(0, 0.25, 0);
@@ -112,75 +146,103 @@ export function CameraRig(): React.JSX.Element {
       ? gameState.board.hexes.length
       : menuPreviewBoard.hexes.length;
   const sizeKey =
-    hexCount >= 49
-      ? 'sf49'
-      : hexCount >= 42
-        ? 'sf42'
-        : hexCount >= 35
-          ? 'sf35'
-          : hexCount > 19
-            ? '5_6'
-            : 'base';
+    hexCount >= 63
+      ? 'sf63'
+      : hexCount >= 56
+        ? 'sf56'
+        : hexCount >= 49
+          ? 'sf49'
+          : hexCount >= 42
+            ? 'sf42'
+            : hexCount >= 35
+              ? 'sf35'
+              : hexCount > 19
+                ? '5_6'
+                : 'base';
   const presetTargets =
-    sizeKey === 'sf49'
-      ? PRESET_TARGETS_SF49
-      : sizeKey === 'sf42'
-        ? PRESET_TARGETS_SF42
-        : sizeKey === 'sf35'
-          ? PRESET_TARGETS_SF35
-          : sizeKey === '5_6'
-            ? PRESET_TARGETS_5_6
-            : PRESET_TARGETS_BASE;
+    sizeKey === 'sf63'
+      ? PRESET_TARGETS_SF63
+      : sizeKey === 'sf56'
+        ? PRESET_TARGETS_SF56
+        : sizeKey === 'sf49'
+          ? PRESET_TARGETS_SF49
+          : sizeKey === 'sf42'
+            ? PRESET_TARGETS_SF42
+            : sizeKey === 'sf35'
+              ? PRESET_TARGETS_SF35
+              : sizeKey === '5_6'
+                ? PRESET_TARGETS_5_6
+                : PRESET_TARGETS_BASE;
   const maxDistance =
-    sizeKey === 'sf49'
-      ? MAX_DISTANCE_SF49
-      : sizeKey === 'sf42'
-        ? MAX_DISTANCE_SF42
-        : sizeKey === 'sf35'
-          ? MAX_DISTANCE_SF35
-          : sizeKey === '5_6'
-            ? MAX_DISTANCE_5_6
-            : MAX_DISTANCE_BASE;
+    sizeKey === 'sf63'
+      ? MAX_DISTANCE_SF63
+      : sizeKey === 'sf56'
+        ? MAX_DISTANCE_SF56
+        : sizeKey === 'sf49'
+          ? MAX_DISTANCE_SF49
+          : sizeKey === 'sf42'
+            ? MAX_DISTANCE_SF42
+            : sizeKey === 'sf35'
+              ? MAX_DISTANCE_SF35
+              : sizeKey === '5_6'
+                ? MAX_DISTANCE_5_6
+                : MAX_DISTANCE_BASE;
   const panClampX =
-    sizeKey === 'sf49'
-      ? PAN_CLAMP_X_SF49
-      : sizeKey === 'sf42'
-        ? PAN_CLAMP_X_SF42
-        : sizeKey === 'sf35'
-          ? PAN_CLAMP_X_SF35
-          : sizeKey === '5_6'
-            ? PAN_CLAMP_X_5_6
-            : PAN_CLAMP_X_BASE;
+    sizeKey === 'sf63'
+      ? PAN_CLAMP_X_SF63
+      : sizeKey === 'sf56'
+        ? PAN_CLAMP_X_SF56
+        : sizeKey === 'sf49'
+          ? PAN_CLAMP_X_SF49
+          : sizeKey === 'sf42'
+            ? PAN_CLAMP_X_SF42
+            : sizeKey === 'sf35'
+              ? PAN_CLAMP_X_SF35
+              : sizeKey === '5_6'
+                ? PAN_CLAMP_X_5_6
+                : PAN_CLAMP_X_BASE;
   const panClampZ =
-    sizeKey === 'sf49'
-      ? PAN_CLAMP_Z_SF49
-      : sizeKey === 'sf42'
-        ? PAN_CLAMP_Z_SF42
-        : sizeKey === 'sf35'
-          ? PAN_CLAMP_Z_SF35
-          : sizeKey === '5_6'
-            ? PAN_CLAMP_Z_5_6
-            : PAN_CLAMP_Z_BASE;
+    sizeKey === 'sf63'
+      ? PAN_CLAMP_Z_SF63
+      : sizeKey === 'sf56'
+        ? PAN_CLAMP_Z_SF56
+        : sizeKey === 'sf49'
+          ? PAN_CLAMP_Z_SF49
+          : sizeKey === 'sf42'
+            ? PAN_CLAMP_Z_SF42
+            : sizeKey === 'sf35'
+              ? PAN_CLAMP_Z_SF35
+              : sizeKey === '5_6'
+                ? PAN_CLAMP_Z_5_6
+                : PAN_CLAMP_Z_BASE;
   const menuRadius =
-    sizeKey === 'sf49'
-      ? 18.6
-      : sizeKey === 'sf42'
-        ? 17.4
-        : sizeKey === 'sf35'
-          ? 16.0
-          : sizeKey === '5_6'
-            ? 14.2
-            : 11.4;
+    sizeKey === 'sf63'
+      ? 21.4
+      : sizeKey === 'sf56'
+        ? 20.0
+        : sizeKey === 'sf49'
+          ? 18.6
+          : sizeKey === 'sf42'
+            ? 17.4
+            : sizeKey === 'sf35'
+              ? 16.0
+              : sizeKey === '5_6'
+                ? 14.2
+                : 11.4;
   const menuHeight =
-    sizeKey === 'sf49'
-      ? 12.2
-      : sizeKey === 'sf42'
-        ? 11.2
-        : sizeKey === 'sf35'
-          ? 10.4
-          : sizeKey === '5_6'
-            ? 9.2
-            : 7.35;
+    sizeKey === 'sf63'
+      ? 13.8
+      : sizeKey === 'sf56'
+        ? 13.0
+        : sizeKey === 'sf49'
+          ? 12.2
+          : sizeKey === 'sf42'
+            ? 11.2
+            : sizeKey === 'sf35'
+              ? 10.4
+              : sizeKey === '5_6'
+                ? 9.2
+                : 7.35;
 
   const transitionRef = useRef<{
     active: boolean;

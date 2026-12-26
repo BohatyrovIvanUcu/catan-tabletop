@@ -677,6 +677,7 @@ export type SeafarersChitKind =
   | 'harbor'
   | 'great_wall'
   | 'great_bridge'
+  | 'lighthouse'
   | 'forbidden';
 
 const PLAYER_CLAIM_HEX: Record<PlayerColor, string> = {
@@ -727,9 +728,11 @@ export function getSeafarersChitTexture(
           ? '#235B91'
           : kind === 'great_wall' || kind === 'great_bridge'
             ? '#263F32'
-            : kind === 'forbidden'
-              ? '#8C231D'
-              : '#FAF1DE';
+            : kind === 'lighthouse'
+              ? '#16314A'
+              : kind === 'forbidden'
+                ? '#8C231D'
+                : '#FAF1DE';
   ctx.fill();
 
   ctx.lineWidth = 14;
@@ -896,6 +899,44 @@ export function getSeafarersChitTexture(
         ctx.lineTo(sCx + 58, sCy - 2);
         ctx.stroke();
         break;
+      case 'lighthouse': {
+        // Golden light beams sweeping left & right
+        ctx.fillStyle = 'rgba(255, 224, 128, 0.34)';
+        ctx.beginPath();
+        ctx.moveTo(sCx, sCy - 24);
+        ctx.lineTo(sCx - 76, sCy - 52);
+        ctx.lineTo(sCx - 76, sCy - 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(sCx, sCy - 24);
+        ctx.lineTo(sCx + 76, sCy - 52);
+        ctx.lineTo(sCx + 76, sCy - 2);
+        ctx.closePath();
+        ctx.fill();
+        // Tapered stone tower
+        ctx.fillStyle = '#FAF1DE';
+        ctx.beginPath();
+        ctx.moveTo(sCx - 24, sCy + 48);
+        ctx.lineTo(sCx - 14, sCy - 18);
+        ctx.lineTo(sCx + 14, sCy - 18);
+        ctx.lineTo(sCx + 24, sCy + 48);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#B82E26';
+        ctx.fillRect(sCx - 19, sCy + 4, 38, 18);
+        // Lantern room glow & dome cap
+        ctx.fillStyle = '#FFE28A';
+        ctx.fillRect(sCx - 12, sCy - 36, 24, 18);
+        ctx.fillStyle = '#E8BE6B';
+        ctx.beginPath();
+        ctx.moveTo(sCx - 18, sCy - 36);
+        ctx.lineTo(sCx, sCy - 58);
+        ctx.lineTo(sCx + 18, sCy - 36);
+        ctx.closePath();
+        ctx.fill();
+        break;
+      }
       case 'forbidden':
         ctx.fillStyle = '#FAF1DE';
         ctx.font = '900 132px "Cormorant Garamond", "Georgia", serif';
@@ -913,9 +954,11 @@ export function getSeafarersChitTexture(
 const WONDER_FALLBACK_COLORS: Record<WonderId, string> = {
   castle: '#5E1D1E',
   great_theater: '#472259',
+  great_library: '#5E3818',
   monument: '#1C3459',
   great_wall: '#874818',
   great_bridge: '#184C54',
+  lighthouse: '#16314A',
 };
 
 function renderWonderCardFaceSvg(id: WonderId, size: number): string {
@@ -938,8 +981,8 @@ function renderWonderCardFaceSvg(id: WonderId, size: number): string {
 }
 
 /**
- * Generates a crisp 512×512 square tabletop card texture for a Wonder of Catan
- * combining the Cozy Artisan `WonderCardFace` art with a recessed 4-stage track
+ * Generates a crisp 512×640 portrait (4:5) tabletop card texture for a Wonder of Catan
+ * combining the uncropped Cozy Artisan `WonderCardFace` art with a recessed 4-stage track
  * and an upper-right claim medallion matching the 3D token anchors.
  */
 export function getWonderTabletopCardTexture(id: WonderId): THREE.CanvasTexture {
@@ -948,8 +991,9 @@ export function getWonderTabletopCardTexture(id: WonderId): THREE.CanvasTexture 
     return cached;
   }
 
-  const s = 512;
-  const canvas = createCanvas(s, s);
+  const w = 512;
+  const h = 640;
+  const canvas = createCanvas(w, h);
   if (!canvas) {
     return new THREE.CanvasTexture(
       new Uint8Array([250, 241, 222, 255]) as unknown as HTMLCanvasElement,
@@ -960,19 +1004,19 @@ export function getWonderTabletopCardTexture(id: WonderId): THREE.CanvasTexture 
 
   const drawOverlayAndFrame = () => {
     // Bottom recessed 4-stage progress track aligned with 3D token positions:
-    // local x = -0.465 + i * 0.31, local z = +0.48 on a 1.62×1.62 world card
-    const trackY = 360;
+    // local x = -0.457 + i * 0.304, local z = +0.717 on a 1.62×2.025 world card
+    const trackY = 502;
     const trackH = 98;
     ctx.fillStyle = '#1B2E24';
     ctx.beginPath();
-    ctx.roundRect(44, trackY, s - 88, trackH, 16);
+    ctx.roundRect(44, trackY, w - 88, trackH, 16);
     ctx.fill();
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#C8963E';
     ctx.stroke();
 
     const cellCentersX = [109, 207, 305, 403];
-    const cellCy = 408;
+    const cellCy = 550;
     const cellSize = 78;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -992,9 +1036,9 @@ export function getWonderTabletopCardTexture(id: WonderId): THREE.CanvasTexture 
       ctx.fillText(String(idx + 1), cx, cellCy + 2);
     });
 
-    // Upper-right ornate claim medallion aligned with stage-0 token anchor (local +0.50, -0.46)
+    // Upper-right ornate claim medallion aligned with stage-0 token anchor (local +0.49, -0.655)
     const medX = 414;
-    const medY = 111;
+    const medY = 110;
     ctx.save();
     ctx.fillStyle = 'rgba(27, 46, 36, 0.84)';
     ctx.beginPath();
@@ -1015,19 +1059,19 @@ export function getWonderTabletopCardTexture(id: WonderId): THREE.CanvasTexture 
     ctx.lineWidth = 8;
     ctx.strokeStyle = '#C8963E';
     ctx.beginPath();
-    ctx.roundRect(14, 14, s - 28, s - 28, 28);
+    ctx.roundRect(14, 14, w - 28, h - 28, 28);
     ctx.stroke();
     ctx.lineWidth = 2.5;
     ctx.strokeStyle = 'rgba(232, 190, 107, 0.55)';
     ctx.beginPath();
-    ctx.roundRect(26, 26, s - 52, s - 52, 20);
+    ctx.roundRect(26, 26, w - 52, h - 52, 20);
     ctx.stroke();
 
     for (const [rx, ry] of [
       [38, 38],
-      [s - 38, 38],
-      [38, s - 38],
-      [s - 38, s - 38],
+      [w - 38, 38],
+      [38, h - 38],
+      [w - 38, h - 38],
     ]) {
       ctx.fillStyle = '#E8BE6B';
       ctx.beginPath();
@@ -1039,13 +1083,13 @@ export function getWonderTabletopCardTexture(id: WonderId): THREE.CanvasTexture 
   // Warm parchment cardstock base
   ctx.fillStyle = '#FAF1DE';
   ctx.beginPath();
-  ctx.roundRect(0, 0, s, s, 32);
+  ctx.roundRect(0, 0, w, h, 32);
   ctx.fill();
 
   // Jewel-toned fallback fill while SVG rasterizes
   ctx.fillStyle = WONDER_FALLBACK_COLORS[id];
   ctx.beginPath();
-  ctx.roundRect(22, 22, s - 44, 328, 20);
+  ctx.roundRect(22, 22, w - 44, 468, 20);
   ctx.fill();
   drawOverlayAndFrame();
 
@@ -1058,22 +1102,22 @@ export function getWonderTabletopCardTexture(id: WonderId): THREE.CanvasTexture 
     img.onload = () => {
       ctx.fillStyle = '#FAF1DE';
       ctx.beginPath();
-      ctx.roundRect(0, 0, s, s, 32);
+      ctx.roundRect(0, 0, w, h, 32);
       ctx.fill();
 
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(22, 22, s - 44, 328, 20);
+      ctx.roundRect(22, 22, w - 44, 468, 20);
       ctx.clip();
-      // Draw the square Wonder illustration centered across the upper showcase band
-      ctx.drawImage(img, 22, -48, s - 44, s - 44);
+      // Draw the full square Wonder illustration uncropped across the upper showcase window
+      ctx.drawImage(img, 22, 22, 468, 468);
       ctx.restore();
 
       // Subtle gilded bottom divider under art window
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#C8963E';
       ctx.beginPath();
-      ctx.roundRect(22, 22, s - 44, 328, 20);
+      ctx.roundRect(22, 22, w - 44, 468, 20);
       ctx.stroke();
 
       drawOverlayAndFrame();

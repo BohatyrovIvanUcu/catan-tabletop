@@ -1,0 +1,44 @@
+# Nautical First Player Marker ("1") — Seafarers 5–6 longship crest standee
+# Resting plane z0 = 0 (y_gltf = 0), matching player_marker_1 height (~0.72) & footprint
+
+_base_foot = box(0.50, 0.30, 0.044, z0=0) | bevel(vertical, 0.04, segs=3) | bevel(top_rim, 0.010, segs=1)
+_wave_crest = extrude2d([
+  (-0.24, 0.040), (0.24, 0.040), (0.24, 0.140), (0.14, 0.162),
+  (0.02, 0.125), (-0.11, 0.160), (-0.24, 0.130),
+], -0.052, 0.052) | rot(90, 0, 0)
+marker_stand = _base_foot | add(_wave_crest)
+  | mat("marker_sf_sea", color=(0.14, 0.48, 0.68), metallic=0.10, roughness=0.34)
+
+_hull = extrude2d([
+  (-0.20, 0.130), (0.20, 0.130), (0.24, 0.255), (0.215, 0.295),
+  (0.180, 0.230), (0.130, 0.190), (-0.130, 0.190), (-0.185, 0.255),
+  (-0.220, 0.220),
+], -0.042, 0.042) | rot(90, 0, 0)
+_mast = cyl(0.016, 0.48, segs=10, z0=0.18, at=(-0.01, 0, 0))
+marker_hull = _hull | add(_mast)
+  | mat("marker_sf_wood", color=(0.36, 0.22, 0.12), metallic=0.04, roughness=0.58)
+
+_sail_poly = [
+  (-0.165, 0.230),
+  ( 0.145, 0.230),
+  ( 0.175, 0.360),
+  ( 0.165, 0.520),
+  ( 0.120, 0.640),
+  (-0.145, 0.640),
+  (-0.120, 0.520),
+  (-0.115, 0.360),
+]
+marker_sail = extrude2d(_sail_poly, -0.032, 0.032) | rot(90, 0, 0)
+  | mat("marker_sf_sail_1", color=(0.94, 0.87, 0.66), metallic=0.04, roughness=0.56)
+
+_yard = box(0.32, 0.056, 0.028, at=(-0.01, 0, 0.640)) | bevel(top_rim, 0.005, segs=1)
+_boom = box(0.34, 0.052, 0.024, at=(-0.01, 0, 0.230))
+_prow_tip = sphere(0.024, segs=10, at=(0.220, 0, 0.300))
+_pennant = extrude2d([(0, -0.006), (0, 0.006), (0.11, 0.0)], 0.665, 0.705) | move(-0.01, 0, 0)
+marker_trim = union([_yard, _boom, _prow_tip, _pennant])
+  | mat("marker_sf_gold_trim", color=(0.88, 0.66, 0.24), metallic=0.45, roughness=0.30)
+
+_num_front = text3d("1", height=0.32, depth=0.030) | align(x, center, 0) | align(y, center, 0) | rot(90, 0, 0) | move(0.02, -0.022, 0.435)
+_num_back = text3d("1", height=0.32, depth=0.030) | align(x, center, 0) | align(y, center, 0) | rot(90, 0, 180) | move(0.02, 0.022, 0.435)
+marker_numeral = _num_front | add(_num_back)
+  | mat("marker_sf_crimson_num", color=(0.66, 0.20, 0.34), metallic=0.14, roughness=0.36)

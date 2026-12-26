@@ -9,6 +9,7 @@ import {
 } from './geometry.ts';
 import { createRng, type SeededRng } from './rng.ts';
 import type {
+  BoardMode,
   BoardState,
   BoardTopology,
   DevCardType,
@@ -40,6 +41,7 @@ export interface SeafarersScenarioMeta {
   order: number;
   frameSize3p: SeafarersFrameSize;
   frameSize4p: SeafarersFrameSize;
+  frameSize56: SeafarersFrameSize;
   vpToWin: number;
   hasRandomVariant: boolean;
   hasRobber: boolean;
@@ -53,6 +55,21 @@ export interface SeafarersScenarioMeta {
     'gold' | 'fog' | 'foreign_vp' | 'tribe_gifts' | 'cloth' | 'pirate_fleet' | 'wonders' | 'freeplay'
   >;
 }
+
+const HARBOR_TYPES_56_11: readonly HarborType[] = [
+  'generic', 'generic', 'generic', 'generic', 'generic',
+  'wool', 'wool', 'lumber', 'brick', 'grain', 'ore',
+];
+
+const HARBOR_TYPES_56_9: readonly HarborType[] = [
+  'generic', 'generic', 'generic', 'generic',
+  'lumber', 'brick', 'wool', 'grain', 'ore',
+];
+
+const HARBOR_TYPES_56_8: readonly HarborType[] = [
+  'generic', 'generic', 'generic',
+  'lumber', 'brick', 'wool', 'grain', 'ore',
+];
 
 export const SEAFARERS_SCENARIO_ORDER: readonly SeafarersScenarioId[] = [
   'heading_for_new_shores',
@@ -72,6 +89,7 @@ export const SEAFARERS_SCENARIO_META: Record<SeafarersScenarioId, SeafarersScena
     order: 1,
     frameSize3p: 35,
     frameSize4p: 42,
+    frameSize56: 56,
     vpToWin: 14,
     hasRandomVariant: true,
     hasRobber: true,
@@ -88,6 +106,7 @@ export const SEAFARERS_SCENARIO_META: Record<SeafarersScenarioId, SeafarersScena
     order: 2,
     frameSize3p: 35,
     frameSize4p: 35,
+    frameSize56: 56,
     vpToWin: 13,
     hasRandomVariant: true,
     hasRobber: true,
@@ -104,6 +123,7 @@ export const SEAFARERS_SCENARIO_META: Record<SeafarersScenarioId, SeafarersScena
     order: 3,
     frameSize3p: 42,
     frameSize4p: 42,
+    frameSize56: 56,
     vpToWin: 12,
     hasRandomVariant: true,
     hasRobber: true,
@@ -120,6 +140,7 @@ export const SEAFARERS_SCENARIO_META: Record<SeafarersScenarioId, SeafarersScena
     order: 4,
     frameSize3p: 35,
     frameSize4p: 42,
+    frameSize56: 63,
     vpToWin: 14,
     hasRandomVariant: true,
     hasRobber: true,
@@ -136,6 +157,7 @@ export const SEAFARERS_SCENARIO_META: Record<SeafarersScenarioId, SeafarersScena
     order: 5,
     frameSize3p: 49,
     frameSize4p: 49,
+    frameSize56: 63,
     vpToWin: 13,
     hasRandomVariant: true,
     hasRobber: true,
@@ -152,6 +174,7 @@ export const SEAFARERS_SCENARIO_META: Record<SeafarersScenarioId, SeafarersScena
     order: 6,
     frameSize3p: 42,
     frameSize4p: 42,
+    frameSize56: 56,
     vpToWin: 14,
     hasRandomVariant: true,
     hasRobber: true,
@@ -168,6 +191,7 @@ export const SEAFARERS_SCENARIO_META: Record<SeafarersScenarioId, SeafarersScena
     order: 7,
     frameSize3p: 49,
     frameSize4p: 49,
+    frameSize56: 63,
     vpToWin: 10,
     hasRandomVariant: false,
     hasRobber: false,
@@ -184,6 +208,7 @@ export const SEAFARERS_SCENARIO_META: Record<SeafarersScenarioId, SeafarersScena
     order: 8,
     frameSize3p: 49,
     frameSize4p: 49,
+    frameSize56: 63,
     vpToWin: 10,
     hasRandomVariant: true,
     hasRobber: true,
@@ -200,6 +225,7 @@ export const SEAFARERS_SCENARIO_META: Record<SeafarersScenarioId, SeafarersScena
     order: 9,
     frameSize3p: 42,
     frameSize4p: 42,
+    frameSize56: 63,
     vpToWin: 12,
     hasRandomVariant: true,
     hasRobber: true,
@@ -218,6 +244,7 @@ export function getSeafarersFrameSize(
   playerCount: number,
 ): SeafarersFrameSize {
   const meta = SEAFARERS_SCENARIO_META[scenarioId];
+  if (playerCount >= 5) return meta.frameSize56;
   return playerCount <= 3 ? meta.frameSize3p : meta.frameSize4p;
 }
 
@@ -361,10 +388,12 @@ function finalizeBoardFromSpecs(
   specs: HexSpec[],
   harbors: HarborSpec[],
   options: {
+    boardMode?: BoardMode;
     robberHexId?: number;
     pirateStartHexId?: number | null;
     pirateFrameAnchor?: [number, number];
     piratePatrolHexIds?: number[];
+    pirateSafeHexIds?: number[];
     fogHiddenTerrains?: Map<number, TerrainType>;
     fogNumberDeck?: number[];
     clothReserve?: number;
@@ -439,12 +468,13 @@ function finalizeBoardFromSpecs(
     harbors,
     desertHexId,
     desertHexIds: desertHexIds.length > 0 ? desertHexIds : [desertHexId],
-    boardMode: 'seafarers',
+    boardMode: options.boardMode ?? (frameSize >= 56 ? 'seafarers_5_6' : 'seafarers'),
     frameSize,
     scenarioId,
     pirateStartHexId: options.pirateStartHexId ?? null,
     pirateFrameAnchor: options.pirateFrameAnchor,
     ...(options.piratePatrolHexIds ? { piratePatrolHexIds: options.piratePatrolHexIds } : {}),
+    ...(options.pirateSafeHexIds ? { pirateSafeHexIds: options.pirateSafeHexIds } : {}),
     ...(options.fogNumberDeck
       ? {
           fogNumberDeck: options.fogNumberDeck,
@@ -488,7 +518,16 @@ function markSetupOnlyOnIslands(vertices: VertexNode[], hexes: HexTile[], allowe
 }
 
 function getFrameAnchorRight(frameSize: SeafarersFrameSize): [number, number] {
-  const xBase = frameSize === 35 ? 6.25 : frameSize === 42 ? 7.12 : 7.98;
+  const xBase =
+    frameSize === 35
+      ? 6.25
+      : frameSize === 42
+        ? 7.12
+        : frameSize === 49
+          ? 7.98
+          : frameSize === 56
+            ? 8.85
+            : 9.72;
   return [xBase, 0];
 }
 
@@ -553,12 +592,46 @@ const S1_4P_HARBORS: HarborCoordSpec[] = [
   { row: 6, col: 1, dir: 1, type: 'generic' },
 ];
 
+const S1_56_SPECS: HexSpec[] = [
+  // Row 0 (7)
+  ['gold', 9, true], ['sea', null], ['brick', 10], ['wool', 6], ['desert', null], ['sea', null], ['ore', 6, true],
+  // Row 1 (8)
+  ['ore', 11, true], ['sea', null], ['brick', 6], ['grain', 2], ['ore', 9], ['brick', 11], ['sea', null], ['sea', null, true],
+  // Row 2 (9)
+  ['wool', 8, true], ['sea', null], ['lumber', 3], ['ore', 11], ['lumber', 5], ['grain', 10], ['wool', 4], ['sea', null], ['brick', 12, true],
+  // Row 3 (8)
+  ['sea', null], ['desert', null], ['wool', 5], ['grain', 4], ['ore', 6], ['wool', 3], ['grain', 8], ['sea', null],
+  // Row 4 (9)
+  ['brick', 4, true], ['sea', null], ['lumber', 12], ['ore', 10], ['wool', 2], ['brick', 4], ['lumber', 11], ['sea', null], ['grain', 3, true],
+  // Row 5 (8)
+  ['lumber', 2, true], ['sea', null], ['lumber', 8], ['grain', 3], ['lumber', 9], ['grain', 5], ['sea', null], ['sea', null, true],
+  // Row 6 (7)
+  ['gold', 5, true], ['sea', null], ['brick', 9], ['wool', 12], ['ore', 8], ['sea', null], ['gold', 10, true],
+];
+
+const S1_56_HARBORS: HarborCoordSpec[] = [
+  { row: 0, col: 3, dir: 4, type: HARBOR_TYPES_56_11[0] },
+  { row: 1, col: 5, dir: 4, type: HARBOR_TYPES_56_11[1] },
+  { row: 2, col: 6, dir: 5, type: HARBOR_TYPES_56_11[2] },
+  { row: 3, col: 6, dir: 0, type: HARBOR_TYPES_56_11[3] },
+  { row: 5, col: 5, dir: 5, type: HARBOR_TYPES_56_11[4] },
+  { row: 6, col: 4, dir: 0, type: HARBOR_TYPES_56_11[5] },
+  { row: 6, col: 3, dir: 1, type: HARBOR_TYPES_56_11[6] },
+  { row: 5, col: 2, dir: 1, type: HARBOR_TYPES_56_11[7] },
+  { row: 3, col: 1, dir: 1, type: HARBOR_TYPES_56_11[8] },
+  { row: 2, col: 2, dir: 2, type: HARBOR_TYPES_56_11[9] },
+  { row: 1, col: 2, dir: 3, type: HARBOR_TYPES_56_11[10] },
+];
+
 function generateS1(config: SeafarersConfig, playerCount: number, rng: SeededRng): BoardState {
+  const is56 = playerCount >= 5;
   const is3p = playerCount <= 3;
-  const frameSize: SeafarersFrameSize = is3p ? 35 : 42;
+  const frameSize: SeafarersFrameSize = is56 ? 56 : is3p ? 35 : 42;
   const topo = buildSeafarersGeometry(frameSize);
-  const baseSpecs = (is3p ? S1_3P_SPECS : S1_4P_SPECS).map((s) => [...s] as [TerrainType, number | null, boolean?]);
-  const baseHarbors = is3p ? S1_3P_HARBORS : S1_4P_HARBORS;
+  const baseSpecs = (is56 ? S1_56_SPECS : is3p ? S1_3P_SPECS : S1_4P_SPECS).map(
+    (s) => [...s] as [TerrainType, number | null, boolean?],
+  );
+  const baseHarbors = is56 ? S1_56_HARBORS : is3p ? S1_3P_HARBORS : S1_4P_HARBORS;
 
   if (config.mapVariant === 'random') {
     const mainIds: number[] = [];
@@ -606,14 +679,21 @@ function generateS1(config: SeafarersConfig, playerCount: number, rng: SeededRng
     }
   }
 
-  const harbors = buildHarborsFromCoords(topo, frameSize, baseHarbors, config.mapVariant === 'random', rng);
+  const harbors = buildHarborsFromCoords(
+    topo,
+    frameSize,
+    baseHarbors,
+    is56 || config.mapVariant === 'random',
+    rng,
+  );
   const robberHexId = is3p
     ? findHexIdByNumber(baseSpecs, 12)
     : Math.max(0, baseSpecs.findIndex((s) => s[0] === 'desert'));
 
+  const pirateStartHexId = is56 ? getHexIndexByRowCol(56, 3, 7) : null;
   const board = finalizeBoardFromSpecs(topo, frameSize, 'heading_for_new_shores', baseSpecs, harbors, {
     robberHexId,
-    pirateStartHexId: null,
+    pirateStartHexId,
     pirateFrameAnchor: getFrameAnchorRight(frameSize),
   });
 
@@ -685,12 +765,47 @@ const S2_4P_HARBORS: HarborCoordSpec[] = [
   { row: 6, col: 0, dir: 2, type: 'grain' },
 ];
 
+// Six Islands (5–6 player official variant of Four Islands)
+const S2_56_SPECS: HexSpec[] = [
+  // Row 0 (7)
+  ['wool', 12], ['ore', 4], ['sea', null], ['lumber', 6], ['sea', null], ['ore', 9], ['wool', 6],
+  // Row 1 (8)
+  ['lumber', 8], ['ore', 10], ['sea', null], ['ore', 11], ['brick', 10], ['sea', null], ['grain', 3], ['brick', 10],
+  // Row 2 (9)
+  ['brick', 11], ['grain', 9], ['sea', null], ['wool', 3], ['lumber', 4], ['sea', null], ['sea', null], ['lumber', 4], ['sea', null],
+  // Row 3 (8)
+  ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['sea', null],
+  // Row 4 (9)
+  ['sea', null], ['brick', 4], ['sea', null], ['sea', null], ['wool', 8], ['lumber', 10], ['sea', null], ['lumber', 5], ['grain', 6],
+  // Row 5 (8)
+  ['lumber', 9], ['grain', 12], ['sea', null], ['grain', 5], ['ore', 3], ['sea', null], ['brick', 8], ['wool', 9],
+  // Row 6 (7)
+  ['wool', 5], ['ore', 6], ['sea', null], ['wool', 2], ['sea', null], ['brick', 5], ['grain', 2],
+];
+
+const S2_56_HARBORS: HarborCoordSpec[] = [
+  { row: 0, col: 1, dir: 3, type: HARBOR_TYPES_56_11[0] },
+  { row: 1, col: 1, dir: 0, type: HARBOR_TYPES_56_11[1] },
+  { row: 2, col: 1, dir: 1, type: HARBOR_TYPES_56_11[2] },
+  { row: 0, col: 3, dir: 4, type: HARBOR_TYPES_56_11[3] },
+  { row: 0, col: 6, dir: 4, type: HARBOR_TYPES_56_11[4] },
+  { row: 1, col: 6, dir: 1, type: HARBOR_TYPES_56_11[5] },
+  { row: 5, col: 0, dir: 2, type: HARBOR_TYPES_56_11[6] },
+  { row: 6, col: 1, dir: 4, type: HARBOR_TYPES_56_11[7] },
+  { row: 5, col: 3, dir: 1, type: HARBOR_TYPES_56_11[8] },
+  { row: 6, col: 5, dir: 1, type: HARBOR_TYPES_56_11[9] },
+  { row: 5, col: 7, dir: 5, type: HARBOR_TYPES_56_11[10] },
+];
+
 function generateS2(config: SeafarersConfig, playerCount: number, rng: SeededRng): BoardState {
+  const is56 = playerCount >= 5;
   const is3p = playerCount <= 3;
-  const frameSize: SeafarersFrameSize = 35;
+  const frameSize: SeafarersFrameSize = is56 ? 56 : 35;
   const topo = buildSeafarersGeometry(frameSize);
-  const baseSpecs = (is3p ? S2_3P_SPECS : S2_4P_SPECS).map((s) => [...s] as [TerrainType, number | null, boolean?]);
-  const baseHarbors = is3p ? S2_3P_HARBORS : S2_4P_HARBORS;
+  const baseSpecs = (is56 ? S2_56_SPECS : is3p ? S2_3P_SPECS : S2_4P_SPECS).map(
+    (s) => [...s] as [TerrainType, number | null, boolean?],
+  );
+  const baseHarbors = is56 ? S2_56_HARBORS : is3p ? S2_3P_HARBORS : S2_4P_HARBORS;
 
   if (config.mapVariant === 'random') {
     const landIds = baseSpecs.map((s, i) => (s[0] !== 'sea' ? i : -1)).filter((i) => i >= 0);
@@ -710,12 +825,19 @@ function generateS2(config: SeafarersConfig, playerCount: number, rng: SeededRng
     }
   }
 
-  const harbors = buildHarborsFromCoords(topo, frameSize, baseHarbors, config.mapVariant === 'random', rng);
+  const harbors = buildHarborsFromCoords(
+    topo,
+    frameSize,
+    baseHarbors,
+    is56 || config.mapVariant === 'random',
+    rng,
+  );
   const robberHexId = findHexIdByNumber(baseSpecs, 12);
+  const pirateStartHexId = is56 ? getHexIndexByRowCol(56, 3, 0) : null;
 
   return finalizeBoardFromSpecs(topo, frameSize, 'four_islands', baseSpecs, harbors, {
     robberHexId,
-    pirateStartHexId: null,
+    pirateStartHexId,
     pirateFrameAnchor: getFrameAnchorRight(frameSize),
   });
 }
@@ -781,19 +903,64 @@ const S3_4P_HARBORS: HarborCoordSpec[] = [
   { row: 6, col: 0, dir: 1, type: 'generic' },
 ];
 
-function generateS3(config: SeafarersConfig, playerCount: number, rng: SeededRng): BoardState {
-  const is3p = playerCount <= 3;
-  const frameSize: SeafarersFrameSize = 42;
-  const topo = buildSeafarersGeometry(frameSize);
-  const baseSpecs = (is3p ? S3_3P_SPECS : S3_4P_SPECS).map((s) => [...s] as [TerrainType, number | null, boolean?]);
-  const baseHarbors = is3p ? S3_3P_HARBORS : S3_4P_HARBORS;
+const S3_56_SPECS: HexSpec[] = [
+  // Row 0 (7)
+  ['lumber', 10], ['sea', null], ['fog', null], ['fog', null], ['sea', null], ['lumber', 9], ['grain', 2],
+  // Row 1 (8)
+  ['wool', 6], ['sea', null], ['fog', null], ['fog', null], ['fog', null], ['sea', null], ['grain', 5], ['ore', 12],
+  // Row 2 (9)
+  ['grain', 12], ['brick', 4], ['sea', null], ['fog', null], ['fog', null], ['fog', null], ['sea', null], ['wool', 4], ['brick', 8],
+  // Row 3 (8)
+  ['ore', 11], ['wool', 5], ['sea', null], ['fog', null], ['fog', null], ['sea', null], ['lumber', 6], ['wool', 3],
+  // Row 4 (9)
+  ['grain', 6], ['lumber', 3], ['sea', null], ['fog', null], ['fog', null], ['fog', null], ['sea', null], ['ore', 9], ['grain', 4],
+  // Row 5 (8)
+  ['brick', 9], ['wool', 8], ['sea', null], ['fog', null], ['fog', null], ['fog', null], ['sea', null], ['brick', 10],
+  // Row 6 (7)
+  ['brick', 11], ['ore', 10], ['sea', null], ['fog', null], ['fog', null], ['sea', null], ['lumber', 8],
+];
 
-  const fogPool: TerrainType[] = is3p
-    ? ['sea', 'sea', 'gold', 'gold', 'brick', 'brick', 'lumber', 'wool', 'grain', 'grain', 'ore', 'ore']
+const S3_56_HARBORS: HarborCoordSpec[] = [
+  { row: 1, col: 0, dir: 3, type: 'generic' },
+  { row: 2, col: 1, dir: 5, type: 'wool' },
+  { row: 3, col: 0, dir: 2, type: 'ore' },
+  { row: 5, col: 0, dir: 2, type: 'generic' },
+  { row: 6, col: 1, dir: 4, type: 'generic' },
+  { row: 0, col: 5, dir: 3, type: 'lumber' },
+  { row: 1, col: 6, dir: 1, type: 'wool' },
+  { row: 2, col: 8, dir: 4, type: 'generic' },
+  { row: 4, col: 8, dir: 4, type: 'brick' },
+  { row: 4, col: 8, dir: 0, type: 'grain' },
+  { row: 5, col: 7, dir: 2, type: 'generic' },
+];
+
+function generateS3(config: SeafarersConfig, playerCount: number, rng: SeededRng): BoardState {
+  const is56 = playerCount >= 5;
+  const is3p = playerCount <= 3;
+  const frameSize: SeafarersFrameSize = is56 ? 56 : 42;
+  const topo = buildSeafarersGeometry(frameSize);
+  const baseSpecs = (is56 ? S3_56_SPECS : is3p ? S3_3P_SPECS : S3_4P_SPECS).map(
+    (s) => [...s] as [TerrainType, number | null, boolean?],
+  );
+  const baseHarbors = is56 ? S3_56_HARBORS : is3p ? S3_3P_HARBORS : S3_4P_HARBORS;
+
+  const fogPool: TerrainType[] = is56
+    ? [
+        'sea', 'sea', 'sea',
+        'desert',
+        'gold', 'gold', 'gold',
+        'brick', 'brick',
+        'lumber', 'lumber',
+        'wool', 'wool',
+        'grain', 'grain',
+        'ore', 'ore', 'ore',
+      ]
     : ['sea', 'sea', 'gold', 'gold', 'brick', 'brick', 'lumber', 'wool', 'grain', 'grain', 'ore', 'ore'];
-  const fogNumbers: number[] = is3p
-    ? [3, 3, 4, 5, 6, 8, 9, 10, 11, 12]
-    : [3, 4, 5, 6, 8, 9, 10, 11, 11, 12];
+  const fogNumbers: number[] = is56
+    ? [2, 2, 3, 3, 4, 5, 5, 6, 8, 9, 10, 11, 11, 12]
+    : is3p
+      ? [3, 3, 4, 5, 6, 8, 9, 10, 11, 12]
+      : [3, 4, 5, 6, 8, 9, 10, 11, 11, 12];
 
   // Ensure fog count matches pool (trim or pad with sea if needed)
   const fogIds = baseSpecs.map((s, i) => (s[0] === 'fog' ? i : -1)).filter((i) => i >= 0);
@@ -827,12 +994,15 @@ function generateS3(config: SeafarersConfig, playerCount: number, rng: SeededRng
   }
 
   const harbors = buildHarborsFromCoords(topo, frameSize, baseHarbors, config.mapVariant === 'random', rng);
-  const robberHexId = findHexIdByNumber(baseSpecs, 12);
+  const robberHexId =
+    is56 && config.mapVariant !== 'random'
+      ? getHexIndexByRowCol(56, 2, 0)
+      : findHexIdByNumber(baseSpecs, 12);
 
   return finalizeBoardFromSpecs(topo, frameSize, 'fog_islands', baseSpecs, harbors, {
     robberHexId,
     pirateStartHexId: null,
-    pirateFrameAnchor: getFrameAnchorRight(frameSize),
+    pirateFrameAnchor: is56 ? [0, 6.2] : getFrameAnchorRight(frameSize),
     fogHiddenTerrains,
     fogNumberDeck,
   });
@@ -899,72 +1069,204 @@ const S4_4P_HARBORS: HarborCoordSpec[] = [
   { row: 6, col: 1, dir: 0, type: 'generic' },
 ];
 
+const S4_56_SPECS: HexSpec[] = [
+  // Row 0 (8)
+  ['gold', 4, true], ['ore', 6, true], ['brick', 11, true], ['sea', null, true], ['lumber', 12, true], ['grain', 5, true], ['ore', 3, true], ['brick', 6, true],
+  // Row 1 (9)
+  ['lumber', 5, true], ['wool', 2, true], ['desert', null], ['desert', null], ['desert', null], ['desert', null], ['desert', null], ['sea', null], ['sea', null, true],
+  // Row 2 (10)
+  ['sea', null], ['sea', null], ['sea', null], ['grain', 2], ['lumber', 8], ['wool', 9], ['lumber', 10], ['sea', null], ['sea', null], ['gold', 10, true],
+  // Row 3 (9)
+  ['ore', 4], ['lumber', 5], ['grain', 10], ['brick', 5], ['wool', 10], ['lumber', 4], ['brick', 8], ['sea', null], ['sea', null],
+  // Row 4 (10)
+  ['wool', 12], ['grain', 3], ['brick', 12], ['ore', 6], ['brick', 11], ['ore', 3], ['grain', 9], ['sea', null], ['sea', null], ['ore', 8, true],
+  // Row 5 (9)
+  ['brick', 9], ['ore', 11], ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['wool', 11, true], ['lumber', 3, true],
+  // Row 6 (8)
+  ['wool', 6], ['sea', null], ['wool', 8, true], ['grain', 2, true], ['sea', null, true], ['gold', 4, true], ['sea', null, true], ['grain', 9, true],
+];
+
+const S4_56_HARBORS: HarborCoordSpec[] = [
+  { row: 3, col: 0, dir: 3, type: HARBOR_TYPES_56_11[0] },
+  { row: 3, col: 2, dir: 3, type: HARBOR_TYPES_56_11[1] },
+  { row: 2, col: 6, dir: 5, type: HARBOR_TYPES_56_11[2] },
+  { row: 3, col: 6, dir: 0, type: HARBOR_TYPES_56_11[3] },
+  { row: 4, col: 6, dir: 1, type: HARBOR_TYPES_56_11[4] },
+  { row: 4, col: 4, dir: 1, type: HARBOR_TYPES_56_11[5] },
+  { row: 4, col: 3, dir: 1, type: HARBOR_TYPES_56_11[6] },
+  { row: 4, col: 2, dir: 0, type: HARBOR_TYPES_56_11[7] },
+  { row: 5, col: 1, dir: 0, type: HARBOR_TYPES_56_11[8] },
+  { row: 6, col: 0, dir: 1, type: HARBOR_TYPES_56_11[9] },
+  { row: 4, col: 0, dir: 3, type: HARBOR_TYPES_56_11[10] },
+];
+
 function generateS4(config: SeafarersConfig, playerCount: number, rng: SeededRng): BoardState {
+  const is56 = playerCount >= 5;
   const is3p = playerCount <= 3;
-  const frameSize: SeafarersFrameSize = is3p ? 35 : 42;
+  const frameSize: SeafarersFrameSize = is56 ? 63 : is3p ? 35 : 42;
   const topo = buildSeafarersGeometry(frameSize);
-  const baseSpecs = (is3p ? S4_3P_SPECS : S4_4P_SPECS).map((s) => [...s] as [TerrainType, number | null, boolean?]);
-  const baseHarbors = is3p ? S4_3P_HARBORS : S4_4P_HARBORS;
+  const baseSpecs = (is56 ? S4_56_SPECS : is3p ? S4_3P_SPECS : S4_4P_SPECS).map(
+    (s) => [...s] as [TerrainType, number | null, boolean?],
+  );
+  const baseHarbors = is56 ? S4_56_HARBORS : is3p ? S4_3P_HARBORS : S4_4P_HARBORS;
 
-  // Tag the 3 NW tiles behind the desert strip as their own negative islandId (-1)
-  const nwForeignIds = new Set([
-    getHexIndexByRowCol(frameSize, 0, 0),
-    getHexIndexByRowCol(frameSize, 1, 0),
-    getHexIndexByRowCol(frameSize, 2, 0),
-  ]);
   const customIslandTags = new Map<number, number>();
-  for (const id of nwForeignIds) {
-    customIslandTags.set(id, -1);
-  }
 
-  if (config.mapVariant === 'random') {
-    const mainIds: number[] = [];
-    const foreignIds: number[] = [];
-    for (let i = 0; i < baseSpecs.length; i++) {
-      if (baseSpecs[i][0] === 'desert' || baseSpecs[i][0] === 'sea') continue;
-      if (baseSpecs[i][2]) {
-        foreignIds.push(i);
-      } else {
-        mainIds.push(i);
+  if (is56) {
+    const northWestIds = [
+      getHexIndexByRowCol(63, 0, 0),
+      getHexIndexByRowCol(63, 0, 1),
+      getHexIndexByRowCol(63, 0, 2),
+      getHexIndexByRowCol(63, 1, 0),
+      getHexIndexByRowCol(63, 1, 1),
+    ];
+    const northEastIds = [
+      getHexIndexByRowCol(63, 0, 4),
+      getHexIndexByRowCol(63, 0, 5),
+      getHexIndexByRowCol(63, 0, 6),
+      getHexIndexByRowCol(63, 0, 7),
+    ];
+    const northAllIds = [...northWestIds, getHexIndexByRowCol(63, 0, 3), ...northEastIds];
+
+    if (config.mapVariant === 'random') {
+      const mainIds: number[] = [];
+      const foreignIds: number[] = [];
+      for (let i = 0; i < baseSpecs.length; i++) {
+        if (baseSpecs[i][0] === 'desert') continue;
+        if (baseSpecs[i][2]) {
+          foreignIds.push(i);
+        } else if (baseSpecs[i][0] !== 'sea') {
+          mainIds.push(i);
+        }
+      }
+      const mainTerrains = rng.shuffle(mainIds.map((i) => baseSpecs[i][0]));
+      const mainNumbers = mainIds.map((i) => baseSpecs[i][1]).filter((n): n is number => n !== null);
+      for (let i = 0; i < mainIds.length; i++) {
+        baseSpecs[mainIds[i]][0] = mainTerrains[i];
+        baseSpecs[mainIds[i]][1] = null;
+      }
+
+      // PDF p. 13: shuffle all red-bordered islet tiles including the 4 seas
+      const foreignTerrains = rng.shuffle(foreignIds.map((i) => baseSpecs[i][0]));
+      const foreignNumbers = foreignIds.map((i) => baseSpecs[i][1]).filter((n): n is number => n !== null);
+      for (let i = 0; i < foreignIds.length; i++) {
+        baseSpecs[foreignIds[i]][0] = foreignTerrains[i];
+        baseSpecs[foreignIds[i]][1] = null;
+      }
+
+      const mainNumMap = assignNumbersWithConstraints(
+        mainIds,
+        mainNumbers,
+        topo.hexes.map((h) => h.neighborHexIds),
+        rng,
+      );
+      for (const [hid, num] of mainNumMap.entries()) {
+        baseSpecs[hid][1] = num;
+      }
+
+      const foreignProdIds = foreignIds.filter(
+        (id) => baseSpecs[id][0] !== 'sea' && baseSpecs[id][0] !== 'desert',
+      );
+      const noRed = new Set(foreignProdIds.filter((id) => baseSpecs[id][0] === 'gold'));
+      const fNumMap = assignNumbersWithConstraints(
+        foreignProdIds,
+        foreignNumbers,
+        topo.hexes.map((h) => h.neighborHexIds),
+        rng,
+        { noRedOnHexIds: noRed },
+      );
+      for (const [hid, num] of fNumMap.entries()) {
+        baseSpecs[hid][1] = num;
       }
     }
-    // Keep the 3 NW foreign tiles left of the desert intact as per p.15
-    const mainTerrains = rng.shuffle(mainIds.map((i) => baseSpecs[i][0]));
-    const mainNumbers = mainIds.map((i) => baseSpecs[i][1]).filter((n): n is number => n !== null);
-    for (let i = 0; i < mainIds.length; i++) {
-      baseSpecs[mainIds[i]][0] = mainTerrains[i];
-      baseSpecs[mainIds[i]][1] = null;
+
+    // Tag connected non-sea foreign hexes behind the 5-desert barrier with negative island IDs
+    const northSet = new Set(northAllIds.filter((id) => baseSpecs[id][0] !== 'sea'));
+    const seen = new Set<number>();
+    let nextTag = -1;
+    for (const startId of northSet) {
+      if (seen.has(startId)) continue;
+      const tag = nextTag--;
+      const q = [startId];
+      seen.add(startId);
+      while (q.length > 0) {
+        const cur = q.shift()!;
+        customIslandTags.set(cur, tag);
+        for (const nid of topo.hexes[cur].neighborHexIds) {
+          if (northSet.has(nid) && !seen.has(nid)) {
+            seen.add(nid);
+            q.push(nid);
+          }
+        }
+      }
+    }
+  } else {
+    // Tag the 3 NW tiles behind the desert strip as their own negative islandId (-1)
+    const nwForeignIds = new Set([
+      getHexIndexByRowCol(frameSize, 0, 0),
+      getHexIndexByRowCol(frameSize, 1, 0),
+      getHexIndexByRowCol(frameSize, 2, 0),
+    ]);
+    for (const id of nwForeignIds) {
+      customIslandTags.set(id, -1);
     }
 
-    const movableForeignIds = foreignIds.filter((id) => !nwForeignIds.has(id));
-    const ft = rng.shuffle(movableForeignIds.map((i) => baseSpecs[i][0]));
-    const fn = foreignIds.map((i) => baseSpecs[i][1]).filter((n): n is number => n !== null);
-    for (let i = 0; i < movableForeignIds.length; i++) {
-      baseSpecs[movableForeignIds[i]][0] = ft[i];
-    }
-    for (const id of foreignIds) baseSpecs[id][1] = null;
+    if (config.mapVariant === 'random') {
+      const mainIds: number[] = [];
+      const foreignIds: number[] = [];
+      for (let i = 0; i < baseSpecs.length; i++) {
+        if (baseSpecs[i][0] === 'desert' || baseSpecs[i][0] === 'sea') continue;
+        if (baseSpecs[i][2]) {
+          foreignIds.push(i);
+        } else {
+          mainIds.push(i);
+        }
+      }
+      // Keep the 3 NW foreign tiles left of the desert intact as per p.15
+      const mainTerrains = rng.shuffle(mainIds.map((i) => baseSpecs[i][0]));
+      const mainNumbers = mainIds.map((i) => baseSpecs[i][1]).filter((n): n is number => n !== null);
+      for (let i = 0; i < mainIds.length; i++) {
+        baseSpecs[mainIds[i]][0] = mainTerrains[i];
+        baseSpecs[mainIds[i]][1] = null;
+      }
 
-    const allProd = [...mainIds, ...foreignIds];
-    const allNums = [...mainNumbers, ...fn];
-    const noRed = new Set(allProd.filter((id) => baseSpecs[id][0] === 'gold'));
-    const numMap = assignNumbersWithConstraints(
-      allProd,
-      allNums,
-      topo.hexes.map((h) => h.neighborHexIds),
-      rng,
-      { noRedOnHexIds: noRed },
-    );
-    for (const [hid, num] of numMap.entries()) {
-      baseSpecs[hid][1] = num;
+      const movableForeignIds = foreignIds.filter((id) => !nwForeignIds.has(id));
+      const ft = rng.shuffle(movableForeignIds.map((i) => baseSpecs[i][0]));
+      const fn = foreignIds.map((i) => baseSpecs[i][1]).filter((n): n is number => n !== null);
+      for (let i = 0; i < movableForeignIds.length; i++) {
+        baseSpecs[movableForeignIds[i]][0] = ft[i];
+      }
+      for (const id of foreignIds) baseSpecs[id][1] = null;
+
+      const allProd = [...mainIds, ...foreignIds];
+      const allNums = [...mainNumbers, ...fn];
+      const noRed = new Set(allProd.filter((id) => baseSpecs[id][0] === 'gold'));
+      const numMap = assignNumbersWithConstraints(
+        allProd,
+        allNums,
+        topo.hexes.map((h) => h.neighborHexIds),
+        rng,
+        { noRedOnHexIds: noRed },
+      );
+      for (const [hid, num] of numMap.entries()) {
+        baseSpecs[hid][1] = num;
+      }
     }
   }
 
-  const harbors = buildHarborsFromCoords(topo, frameSize, baseHarbors, config.mapVariant === 'random', rng);
+  const harbors = buildHarborsFromCoords(
+    topo,
+    frameSize,
+    baseHarbors,
+    is56 || config.mapVariant === 'random',
+    rng,
+  );
   const desertIdx = Math.max(0, baseSpecs.findIndex((s) => s[0] === 'desert'));
+  const pirateStartHexId = is56 ? getHexIndexByRowCol(63, 6, 6) : null;
 
   const board = finalizeBoardFromSpecs(topo, frameSize, 'through_the_desert', baseSpecs, harbors, {
     robberHexId: desertIdx,
-    pirateStartHexId: null,
+    pirateStartHexId,
     pirateFrameAnchor: getFrameAnchorRight(frameSize),
     customIslandTags,
   });
@@ -1002,15 +1304,35 @@ const S5_SPECS: HexSpec[] = [
   ['desert', null, true], ['brick', null, true], ['sea', null], ['brick', null, true], ['desert', null, true], ['gold', null, true],
 ];
 
+const S5_56_SPECS: HexSpec[] = [
+  // Row 0 (8) — top 3 outer 2-hex islets + sea
+  ['desert', null, true], ['desert', null, true], ['sea', null], ['gold', null, true], ['gold', null, true], ['sea', null], ['wool', null, true], ['wool', null, true],
+  // Row 1 (9) — open channel
+  ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['sea', null],
+  // Row 2 (10) — main island row 1
+  ['grain', 3], ['brick', 5], ['ore', 11], ['wool', 8], ['brick', 4], ['lumber', 10], ['grain', 4], ['brick', 3], ['lumber', 8], ['ore', 5],
+  // Row 3 (9) — main island row 2
+  ['lumber', 11], ['wool', 12], ['lumber', 5], ['grain', 10], ['wool', 5], ['brick', 9], ['grain', 2], ['wool', 9], ['brick', 10],
+  // Row 4 (10) — main island row 3
+  ['lumber', 6], ['ore', 4], ['grain', 9], ['brick', 8], ['lumber', 11], ['ore', 3], ['wool', 4], ['grain', 6], ['lumber', 3], ['ore', 6],
+  // Row 5 (9) — open channel
+  ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['sea', null],
+  // Row 6 (8) — bottom 3 outer 2-hex islets + sea
+  ['desert', null, true], ['desert', null, true], ['sea', null], ['ore', null, true], ['brick', null, true], ['sea', null], ['grain', null, true], ['gold', null, true],
+];
+
 function generateS5(
   config: SeafarersConfig,
-  _playerCount: number,
+  playerCount: number,
   rng: SeededRng,
   drawnDevCards: DevCardType[],
 ): BoardState {
-  const frameSize: SeafarersFrameSize = 49;
+  const is56 = playerCount >= 5;
+  const frameSize: SeafarersFrameSize = is56 ? 63 : 49;
   const topo = buildSeafarersGeometry(frameSize);
-  const baseSpecs = S5_SPECS.map((s) => [...s] as [TerrainType, number | null, boolean?]);
+  const baseSpecs = (is56 ? S5_56_SPECS : S5_SPECS).map(
+    (s) => [...s] as [TerrainType, number | null, boolean?],
+  );
 
   const mainIds: number[] = [];
   const noProductionHexIds = new Set<number>();
@@ -1028,11 +1350,19 @@ function generateS5(
     for (let i = 0; i < mainIds.length; i++) {
       baseSpecs[mainIds[i]][0] = terrains[i];
     }
-    const rightThree = new Set([
-      getHexIndexByRowCol(49, 2, 5),
-      getHexIndexByRowCol(49, 3, 5),
-      getHexIndexByRowCol(49, 4, 5),
-    ]);
+    const rightThree = new Set(
+      is56
+        ? [
+            getHexIndexByRowCol(63, 2, 9),
+            getHexIndexByRowCol(63, 3, 8),
+            getHexIndexByRowCol(63, 4, 9),
+          ]
+        : [
+            getHexIndexByRowCol(49, 2, 5),
+            getHexIndexByRowCol(49, 3, 5),
+            getHexIndexByRowCol(49, 4, 5),
+          ],
+    );
     const numMap = assignNumbersWithConstraints(
       mainIds,
       numbers,
@@ -1045,10 +1375,12 @@ function generateS5(
     }
   }
 
-  // Pirate starts at Row 0, Col 2 sea hex
-  const pirateStartHexId = getHexIndexByRowCol(49, 0, 2);
-  // Robber starts on the top-center desert (Row 0, Col 3)
-  const robberHexId = getHexIndexByRowCol(49, 0, 3);
+  const pirateStartHexId = is56
+    ? getHexIndexByRowCol(63, 6, 2)
+    : getHexIndexByRowCol(49, 0, 2);
+  const robberHexId = is56
+    ? getHexIndexByRowCol(63, 0, 0)
+    : getHexIndexByRowCol(49, 0, 3);
 
   const board = finalizeBoardFromSpecs(topo, frameSize, 'forgotten_tribe', baseSpecs, [], {
     robberHexId,
@@ -1057,34 +1389,33 @@ function generateS5(
   });
 
   // Main island setup only
-  const mainLandHex = board.hexes[getHexIndexByRowCol(49, 3, 2)];
+  const mainLandHex = board.hexes[getHexIndexByRowCol(frameSize, 3, is56 ? 4 : 2)];
   markSetupOnlyOnIslands(board.vertices, board.hexes, new Set([mainLandHex.islandId!]));
 
-  // Place 8 VP chits on outer islets per map-16.png
-  const vpSpots: Array<[number, number, 0 | 1 | 2 | 3 | 4 | 5]> = [
-    [0, 0, 5],
-    [0, 3, 5],
-    [0, 5, 5],
-    [2, 7, 5],
-    [4, 7, 5],
-    [6, 0, 0],
-    [6, 3, 2],
-    [6, 5, 0],
-  ];
+  const vpSpots: Array<[number, number, 0 | 1 | 2 | 3 | 4 | 5]> = is56
+    ? [
+        [0, 0, 3], [0, 1, 3], [0, 3, 5], [0, 4, 4], [0, 6, 3],
+        [6, 0, 0], [6, 3, 0], [6, 4, 1], [6, 6, 0], [6, 7, 0],
+      ]
+    : [
+        [0, 0, 5], [0, 3, 5], [0, 5, 5], [2, 7, 5],
+        [4, 7, 5], [6, 0, 0], [6, 3, 2], [6, 5, 0],
+      ];
   for (const [row, col, corner] of vpSpots) {
-    const vid = getVertexOfHexCorner(topo, getHexIndexByRowCol(49, row, col), corner);
+    const vid = getVertexOfHexCorner(topo, getHexIndexByRowCol(frameSize, row, col), corner);
     board.vertices[vid].tribeGift = { kind: 'vp', claimedBy: null };
   }
 
-  // Place 4 face-down Dev Cards on outer islet ends per map-16.png
-  const devSpots: Array<[number, number, 0 | 1 | 2 | 3 | 4 | 5]> = [
-    [0, 0, 2],
-    [0, 5, 0],
-    [6, 0, 3],
-    [6, 5, 5],
-  ];
+  const devSpots: Array<[number, number, 0 | 1 | 2 | 3 | 4 | 5]> = is56
+    ? [
+        [0, 0, 2], [0, 4, 5], [0, 7, 0],
+        [6, 0, 3], [6, 3, 2], [6, 7, 5],
+      ]
+    : [
+        [0, 0, 2], [0, 5, 0], [6, 0, 3], [6, 5, 5],
+      ];
   devSpots.forEach(([row, col, corner], idx) => {
-    const vid = getVertexOfHexCorner(topo, getHexIndexByRowCol(49, row, col), corner);
+    const vid = getVertexOfHexCorner(topo, getHexIndexByRowCol(frameSize, row, col), corner);
     board.vertices[vid].tribeGift = {
       kind: 'dev_card',
       devCardType: drawnDevCards[idx] ?? 'knight',
@@ -1092,25 +1423,21 @@ function generateS5(
     };
   });
 
-  // Place 6 shuffled harbors (5 special + 1 generic) as claimable gifts per map-16.png
-  const harborPool: HarborType[] = rng.shuffle([
-    'generic',
-    'lumber',
-    'brick',
-    'wool',
-    'grain',
-    'ore',
-  ]);
-  const harborGiftSpots: Array<[number, number, 0 | 1 | 2 | 3 | 4 | 5]> = [
-    [0, 0, 3],
-    [0, 3, 3],
-    [2, 7, 4],
-    [4, 7, 0],
-    [6, 0, 2],
-    [6, 3, 1],
-  ];
+  const harborPool: HarborType[] = rng.shuffle(
+    is56
+      ? [...HARBOR_TYPES_56_8]
+      : ['generic', 'lumber', 'brick', 'wool', 'grain', 'ore'],
+  );
+  const harborGiftSpots: Array<[number, number, 0 | 1 | 2 | 3 | 4 | 5]> = is56
+    ? [
+        [0, 1, 5], [0, 3, 3], [0, 6, 4], [0, 7, 4],
+        [6, 0, 2], [6, 1, 0], [6, 4, 0], [6, 6, 2],
+      ]
+    : [
+        [0, 0, 3], [0, 3, 3], [2, 7, 4], [4, 7, 0], [6, 0, 2], [6, 3, 1],
+      ];
   harborGiftSpots.forEach(([row, col, corner], idx) => {
-    const vid = getVertexOfHexCorner(topo, getHexIndexByRowCol(49, row, col), corner);
+    const vid = getVertexOfHexCorner(topo, getHexIndexByRowCol(frameSize, row, col), corner);
     board.vertices[vid].tribeGift = {
       kind: 'harbor',
       harborType: harborPool[idx],
@@ -1154,10 +1481,44 @@ const S6_HARBORS: HarborCoordSpec[] = [
   { row: 6, col: 4, dir: 0, type: 'generic' },
 ];
 
-function generateS6(config: SeafarersConfig, _playerCount: number, rng: SeededRng): BoardState {
-  const frameSize: SeafarersFrameSize = 42;
+const S6_56_SPECS: HexSpec[] = [
+  // Row 0 (7) — north main arc
+  ['lumber', 4], ['wool', 6], ['brick', 5], ['grain', 12], ['brick', 3], ['wool', 11], ['grain', 8],
+  // Row 1 (8)
+  ['grain', 3], ['lumber', 12], ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['lumber', 3], ['ore', 9],
+  // Row 2 (9)
+  ['grain', 11], ['sea', null], ['sea', null], ['desert', null, true], ['sea', null], ['desert', null, true], ['sea', null], ['sea', null], ['wool', 3],
+  // Row 3 (8)
+  ['sea', null], ['sea', null], ['gold', null, true], ['sea', null], ['sea', null], ['sea', null], ['gold', null, true], ['sea', null],
+  // Row 4 (9)
+  ['ore', 8], ['sea', null], ['sea', null], ['desert', null, true], ['sea', null], ['desert', null, true], ['sea', null], ['sea', null], ['ore', 2],
+  // Row 5 (8)
+  ['brick', 9], ['grain', 2], ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['wool', 11], ['ore', 4],
+  // Row 6 (7) — south main arc
+  ['wool', 10], ['lumber', 6], ['ore', 5], ['lumber', 11], ['lumber', 8], ['grain', 10], ['brick', 6],
+];
+
+const S6_56_HARBORS: HarborCoordSpec[] = [
+  { row: 0, col: 0, dir: 3, type: HARBOR_TYPES_56_11[0] },
+  { row: 0, col: 3, dir: 3, type: HARBOR_TYPES_56_11[1] },
+  { row: 0, col: 5, dir: 3, type: HARBOR_TYPES_56_11[2] },
+  { row: 1, col: 0, dir: 2, type: HARBOR_TYPES_56_11[3] },
+  { row: 1, col: 7, dir: 5, type: HARBOR_TYPES_56_11[4] },
+  { row: 4, col: 8, dir: 5, type: HARBOR_TYPES_56_11[5] },
+  { row: 5, col: 0, dir: 2, type: HARBOR_TYPES_56_11[6] },
+  { row: 5, col: 7, dir: 0, type: HARBOR_TYPES_56_11[7] },
+  { row: 6, col: 1, dir: 1, type: HARBOR_TYPES_56_11[8] },
+  { row: 6, col: 3, dir: 0, type: HARBOR_TYPES_56_11[9] },
+  { row: 6, col: 5, dir: 0, type: HARBOR_TYPES_56_11[10] },
+];
+
+function generateS6(config: SeafarersConfig, playerCount: number, rng: SeededRng): BoardState {
+  const is56 = playerCount >= 5;
+  const frameSize: SeafarersFrameSize = is56 ? 56 : 42;
   const topo = buildSeafarersGeometry(frameSize);
-  const baseSpecs = S6_SPECS.map((s) => [...s] as [TerrainType, number | null, boolean?]);
+  const baseSpecs = (is56 ? S6_56_SPECS : S6_SPECS).map(
+    (s) => [...s] as [TerrainType, number | null, boolean?],
+  );
 
   const mainIds: number[] = [];
   const noProductionHexIds = new Set<number>();
@@ -1186,13 +1547,17 @@ function generateS6(config: SeafarersConfig, _playerCount: number, rng: SeededRn
     }
   }
 
-  const harbors = buildHarborsFromCoords(topo, frameSize, S6_HARBORS, true, rng);
-  // Robber starts on a hex with number 12
-  const robberHexId = findHexIdByNumber(baseSpecs, 12);
+  const harbors = buildHarborsFromCoords(topo, frameSize, is56 ? S6_56_HARBORS : S6_HARBORS, true, rng);
+  const robberHexId = is56
+    ? config.mapVariant === 'random'
+      ? findHexIdByNumber(baseSpecs, 11)
+      : getHexIndexByRowCol(56, 2, 0)
+    : findHexIdByNumber(baseSpecs, 12);
+  const pirateStartHexId = is56 ? getHexIndexByRowCol(56, 3, 7) : null;
 
   const board = finalizeBoardFromSpecs(topo, frameSize, 'cloth_for_catan', baseSpecs, harbors, {
     robberHexId,
-    pirateStartHexId: null,
+    pirateStartHexId,
     pirateFrameAnchor: getFrameAnchorRight(frameSize),
     clothReserve: 10,
     noProductionHexIds,
@@ -1207,19 +1572,23 @@ function generateS6(config: SeafarersConfig, _playerCount: number, rng: SeededRn
   }
   markSetupOnlyOnIslands(board.vertices, board.hexes, mainIslands);
 
-  // Place 8 Native Villages (5 cloth each) on North & South corners of the 4 central islets
-  const villages: Array<[number, number, 0 | 1 | 2 | 3 | 4 | 5, number]> = [
-    [2, 3, 4, 11],
-    [2, 3, 1, 8],
-    [3, 2, 4, 10],
-    [3, 2, 1, 9],
-    [3, 4, 4, 4],
-    [3, 4, 1, 5],
-    [4, 3, 4, 6],
-    [4, 3, 1, 3],
-  ];
+  const villages: Array<[number, number, 0 | 1 | 2 | 3 | 4 | 5, number]> = is56
+    ? [
+        [3, 2, 4, 4], [3, 2, 1, 9],
+        [2, 3, 4, 2], [2, 3, 1, 5],
+        [4, 3, 4, 6], [4, 3, 1, 12],
+        [2, 5, 4, 10], [2, 5, 1, 8],
+        [4, 5, 4, 9], [4, 5, 1, 10],
+        [3, 6, 4, 4], [3, 6, 1, 5],
+      ]
+    : [
+        [2, 3, 4, 11], [2, 3, 1, 8],
+        [3, 2, 4, 10], [3, 2, 1, 9],
+        [3, 4, 4, 4], [3, 4, 1, 5],
+        [4, 3, 4, 6], [4, 3, 1, 3],
+      ];
   for (const [row, col, corner, num] of villages) {
-    const vid = getVertexOfHexCorner(topo, getHexIndexByRowCol(42, row, col), corner);
+    const vid = getVertexOfHexCorner(topo, getHexIndexByRowCol(frameSize, row, col), corner);
     board.vertices[vid].nativeVillage = {
       number: num,
       clothRemaining: 5,
@@ -1323,12 +1692,70 @@ const S7_PLAYER_STARTS: readonly S7PlayerStartSpec[] = [
   },
 ];
 
-function generateS7(_config: SeafarersConfig, playerCount: number, rng: SeededRng): BoardState {
-  const frameSize: SeafarersFrameSize = 49;
-  const topo = buildSeafarersGeometry(frameSize);
-  const baseSpecs = S7_SPECS.map((s) => [...s] as [TerrainType, number | null, boolean?]);
+const S7_56_SPECS: HexSpec[] = [
+  // Row 0 (8)
+  ['gold', 3, true], ['sea', null], ['ore', 6, true], ['sea', null], ['sea', null], ['wool', 5], ['grain', 4], ['brick', 9],
+  // Row 1 (9)
+  ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['desert', null], ['sea', null], ['ore', 3], ['brick', 10], ['lumber', 11],
+  // Row 2 (10)
+  ['gold', 11, true], ['desert', null, true], ['ore', 8, true], ['sea', null], ['sea', null], ['sea', null], ['lumber', 12], ['lumber', 6], ['wool', 4], ['lumber', 10],
+  // Row 3 (9)
+  ['sea', null], ['sea', null], ['sea', null], ['desert', null], ['sea', null], ['grain', 6], ['grain', 4], ['ore', 5], ['wool', 8],
+  // Row 4 (10)
+  ['gold', 11, true], ['desert', null, true], ['ore', 6, true], ['sea', null], ['sea', null], ['sea', null], ['wool', 2], ['wool', 10], ['brick', 3], ['wool', 5],
+  // Row 5 (9)
+  ['sea', null], ['sea', null], ['sea', null], ['sea', null], ['desert', null], ['sea', null], ['grain', 11], ['ore', 9], ['brick', 8],
+  // Row 6 (8)
+  ['gold', 3, true], ['sea', null], ['ore', 8, true], ['sea', null], ['sea', null], ['lumber', 9], ['grain', 5], ['lumber', 4],
+];
 
-  // No-production tiles: unnumbered brick hills on West islands + unnumbered pasture in center
+const S7_56_HARBORS: HarborCoordSpec[] = [
+  { row: 0, col: 6, dir: 3, type: HARBOR_TYPES_56_9[0] },
+  { row: 0, col: 7, dir: 3, type: HARBOR_TYPES_56_9[1] },
+  { row: 0, col: 7, dir: 5, type: HARBOR_TYPES_56_9[2] },
+  { row: 1, col: 8, dir: 5, type: HARBOR_TYPES_56_9[3] },
+  { row: 3, col: 8, dir: 5, type: HARBOR_TYPES_56_9[4] },
+  { row: 5, col: 8, dir: 5, type: HARBOR_TYPES_56_9[5] },
+  { row: 6, col: 7, dir: 5, type: HARBOR_TYPES_56_9[6] },
+  { row: 6, col: 7, dir: 1, type: HARBOR_TYPES_56_9[7] },
+  { row: 6, col: 6, dir: 1, type: HARBOR_TYPES_56_9[8] },
+];
+
+const S7_56_PATROL_LOOP_ROW_COLS: ReadonlyArray<readonly [number, number]> = [
+  [6, 4], // X start
+  [6, 3],
+  [5, 3],
+  [4, 3],
+  [3, 2], // '!' safe sea hex (no raids when fleet stops here)
+  [2, 3],
+  [1, 3],
+  [0, 3],
+  [0, 4],
+  [1, 5],
+  [2, 5],
+  [3, 4],
+  [4, 5],
+  [5, 5],
+];
+
+const S7_56_PLAYER_STARTS: readonly S7PlayerStartSpec[] = [
+  { eastSettlement: [0, 5, 3], eastShip: [0, 4, 4], westColorClaim: [0, 2, 5], fortress: [0, 0, 3] }, // 0: red
+  { eastSettlement: [0, 5, 2], eastShip: [0, 4, 0], westColorClaim: [0, 2, 0], fortress: [0, 0, 1] }, // 1: white
+  { eastSettlement: [3, 5, 3], eastShip: [3, 4, 4], westColorClaim: [2, 2, 0], fortress: [2, 0, 0] }, // 2: blue
+  { eastSettlement: [3, 5, 2], eastShip: [3, 4, 0], westColorClaim: [4, 2, 5], fortress: [4, 0, 5] }, // 3: orange
+  { eastSettlement: [6, 5, 3], eastShip: [6, 4, 4], westColorClaim: [6, 2, 5], fortress: [6, 0, 4] }, // 4: green
+  { eastSettlement: [6, 5, 2], eastShip: [6, 4, 0], westColorClaim: [6, 2, 0], fortress: [6, 0, 2] }, // 5: purple
+];
+
+function generateS7(_config: SeafarersConfig, playerCount: number, rng: SeededRng): BoardState {
+  const is56 = playerCount >= 5;
+  const frameSize: SeafarersFrameSize = is56 ? 63 : 49;
+  const topo = buildSeafarersGeometry(frameSize);
+  const baseSpecs = (is56 ? S7_56_SPECS : S7_SPECS).map(
+    (s) => [...s] as [TerrainType, number | null, boolean?],
+  );
+
+  // No-production tiles: unnumbered non-sea, non-desert tiles
   const noProductionHexIds = new Set<number>();
   for (let i = 0; i < baseSpecs.length; i++) {
     if (baseSpecs[i][0] !== 'sea' && baseSpecs[i][0] !== 'desert' && baseSpecs[i][1] === null) {
@@ -1336,38 +1763,46 @@ function generateS7(_config: SeafarersConfig, playerCount: number, rng: SeededRn
     }
   }
 
-  const harbors = buildHarborsFromCoords(topo, frameSize, S7_HARBORS, true, rng);
-  const patrolLoop = buildS7PatrolLoop(topo);
-  const pirateStartHexId = patrolLoop[0] ?? getHexIndexByRowCol(49, 6, 3);
+  const harbors = buildHarborsFromCoords(
+    topo,
+    frameSize,
+    is56 ? S7_56_HARBORS : S7_HARBORS,
+    true,
+    rng,
+  );
+  const patrolLoop = is56
+    ? S7_56_PATROL_LOOP_ROW_COLS.map(([r, c]) => getHexIndexByRowCol(63, r, c))
+    : buildS7PatrolLoop(topo);
+  const pirateStartHexId = patrolLoop[0] ?? getHexIndexByRowCol(frameSize, 6, is56 ? 4 : 3);
+  const pirateSafeHexIds = is56 ? [getHexIndexByRowCol(63, 3, 2)] : undefined;
 
   const board = finalizeBoardFromSpecs(topo, frameSize, 'pirate_islands', baseSpecs, harbors, {
     robberHexId: -1,
     pirateStartHexId,
     piratePatrolHexIds: patrolLoop,
+    ...(pirateSafeHexIds ? { pirateSafeHexIds } : {}),
     noProductionHexIds,
   });
 
   // Normal setup ONLY on East island
-  const eastHex = board.hexes[getHexIndexByRowCol(49, 3, 5)];
+  const eastHex = board.hexes[getHexIndexByRowCol(frameSize, 3, is56 ? 6 : 5)];
   markSetupOnlyOnIslands(board.vertices, board.hexes, new Set([eastHex.islandId!]));
 
   // Pre-place East coastal settlement + ship, West color claim token, and Pirate Fortress (strength 3)
-  const activeCount = Math.min(playerCount, S7_PLAYER_STARTS.length);
+  const starts = is56 ? S7_56_PLAYER_STARTS : S7_PLAYER_STARTS;
+  const activeCount = Math.min(playerCount, starts.length);
   for (let pid = 0; pid < activeCount; pid++) {
-    const start = S7_PLAYER_STARTS[pid];
+    const start = starts[pid];
     const settVid = getVertexOfHexCorner(
       topo,
-      getHexIndexByRowCol(49, start.eastSettlement[0], start.eastSettlement[1]),
+      getHexIndexByRowCol(frameSize, start.eastSettlement[0], start.eastSettlement[1]),
       start.eastSettlement[2],
     );
     board.vertices[settVid].building = { playerId: pid, kind: 'settlement' };
-    if (board.vertices[settVid].harbor) {
-      // handled in createInitialState
-    }
 
     const shipEid = getEdgeOfHexDir(
       topo,
-      getHexIndexByRowCol(49, start.eastShip[0], start.eastShip[1]),
+      getHexIndexByRowCol(frameSize, start.eastShip[0], start.eastShip[1]),
       start.eastShip[2],
     );
     board.edges[shipEid].shipPlayerId = pid;
@@ -1375,14 +1810,14 @@ function generateS7(_config: SeafarersConfig, playerCount: number, rng: SeededRn
 
     const claimVid = getVertexOfHexCorner(
       topo,
-      getHexIndexByRowCol(49, start.westColorClaim[0], start.westColorClaim[1]),
+      getHexIndexByRowCol(frameSize, start.westColorClaim[0], start.westColorClaim[1]),
       start.westColorClaim[2],
     );
     board.vertices[claimVid].colorClaimPlayerId = pid;
 
     const fortVid = getVertexOfHexCorner(
       topo,
-      getHexIndexByRowCol(49, start.fortress[0], start.fortress[1]),
+      getHexIndexByRowCol(frameSize, start.fortress[0], start.fortress[1]),
       start.fortress[2],
     );
     board.vertices[fortVid].pirateFortress = {
@@ -1427,10 +1862,44 @@ const S8_HARBORS: HarborCoordSpec[] = [
   { row: 3, col: 0, dir: 2, type: 'ore' },
 ];
 
-function generateS8(config: SeafarersConfig, _playerCount: number, rng: SeededRng): BoardState {
-  const frameSize: SeafarersFrameSize = 49;
+const S8_56_SPECS: HexSpec[] = [
+  // Row 0 (8)
+  ['gold', 8, true], ['sea', null], ['wool', 10], ['sea', null], ['grain', 12], ['sea', null], ['sea', null], ['sea', null],
+  // Row 1 (9)
+  ['sea', null], ['sea', null], ['brick', 11], ['sea', null], ['lumber', 11], ['sea', null], ['sea', null], ['desert', null], ['desert', null],
+  // Row 2 (10)
+  ['sea', null], ['brick', 2], ['wool', 5], ['grain', 6], ['brick', 5], ['grain', 3], ['wool', 8], ['lumber', 11], ['desert', null], ['sea', null],
+  // Row 3 (9)
+  ['sea', null], ['grain', 9], ['ore', 3], ['lumber', 4], ['ore', 6], ['grain', 10], ['wool', 9], ['brick', 10], ['desert', null],
+  // Row 4 (10)
+  ['sea', null], ['sea', null], ['brick', 8], ['wool', 5], ['sea', null], ['brick', 4], ['lumber', 8], ['ore', 12], ['sea', null], ['sea', null],
+  // Row 5 (9)
+  ['gold', 6, true], ['sea', null], ['lumber', 10], ['ore', 3], ['sea', null], ['ore', 9], ['grain', 4], ['sea', null], ['lumber', 4, true],
+  // Row 6 (8)
+  ['sea', null], ['ore', 5], ['lumber', 9], ['sea', null], ['wool', 2], ['wool', 11], ['sea', null], ['gold', 6, true],
+];
+
+const S8_56_HARBORS: HarborCoordSpec[] = [
+  { row: 2, col: 1, dir: 2, type: HARBOR_TYPES_56_11[0] },
+  { row: 2, col: 2, dir: 3, type: HARBOR_TYPES_56_11[1] },
+  { row: 2, col: 3, dir: 4, type: HARBOR_TYPES_56_11[2] },
+  { row: 2, col: 5, dir: 4, type: HARBOR_TYPES_56_11[3] },
+  { row: 4, col: 2, dir: 2, type: HARBOR_TYPES_56_11[4] },
+  { row: 3, col: 3, dir: 0, type: HARBOR_TYPES_56_11[5] },
+  { row: 4, col: 7, dir: 0, type: HARBOR_TYPES_56_11[6] },
+  { row: 5, col: 2, dir: 2, type: HARBOR_TYPES_56_11[7] },
+  { row: 5, col: 6, dir: 0, type: HARBOR_TYPES_56_11[8] },
+  { row: 6, col: 1, dir: 0, type: HARBOR_TYPES_56_11[9] },
+  { row: 6, col: 4, dir: 0, type: HARBOR_TYPES_56_11[10] },
+];
+
+function generateS8(config: SeafarersConfig, playerCount: number, rng: SeededRng): BoardState {
+  const is56 = playerCount >= 5;
+  const frameSize: SeafarersFrameSize = is56 ? 63 : 49;
   const topo = buildSeafarersGeometry(frameSize);
-  const baseSpecs = S8_SPECS.map((s) => [...s] as [TerrainType, number | null, boolean?]);
+  const baseSpecs = (is56 ? S8_56_SPECS : S8_SPECS).map(
+    (s) => [...s] as [TerrainType, number | null, boolean?],
+  );
 
   if (config.mapVariant === 'random') {
     const mainIds = baseSpecs
@@ -1460,16 +1929,32 @@ function generateS8(config: SeafarersConfig, _playerCount: number, rng: SeededRn
     }
   }
 
-  const harbors = buildHarborsFromCoords(topo, frameSize, S8_HARBORS, true, rng);
+  const harbors = buildHarborsFromCoords(
+    topo,
+    frameSize,
+    is56 ? S8_56_HARBORS : S8_HARBORS,
+    true,
+    rng,
+  );
   const desertIdx = Math.max(0, baseSpecs.findIndex((s) => s[0] === 'desert'));
 
-  const wonders: WonderState[] = [
-    { id: 'great_wall', claimedBy: null, stage: 0 },
-    { id: 'great_bridge', claimedBy: null, stage: 0 },
-    { id: 'monument', claimedBy: null, stage: 0 },
-    { id: 'great_theater', claimedBy: null, stage: 0 },
-    { id: 'castle', claimedBy: null, stage: 0 },
-  ];
+  const wonders: WonderState[] = is56
+    ? [
+        { id: 'great_wall', claimedBy: null, stage: 0 },
+        { id: 'great_bridge', claimedBy: null, stage: 0 },
+        { id: 'lighthouse', claimedBy: null, stage: 0 },
+        { id: 'monument', claimedBy: null, stage: 0 },
+        { id: 'great_theater', claimedBy: null, stage: 0 },
+        { id: 'great_library', claimedBy: null, stage: 0 },
+        { id: 'castle', claimedBy: null, stage: 0 },
+      ]
+    : [
+        { id: 'great_wall', claimedBy: null, stage: 0 },
+        { id: 'great_bridge', claimedBy: null, stage: 0 },
+        { id: 'monument', claimedBy: null, stage: 0 },
+        { id: 'great_theater', claimedBy: null, stage: 0 },
+        { id: 'castle', claimedBy: null, stage: 0 },
+      ];
 
   const board = finalizeBoardFromSpecs(topo, frameSize, 'wonders_of_catan', baseSpecs, harbors, {
     robberHexId: desertIdx,
@@ -1479,45 +1964,62 @@ function generateS8(config: SeafarersConfig, _playerCount: number, rng: SeededRn
   });
 
   // Main island only for setup
-  const mainLandHex = board.hexes[getHexIndexByRowCol(49, 2, 2)];
+  const mainLandHex = board.hexes[getHexIndexByRowCol(frameSize, 2, is56 ? 4 : 2)];
   markSetupOnlyOnIslands(board.vertices, board.hexes, new Set([mainLandHex.islandId!]));
 
-  // Mark 5 Great Wall vertices along the west edge of the 3 eastern deserts (1,5), (2,6), (3,5)
-  const wallVerts: Array<[number, number, 0 | 1 | 2 | 3 | 4 | 5]> = [
-    [2, 5, 4],
-    [2, 5, 5],
-    [2, 5, 0],
-    [3, 4, 5],
-    [3, 4, 0],
-  ];
+  const wallVerts: Array<[number, number, 0 | 1 | 2 | 3 | 4 | 5]> = is56
+    ? [
+        [2, 7, 4], [2, 7, 5], [2, 7, 0], [3, 7, 5], [3, 7, 0],
+      ]
+    : [
+        [2, 5, 4], [2, 5, 5], [2, 5, 0], [3, 4, 5], [3, 4, 0],
+      ];
   for (const [r, c, k] of wallVerts) {
-    const vid = getVertexOfHexCorner(topo, getHexIndexByRowCol(49, r, c), k);
+    const vid = getVertexOfHexCorner(topo, getHexIndexByRowCol(frameSize, r, c), k);
     board.vertices[vid].wonderSite = 'great_wall';
     board.vertices[vid].forbiddenSetup = true;
     board.vertices[vid].setupAllowed = false;
   }
 
-  // Mark 2 Great Bridge vertices facing each other across the single southern strait edge
-  const bridgeVerts: Array<[number, number, 0 | 1 | 2 | 3 | 4 | 5]> = [
-    [5, 1, 0],
-    [6, 2, 3],
-  ];
+  const bridgeVerts: Array<[number, number, 0 | 1 | 2 | 3 | 4 | 5]> = is56
+    ? [
+        [5, 3, 0], [6, 4, 3],
+      ]
+    : [
+        [5, 1, 0], [6, 2, 3],
+      ];
   for (const [r, c, k] of bridgeVerts) {
-    const vid = getVertexOfHexCorner(topo, getHexIndexByRowCol(49, r, c), k);
+    const vid = getVertexOfHexCorner(topo, getHexIndexByRowCol(frameSize, r, c), k);
     board.vertices[vid].wonderSite = 'great_bridge';
     board.vertices[vid].forbiddenSetup = true;
     board.vertices[vid].setupAllowed = false;
   }
 
-  // Mark 4 `!` forbidden setup vertices (exact 4 land neighbors of the 2 Great Bridge sites)
-  const exclVerts: Array<[number, number, 0 | 1 | 2 | 3 | 4 | 5]> = [
-    [5, 1, 5],
-    [6, 0, 5],
-    [6, 2, 4],
-    [6, 2, 2],
-  ];
+  if (is56) {
+    const lighthouseVerts: Array<[number, number, 0 | 1 | 2 | 3 | 4 | 5]> = [
+      [0, 2, 0],
+      [1, 4, 3],
+    ];
+    for (const [r, c, k] of lighthouseVerts) {
+      const vid = getVertexOfHexCorner(topo, getHexIndexByRowCol(63, r, c), k);
+      board.vertices[vid].wonderSite = 'lighthouse';
+      board.vertices[vid].forbiddenSetup = true;
+      board.vertices[vid].setupAllowed = false;
+    }
+  }
+
+  const exclVerts: Array<[number, number, 0 | 1 | 2 | 3 | 4 | 5]> = is56
+    ? [
+        // 4 neighbors of the northern Lighthouse strait
+        [0, 2, 5], [1, 2, 5], [1, 4, 4], [1, 4, 2],
+        // 4 neighbors of the southern Great Bridge strait
+        [5, 3, 5], [6, 2, 5], [6, 4, 4], [6, 4, 2],
+      ]
+    : [
+        [5, 1, 5], [6, 0, 5], [6, 2, 4], [6, 2, 2],
+      ];
   for (const [r, c, k] of exclVerts) {
-    const vid = getVertexOfHexCorner(topo, getHexIndexByRowCol(49, r, c), k);
+    const vid = getVertexOfHexCorner(topo, getHexIndexByRowCol(frameSize, r, c), k);
     board.vertices[vid].forbiddenSetup = true;
     board.vertices[vid].setupAllowed = false;
   }
@@ -1531,42 +2033,79 @@ function generateS8(config: SeafarersConfig, _playerCount: number, rng: SeededRn
 
 function generateNewWorld(
   config: SeafarersConfig,
-  _playerCount: number,
+  playerCount: number,
   rng: SeededRng,
 ): BoardState {
-  const frameSize: SeafarersFrameSize = 42;
+  const is56 = playerCount >= 5;
+  const frameSize: SeafarersFrameSize = is56 ? 63 : 42;
   const topo = buildSeafarersGeometry(frameSize);
   const useGold = Boolean(config.newWorldGoldRivers);
 
-  const landTerrains: LandTerrainType[] = useGold
+  const landTerrains: LandTerrainType[] = is56
+    ? useGold
+      ? [
+          'desert', 'desert', 'desert',
+          'gold', 'gold', 'gold', 'gold',
+          'brick', 'brick', 'brick', 'brick', 'brick', 'brick', 'brick',
+          'lumber', 'lumber', 'lumber', 'lumber', 'lumber', 'lumber', 'lumber',
+          'wool', 'wool', 'wool', 'wool', 'wool', 'wool', 'wool',
+          'grain', 'grain', 'grain', 'grain', 'grain', 'grain', 'grain',
+          'ore', 'ore', 'ore', 'ore', 'ore', 'ore', 'ore',
+        ]
+      : [
+          'desert', 'desert', 'desert',
+          'brick', 'brick', 'brick', 'brick', 'brick', 'brick', 'brick', 'brick',
+          'lumber', 'lumber', 'lumber', 'lumber', 'lumber', 'lumber', 'lumber', 'lumber',
+          'wool', 'wool', 'wool', 'wool', 'wool', 'wool', 'wool', 'wool',
+          'grain', 'grain', 'grain', 'grain', 'grain', 'grain', 'grain', 'grain',
+          'ore', 'ore', 'ore', 'ore', 'ore', 'ore', 'ore',
+        ]
+    : useGold
+      ? [
+          'gold', 'gold',
+          'brick', 'brick', 'brick', 'brick',
+          'lumber', 'lumber', 'lumber', 'lumber', 'lumber',
+          'wool', 'wool', 'wool', 'wool',
+          'grain', 'grain', 'grain', 'grain',
+          'ore', 'ore', 'ore', 'ore',
+        ]
+      : [
+          'brick', 'brick', 'brick', 'brick',
+          'lumber', 'lumber', 'lumber', 'lumber', 'lumber',
+          'wool', 'wool', 'wool', 'wool', 'wool',
+          'grain', 'grain', 'grain', 'grain', 'grain',
+          'ore', 'ore', 'ore', 'ore',
+        ];
+  const numberPool = is56
     ? [
-        'gold', 'gold',
-        'brick', 'brick', 'brick', 'brick',
-        'lumber', 'lumber', 'lumber', 'lumber', 'lumber',
-        'wool', 'wool', 'wool', 'wool',
-        'grain', 'grain', 'grain', 'grain',
-        'ore', 'ore', 'ore', 'ore',
+        2, 2,
+        3, 3, 3,
+        4, 4, 4, 4,
+        5, 5, 5, 5, 5,
+        6, 6, 6, 6, 6,
+        8, 8, 8, 8, 8,
+        9, 9, 9, 9, 9,
+        10, 10, 10, 10,
+        11, 11, 11, 11,
+        12, 12,
       ]
-    : [
-        'brick', 'brick', 'brick', 'brick',
-        'lumber', 'lumber', 'lumber', 'lumber', 'lumber',
-        'wool', 'wool', 'wool', 'wool', 'wool',
-        'grain', 'grain', 'grain', 'grain', 'grain',
-        'ore', 'ore', 'ore', 'ore',
-      ];
-  const numberPool = [2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 12];
+    : [2, 3, 3, 3, 4, 4, 4, 5, 5, 5, 6, 6, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 12];
 
-  // Try several archipelago layouts until we get 3..6 distinct islands with good coastal play
+  const seedCount = is56 ? 6 : 4;
+  const minIslands = is56 ? 5 : 3;
+  const maxIslands = is56 ? 8 : 6;
+
+  // Try several archipelago layouts until we get distinct islands with good coastal play
   let chosenLandSet = new Set<number>();
   for (let attempt = 0; attempt < 25; attempt++) {
     const candidate = new Set<number>();
-    const targetLandCount = landTerrains.length; // 23
-    const seeds = rng.shuffle(topo.hexes.map((h) => h.id)).slice(0, 4);
+    const targetLandCount = landTerrains.length;
+    const seeds = rng.shuffle(topo.hexes.map((h) => h.id)).slice(0, seedCount);
     for (const s of seeds) candidate.add(s);
 
     // Grow clustered islands with sea gaps
     let safety = 0;
-    while (candidate.size < targetLandCount && safety < 200) {
+    while (candidate.size < targetLandCount && safety < 240) {
       safety++;
       const current = Array.from(candidate);
       const pick = current[rng.nextInt(current.length)];
@@ -1576,7 +2115,7 @@ function generateNewWorld(
         if (!candidate.has(n)) {
           // Mild bias to keep a few islands separate
           const touchCount = topo.hexes[n].neighborHexIds.filter((x) => candidate.has(x)).length;
-          if (touchCount <= 2 || safety > 60) {
+          if (touchCount <= 2 || safety > 80) {
             candidate.add(n);
             added = true;
             break;
@@ -1599,7 +2138,7 @@ function generateNewWorld(
     computeConnectedIslands(tempHexes);
     const islands = new Set(tempHexes.map((h) => h.islandId).filter((x): x is number => x != null));
     chosenLandSet = candidate;
-    if (islands.size >= 3 && islands.size <= 6) break;
+    if (islands.size >= minIslands && islands.size <= maxIslands) break;
   }
 
   const shuffledLand = rng.shuffle(landTerrains);
@@ -1608,7 +2147,7 @@ function generateNewWorld(
     return [shuffledLand.pop()!, null];
   });
 
-  const landIds = Array.from(chosenLandSet);
+  const landIds = Array.from(chosenLandSet).filter((id) => specs[id][0] !== 'desert');
   const noRed = new Set(landIds.filter((id) => specs[id][0] === 'gold'));
   const numMap = assignNumbersWithConstraints(
     landIds,
@@ -1621,11 +2160,14 @@ function generateNewWorld(
     specs[hid][1] = num;
   }
 
-  // Place 10 harbors (5 special + 5 generic 3:1) on coastal land edges with NO shared vertices
-  const harborTypes: HarborType[] = rng.shuffle([
-    'generic', 'generic', 'generic', 'generic', 'generic',
-    'lumber', 'brick', 'wool', 'grain', 'ore',
-  ]);
+  const harborTypes: HarborType[] = rng.shuffle(
+    is56
+      ? [...HARBOR_TYPES_56_11]
+      : [
+          'generic', 'generic', 'generic', 'generic', 'generic',
+          'lumber', 'brick', 'wool', 'grain', 'ore',
+        ],
+  );
   const coastalCandidates: Array<{ landHexId: number; dir: 0 | 1 | 2 | 3 | 4 | 5; edgeId: number; vIds: [number, number] }> = [];
   for (const h of topo.hexes) {
     if (specs[h.id][0] === 'sea') continue;
@@ -1653,7 +2195,8 @@ function generateNewWorld(
     harbors.push(createHarborOnLandEdge(topo, c.landHexId, c.dir, harbors.length, harborTypes[harbors.length]));
   }
 
-  const robberHexId = findHexIdByNumber(specs, 12);
+  const desertIdx = specs.findIndex((s) => s[0] === 'desert');
+  const robberHexId = desertIdx >= 0 ? desertIdx : findHexIdByNumber(specs, 12);
   return finalizeBoardFromSpecs(topo, frameSize, 'new_world', specs, harbors, {
     robberHexId,
     pirateStartHexId: null,

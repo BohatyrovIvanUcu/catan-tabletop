@@ -1,10 +1,11 @@
 import { getBoardMode, getTotalResourceCount, getVisibleVP } from './rules.ts';
-import type {
-  GameEvent,
-  GameState,
-  PlayerState,
-  PublicGameView,
-  PublicOpponentView,
+import {
+  isSeafarersBoardMode,
+  type GameEvent,
+  type GameState,
+  type PlayerState,
+  type PublicGameView,
+  type PublicOpponentView,
 } from './types.ts';
 
 const RECENT_PUBLIC_EVENT_LIMIT = 120;
@@ -153,7 +154,7 @@ export function buildPublicView(state: GameState, viewerId: number): PublicGameV
       ownedHarbors: [...p.ownedHarbors],
       ...(p.bonusVp !== undefined ? { bonusVp: p.bonusVp } : {}),
       ...(p.clothCount !== undefined ? { clothCount: p.clothCount } : {}),
-      ...(state.config.boardMode === 'seafarers' ? { warshipCount } : {}),
+      ...(isSeafarersBoardMode(state.config.boardMode) ? { warshipCount } : {}),
       ...(ownedWonder ? { wonderId: ownedWonder.id, wonderStage: ownedWonder.stage } : {}),
       ...(fortV?.pirateFortress ? { fortressStrengthRemaining: fortV.pirateFortress.strengthRemaining } : {}),
     });
@@ -186,6 +187,7 @@ export function buildPublicView(state: GameState, viewerId: number): PublicGameV
       pirateStartHexId: state.board.pirateStartHexId,
       pirateFrameAnchor: state.board.pirateFrameAnchor ? [...state.board.pirateFrameAnchor] : undefined,
       piratePatrolHexIds: state.board.piratePatrolHexIds ? [...state.board.piratePatrolHexIds] : undefined,
+      pirateSafeHexIds: state.board.pirateSafeHexIds ? [...state.board.pirateSafeHexIds] : undefined,
       fogNumberDeck: state.board.fogNumberDeck ? [] : undefined,
       fogNumberDeckCount: state.board.fogNumberDeckCount ?? state.board.fogNumberDeck?.length,
       clothReserve: state.board.clothReserve,

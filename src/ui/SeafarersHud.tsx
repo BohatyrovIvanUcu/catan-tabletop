@@ -13,6 +13,7 @@ import { getLegalActions } from '../engine/rules.ts';
 import {
   RESOURCE_TYPES,
   WONDER_STAGE_COSTS,
+  isSeafarersBoardMode,
 } from '../engine/types.ts';
 import { translate, type I18nKey } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
@@ -29,7 +30,7 @@ export function SeafarersHud(): React.JSX.Element | null {
   const wondersOpen = useGameStore((s) => s.wondersDrawerOpen);
   const setWondersOpen = useGameStore((s) => s.setWondersDrawerOpen);
 
-  const isSeafarers = gameState?.board.boardMode === 'seafarers';
+  const isSeafarers = isSeafarersBoardMode(gameState?.board.boardMode);
   const scenarioId = gameState?.board.scenarioId ?? null;
   const isMyTurn = Boolean(
     gameState &&

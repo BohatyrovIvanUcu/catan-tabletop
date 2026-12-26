@@ -14,6 +14,8 @@ const ALL_MODEL_PATHS = [
   '/models/sea_frame_sf_35.glb',
   '/models/sea_frame_sf_42.glb',
   '/models/sea_frame_sf_49.glb',
+  '/models/sea_frame_sf_56.glb',
+  '/models/sea_frame_sf_63.glb',
   '/models/hex_forest.glb',
   '/models/hex_hills.glb',
   '/models/hex_pasture.glb',
@@ -47,6 +49,8 @@ const ALL_MODEL_PATHS = [
   '/models/wonder_monument.glb',
   '/models/wonder_great_wall.glb',
   '/models/wonder_great_bridge.glb',
+  '/models/wonder_lighthouse.glb',
+  '/models/wonder_great_library.glb',
   '/models/wonder_wall_segment.glb',
   '/models/die.glb',
   '/models/player_tray.glb',
@@ -54,6 +58,8 @@ const ALL_MODEL_PATHS = [
   '/models/card_tray.glb',
   '/models/player_marker_1.glb',
   '/models/player_marker_2.glb',
+  '/models/player_marker_sf_1.glb',
+  '/models/player_marker_sf_2.glb',
   '/models/sheep.glb',
 ] as const;
 
@@ -77,7 +83,7 @@ export function TabletopCanvas(): React.JSX.Element {
           position: [0.4, 8.7, 9.8],
           fov: 40,
           near: 0.2,
-          far: 80,
+          far: 100,
         }}
         gl={{
           antialias: true,
@@ -87,7 +93,7 @@ export function TabletopCanvas(): React.JSX.Element {
       >
         {/* Warm sunlit tabletop room ambience (never dark void) */}
         <color attach="background" args={['#E7D9C4']} />
-        <fog attach="fog" args={['#E7D9C4', 34, 72]} />
+        <fog attach="fog" args={['#E7D9C4', 42, 92]} />
 
         {/* Sky-to-warm-wood hemisphere fill */}
         <hemisphereLight args={['#D8EEFF', '#B68B61', 0.78]} />

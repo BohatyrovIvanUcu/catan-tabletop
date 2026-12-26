@@ -420,8 +420,8 @@ describe('Task 2 tabletop & player prop GLB assets', () => {
     expect(wonder.materialNames).toContain('marker_stone');
   });
 
-  it('seafarers sea frames (35/42/49) surround their hexes without overlapping r <= 0.99 of any hex center', () => {
-    for (const size of [35, 42, 49] as const) {
+  it('seafarers sea frames (35/42/49/56/63) surround their hexes without overlapping r <= 0.99 of any hex center', () => {
+    for (const size of [35, 42, 49, 56, 63] as const) {
       const file = modelPath(`sea_frame_sf_${size}`);
       expect(fs.existsSync(file)).toBe(true);
       const glb = inspectGlb(file);
@@ -483,6 +483,8 @@ describe('Task 2 tabletop & player prop GLB assets', () => {
       { name: 'wonder_monument', minH: 0.84, maxH: 1.02, requiredNodes: ['base', 'stage_1', 'stage_2', 'stage_3', 'stage_4'] },
       { name: 'wonder_great_wall', minH: 0.60, maxH: 0.78, requiredNodes: ['base', 'stage_1', 'stage_2', 'stage_3', 'stage_4'] },
       { name: 'wonder_great_bridge', minH: 0.66, maxH: 0.82, requiredNodes: ['card_base', 'base', 'stage_1', 'stage_2', 'stage_3', 'stage_4'] },
+      { name: 'wonder_lighthouse', minH: 0.90, maxH: 1.04, requiredNodes: ['card_base', 'base', 'stage_1', 'stage_2', 'stage_3', 'stage_4'] },
+      { name: 'wonder_great_library', minH: 0.78, maxH: 0.92, requiredNodes: ['base', 'stage_1', 'stage_2', 'stage_3', 'stage_4'] },
       { name: 'wonder_wall_segment', minH: 0.56, maxH: 0.70, requiredNodes: ['wall_body', 'tower_body', 'beacon'] },
     ] as const;
 
@@ -504,5 +506,25 @@ describe('Task 2 tabletop & player prop GLB assets', () => {
     const bridge = inspectGlb(modelPath('wonder_great_bridge'));
     expect(span(bridge.min[0], bridge.max[0])).toBeGreaterThanOrEqual(0.96);
     expect(span(bridge.min[0], bridge.max[0])).toBeLessThanOrEqual(1.06);
+  });
+
+  it('seafarers 5-6 nautical paired markers (1 & 2) rest at y=0 with expected dimensions and materials', () => {
+    for (const marker of [
+      { name: 'player_marker_sf_1', minH: 0.66, maxH: 0.78 },
+      { name: 'player_marker_sf_2', minH: 0.60, maxH: 0.72 },
+    ] as const) {
+      const file = modelPath(marker.name);
+      expect(fs.existsSync(file), `Missing ${marker.name}.glb`).toBe(true);
+      const glb = inspectGlb(file);
+      expect(glb.vertices.length, `${marker.name} vertices`).toBeGreaterThan(80);
+      expect(glb.min[1], `${marker.name} minY`).toBeGreaterThanOrEqual(-0.005);
+      expect(glb.min[1], `${marker.name} minY`).toBeLessThanOrEqual(0.005);
+      expect(glb.max[1], `${marker.name} maxY`).toBeGreaterThanOrEqual(marker.minH);
+      expect(glb.max[1], `${marker.name} maxY`).toBeLessThanOrEqual(marker.maxH);
+      const w = span(glb.min[0], glb.max[0]);
+      expect(w, `${marker.name} width`).toBeGreaterThanOrEqual(0.45);
+      expect(w, `${marker.name} width`).toBeLessThanOrEqual(0.55);
+      expect(glb.materialNames.length, `${marker.name} materials`).toBeGreaterThanOrEqual(4);
+    }
   });
 });

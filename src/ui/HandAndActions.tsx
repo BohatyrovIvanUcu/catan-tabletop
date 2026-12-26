@@ -28,6 +28,7 @@ import {
   RESOURCE_TYPES,
   SEAFARERS_PIECE_LIMITS,
   WONDER_STAGE_COSTS,
+  isSeafarersBoardMode,
 } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
@@ -259,7 +260,7 @@ export function HandAndActions({
   const hasLargestArmy = gameState.largestArmyHolder === human.id;
   const colorStyle = PLAYER_COLOR_STYLES[human.color];
 
-  const isSeafarers = gameState.board.boardMode === 'seafarers';
+  const isSeafarers = isSeafarersBoardMode(gameState.board.boardMode);
   const hasWonders =
     gameState.board.scenarioId === 'wonders_of_catan' &&
     (gameState.board.wonders?.length ?? 0) > 0;

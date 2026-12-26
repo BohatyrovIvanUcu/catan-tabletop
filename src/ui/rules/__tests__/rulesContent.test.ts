@@ -80,7 +80,12 @@ describe('rulesContent & interactive rulebook helpers', () => {
         'monument',
         'great_wall',
         'great_bridge',
+        'great_library',
+        'lighthouse',
       ]);
+      expect(
+        book.seafarers.wondersSection.items.filter((w) => w.extension56Only).map((w) => w.id),
+      ).toEqual(['great_library', 'lighthouse']);
       for (const w of book.seafarers.wondersSection.items) {
         expect(w.cost).toEqual(WONDER_STAGE_COSTS[w.id]);
         expect(w.prerequisite.trim().length).toBeGreaterThan(0);

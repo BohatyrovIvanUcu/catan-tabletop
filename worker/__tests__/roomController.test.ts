@@ -837,6 +837,56 @@ describe('RoomController', () => {
       want: { lumber: 0, brick: 1, wool: 0, grain: 0, ore: 0 },
     });
     expect(findMessage(tradeRes, 'c1', 'ACTION_REJECTED')).toBeDefined();
+    // Also verify switching straight from seafarers (4p) -> 6p preserves Seafarers edition (seafarers_5_6)
+    const sfCtrl = new RoomController('SF56AB', null, clock);
+    sfCtrl.handleMessage('c1', { type: 'HELLO', nickname: 'Admiral' });
+    sfCtrl.handleMessage('c1', {
+      type: 'UPDATE_LOBBY',
+      boardMode: 'seafarers',
+      seafarers: { scenarioId: 'forgotten_tribe', mapVariant: 'official' },
+    });
+    sfCtrl.handleMessage('c1', { type: 'UPDATE_LOBBY', playerCount: 6 });
+    let sfSnap = sfCtrl.buildPublicRoomSnapshot();
+    expect(sfSnap.settings.boardMode).toBe('seafarers_5_6');
+    expect(sfSnap.settings.playerCount).toBe(6);
+    expect(sfSnap.seats).toHaveLength(6);
+
+    sfCtrl.handleMessage('c1', { type: 'SELECT_COLOR', color: 'purple' });
+    sfSnap = sfCtrl.buildPublicRoomSnapshot();
+    expect(sfSnap.seats[0].color).toBe('purple');
+
+    sfCtrl.handleMessage('c1', { type: 'START_GAME' });
+    const sfGs = sfCtrl.getPersistedState().gameState!;
+    expect(sfGs.board.boardMode).toBe('seafarers_5_6');
+    expect(sfGs.board.hexes).toHaveLength(63);
+    expect(sfGs.bank.lumber).toBe(24);
+    // S5 5–6 deals 6 cards from the 34-card dev deck onto tribe gift vertices, leaving 28 in the deck
+    const devGiftCount = sfGs.board.vertices.filter((v) => v.tribeGift?.kind === 'dev_card').length;
+    expect(devGiftCount).toBe(6);
+    expect(sfGs.devDeck).toHaveLength(28);
+    expect(sfGs.devDeck.length + devGiftCount).toBe(34);
+
+    // Adapted SECOND turn in seafarers_5_6 still rejects domestic trade
+    sfGs.phase = 'MAIN';
+    sfGs.pairedTurnStage = 'SECOND';
+    sfGs.currentPlayerIndex = 0;
+    sfGs.players[0].resources.lumber = 2;
+    const sfTradeRes = sfCtrl.handleMessage('c1', {
+      type: 'PROPOSE_TRADE',
+      give: { lumber: 1, brick: 0, wool: 0, grain: 0, ore: 0 },
+      want: { lumber: 0, brick: 1, wool: 0, grain: 0, ore: 0 },
+    });
+    expect(findMessage(sfTradeRes, 'c1', 'ACTION_REJECTED')).toBeDefined();
+
+    // Verify switching back to 4p preserves Seafarers edition and remaps purple -> base color
+    const sfDownCtrl = new RoomController('SF56DN', null, clock);
+    sfDownCtrl.handleMessage('c1', { type: 'HELLO', nickname: 'Captain' });
+    sfDownCtrl.handleMessage('c1', { type: 'UPDATE_LOBBY', boardMode: 'seafarers_5_6', playerCount: 5 });
+    sfDownCtrl.handleMessage('c1', { type: 'SELECT_COLOR', color: 'green' });
+    sfDownCtrl.handleMessage('c1', { type: 'UPDATE_LOBBY', playerCount: 4 });
+    const downSnap = sfDownCtrl.buildPublicRoomSnapshot();
+    expect(downSnap.settings.boardMode).toBe('seafarers');
+    expect(['red', 'blue', 'orange', 'white']).toContain(downSnap.seats[0].color);
   });
 
   it('supports Seafarers lobby mode, color remap, parallel GOLD_PICK, and fog/S5 secrecy per viewer', () => {

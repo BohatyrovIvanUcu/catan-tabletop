@@ -1,18 +1,19 @@
 import { buildBoardGeometry } from './geometry.ts';
 import { createRng, type SeededRng } from './rng.ts';
 import { generateSeafarersBoard } from './seafarersScenarios.ts';
-import type {
-  BoardMode,
-  BoardState,
-  DevCardType,
-  EdgeNode,
-  HarborSpec,
-  HarborType,
-  HexTile,
-  MapPreset,
-  SeafarersConfig,
-  TerrainType,
-  VertexNode,
+import {
+  isSeafarersBoardMode,
+  type BoardMode,
+  type BoardState,
+  type DevCardType,
+  type EdgeNode,
+  type HarborSpec,
+  type HarborType,
+  type HexTile,
+  type MapPreset,
+  type SeafarersConfig,
+  type TerrainType,
+  type VertexNode,
 } from './types.ts';
 
 const TERRAIN_POOL: readonly TerrainType[] = [
@@ -198,11 +199,11 @@ export function generateBoard(
     drawnDevCardsForS5?: DevCardType[];
   },
 ): BoardState {
-  if (boardMode === 'seafarers') {
+  if (isSeafarersBoardMode(boardMode)) {
     const defaultVariant = preset === 'random_balanced' ? 'random' : 'official';
     return generateSeafarersBoard(
       options?.seafarers ?? { scenarioId: 'heading_for_new_shores', mapVariant: defaultVariant },
-      options?.playerCount ?? 4,
+      options?.playerCount ?? (boardMode === 'seafarers_5_6' ? 6 : 4),
       seed,
       options?.drawnDevCardsForS5 ?? [],
     );

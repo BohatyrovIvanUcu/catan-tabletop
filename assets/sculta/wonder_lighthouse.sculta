@@ -1,0 +1,108 @@
+# Wonder 6: Lighthouse (Маяк) — 4-stage coastal beacon tower for 5–6 players
+# Z-up in Sculta -> Y-up in glTF. Footprint ~0.76x0.76, height ~0.94, resting on z0 = 0.
+
+def pennant_pole(x, y, z0, h=0.095) = cyl(0.0055, h, segs=8, at=(x, y, z0 + h/2))
+def pennant_cloth(x, y, z0, h=0.095, dir=1) = extrude2d([(0, -0.004), (0, 0.004), (0.072 * dir, 0.0)], z0 + h - 0.042, z0 + h - 0.006) | move(x, y, 0)
+
+# --- card_base: Tabletop sea vignette around the rocky islet (hidden when mounted on board!) ---
+card_water = cyl(0.39, 0.022, segs=24, z0=0)
+  | mat("sea_shallow", color=(0.14, 0.42, 0.62), roughness=0.35)
+  | group("card_base")
+
+# --- base: Sculpted sea-rock island plinth & circular harbor apron ---
+_rock_main = cyl(0.31, 0.056, segs=12, z0=0) | bevel(top_rim, 0.016, segs=1)
+_rock_a = cyl(0.14, 0.048, segs=8, z0=0, at=(-0.21, -0.10, 0)) | bevel(top_rim, 0.014, segs=1)
+_rock_b = cyl(0.13, 0.042, segs=7, z0=0, at=(0.20, 0.14, 0)) | bevel(top_rim, 0.012, segs=1)
+base_rocks = union([_rock_main, _rock_a, _rock_b])
+  | mat("wonder_stone_dark", color=(0.44, 0.43, 0.41), roughness=0.84)
+  | group("base")
+
+base_apron = cyl(0.24, 0.026, segs=16, z0=0.046)
+  | mat("wonder_stone", color=(0.74, 0.71, 0.65), roughness=0.72)
+  | group("base")
+
+# --- stage_1: Octagonal stone breakwater wall, landing pier & arched keeper's steps ---
+_plinth = cyl(0.205, 0.105, segs=8, z0=0.064) | bevel(top_rim, 0.010, segs=1)
+_pier = box(0.22, 0.11, 0.056, z0=0.028, at=(0, -0.225, 0)) | bevel(top_rim, 0.008, segs=1)
+_bollards = [
+  cyl(0.016, 0.044, segs=10, z0=0.072, at=(x, -0.262, 0))
+  for x in [-0.075, 0.075]
+]
+_buttresses = [
+  box(0.046, 0.068, 0.118, z0=0.058) | move(0, 0.185, 0) | rot(0, 0, a)
+  for a in [0, 90, 180, 270]
+]
+stage1_stone = union([_plinth, _pier] + _buttresses)
+  | mat("wonder_stone", color=(0.76, 0.73, 0.67), roughness=0.72)
+  | group("stage_1")
+
+stage1_trim = union(_bollards + [cyl(0.214, 0.022, segs=8, z0=0.158)])
+  | mat("player_trim", color=(0.82, 0.78, 0.72), roughness=0.58)
+  | group("stage_1")
+
+# --- stage_2: Tapered stone lighthouse shaft with arched keeper doorway & recessed windows ---
+_shaft = cone(0.165, 0.116, 0.340, segs=20, z0=0.168)
+_door_frame = box(0.088, 0.056, 0.128, z0=0.168, at=(0, -0.148, 0)) | bevel(top_rim, 0.010, segs=1)
+stage2_shaft = union([_shaft, _door_frame])
+  | mat("wonder_marble", color=(0.93, 0.90, 0.84), roughness=0.46)
+  | group("stage_2")
+
+stage2_band = pipe(0.156, 0.112, 0.092, z0=0.285)
+  | mat("player_primary", color=(0.95, 0.95, 0.95), roughness=0.44)
+  | group("stage_2")
+
+_door_recess = box(0.054, 0.026, 0.094, z0=0.172, at=(0, -0.172, 0))
+_win_a = box(0.036, 0.032, 0.056, z0=0.390, at=(0, -0.118, 0))
+_win_b = box(0.036, 0.032, 0.056, z0=0.390, at=(0, 0.118, 0))
+stage2_dark = union([_door_recess, _win_a, _win_b])
+  | mat("wonder_wood_dark", color=(0.24, 0.17, 0.12), roughness=0.72)
+  | group("stage_2")
+
+# --- stage_3: Cantilevered observation gallery deck, corbel ring, balustrade & upper collar ---
+_corbel = cone(0.118, 0.168, 0.058, segs=20, z0=0.495)
+_deck = cyl(0.184, 0.028, segs=20, z0=0.548) | bevel(top_rim, 0.006, segs=1)
+_rail = pipe(0.176, 0.156, 0.052, z0=0.572)
+_upper_drum = cyl(0.118, 0.068, segs=16, z0=0.568)
+stage3_gallery = union([_corbel, _deck, _upper_drum])
+  | mat("wonder_stone_dark", color=(0.48, 0.46, 0.44), roughness=0.74)
+  | group("stage_3")
+
+_rail_posts = [
+  cyl(0.012, 0.066, segs=8, z0=0.568, at=(0.166 * cos(2 * pi * i / 8), 0.166 * sin(2 * pi * i / 8), 0))
+  for i in range(8)
+]
+stage3_trim = union([_rail] + _rail_posts)
+  | mat("player_primary", color=(0.95, 0.95, 0.95), roughness=0.44)
+  | group("stage_3")
+
+# --- stage_4: Glazed lantern room, ribbed brass cupola dome, glowing beacon core & pennant ---
+_mullions = [
+  cyl(0.009, 0.124, segs=8, z0=0.630, at=(0.098 * cos(2 * pi * i / 6), 0.098 * sin(2 * pi * i / 6), 0))
+  for i in range(6)
+]
+_cap_rim = cyl(0.124, 0.022, segs=18, z0=0.748) | bevel(top_rim, 0.005, segs=1)
+_dome = cone(0.116, 0.018, 0.106, segs=18, z0=0.766)
+_finial = sphere(0.024, segs=12, at=(0, 0, 0.878))
+stage4_crown = union(_mullions + [_cap_rim, _dome])
+  | mat("player_surface", color=(0.24, 0.34, 0.42), metallic=0.35, roughness=0.36)
+  | group("stage_4")
+
+stage4_gold = union([
+  torus(0.118, 0.011, segs=22, rings=8) | move(0, 0, 0.752),
+  _finial,
+])
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("stage_4")
+
+_beacon_core = cyl(0.072, 0.098, segs=16, z0=0.642)
+_beacon_ring = torus(0.098, 0.010, segs=20, rings=8) | move(0, 0, 0.692)
+stage4_beacon = union([_beacon_core, _beacon_ring])
+  | mat("wonder_glow", color=(1.0, 0.82, 0.38), emissive=(1.0, 0.76, 0.26), emissive_strength=2.2, roughness=0.22)
+  | group("stage_4/fx_beacon")
+
+stage4_pennant_pole = pennant_pole(0, 0, 0.880, 0.092)
+  | mat("wonder_gold", color=(0.88, 0.70, 0.28), metallic=0.78, roughness=0.28)
+  | group("stage_4/fx_pennant")
+stage4_pennant_cloth = pennant_cloth(0, 0, 0.880, 0.092, 1)
+  | mat("player_primary", color=(0.95, 0.95, 0.95), roughness=0.44)
+  | group("stage_4/fx_pennant")

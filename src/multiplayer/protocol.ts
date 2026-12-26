@@ -21,7 +21,7 @@ export const ROOM_CODE_LENGTH = 6;
 const ROOM_CODE_REGEX = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
 
 const VALID_COLORS = new Set<string>(['red', 'blue', 'orange', 'white', 'green', 'purple']);
-const VALID_BOARD_MODES = new Set<string>(['base', 'expansion_5_6', 'seafarers']);
+const VALID_BOARD_MODES = new Set<string>(['base', 'expansion_5_6', 'seafarers', 'seafarers_5_6']);
 const VALID_DIFFICULTIES = new Set<string>(['easy', 'medium', 'hard']);
 const VALID_MAP_PRESETS = new Set<string>(['classic', 'random_balanced']);
 const VALID_RESOURCES = new Set<string>(RESOURCE_TYPES);
@@ -44,6 +44,8 @@ const VALID_WONDER_IDS = new Set<string>([
   'monument',
   'great_wall',
   'great_bridge',
+  'great_library',
+  'lighthouse',
 ]);
 const VALID_SERVER_TYPES = new Set<string>([
   'WELCOME',

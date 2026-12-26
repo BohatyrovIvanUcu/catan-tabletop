@@ -18,6 +18,7 @@ import {
   RESOURCE_TYPES,
   VP_TO_WIN,
   WONDER_STAGE_COSTS,
+  isSeafarersBoardMode,
   type Difficulty,
   type GameAction,
   type GameState,
@@ -116,6 +117,9 @@ function toStateShim(view: PublicGameView): GameState {
     fortressAttackedThisTurn: view.fortressAttackedThisTurn,
     pirateFleetDestroyed: view.pirateFleetDestroyed,
     robberLeftDesert: view.robberLeftDesert,
+    pairedTurnStage: view.pairedTurnStage,
+    primaryPlayerIndex: view.primaryPlayerIndex,
+    secondaryPlayerIndex: view.secondaryPlayerIndex,
   };
 }
 
@@ -484,7 +488,7 @@ export function chooseSeafarersBotAction(
   difficulty: Difficulty,
   rng: SeededRng,
 ): GameAction | null {
-  if (view.boardMode !== 'seafarers') return null;
+  if (!isSeafarersBoardMode(view.boardMode)) return null;
   const state = toStateShim(view);
   const pid = view.viewerId;
   const sid = getScenarioId(state);

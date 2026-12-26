@@ -1,7 +1,7 @@
 import { Html, useGLTF } from '@react-three/drei';
 import React, { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
-import type { ResourceType } from '../engine/types.ts';
+import { isExpansion56BoardMode, type ResourceType } from '../engine/types.ts';
 import { translate, type I18nKey } from '../i18n/index.ts';
 import { useGameStore } from '../store/gameStore.ts';
 import { DevCardStackFace, ResourceCardFace } from '../ui/ResourceCardArt.tsx';
@@ -99,6 +99,36 @@ const BANK_TRAYS_SF49: readonly TrayPlacement[] = [
   {
     id: 'right',
     position: [9.02, 0, -4.25],
+    rotationY: -Math.PI / 3,
+    slots: ['wool', 'grain', 'ore'],
+  },
+] as const;
+
+const BANK_TRAYS_SF56: readonly TrayPlacement[] = [
+  {
+    id: 'left',
+    position: [-9.88, 0, -4.25],
+    rotationY: Math.PI / 3,
+    slots: ['dev_card', 'brick', 'lumber'],
+  },
+  {
+    id: 'right',
+    position: [9.88, 0, -4.25],
+    rotationY: -Math.PI / 3,
+    slots: ['wool', 'grain', 'ore'],
+  },
+] as const;
+
+const BANK_TRAYS_SF63: readonly TrayPlacement[] = [
+  {
+    id: 'left',
+    position: [-10.74, 0, -4.25],
+    rotationY: Math.PI / 3,
+    slots: ['dev_card', 'brick', 'lumber'],
+  },
+  {
+    id: 'right',
+    position: [10.74, 0, -4.25],
     rotationY: -Math.PI / 3,
     slots: ['wool', 'grain', 'ore'],
   },
@@ -283,17 +313,22 @@ export function BankCardTrays(): React.JSX.Element {
 
   const activeBoard = screen === 'playing' && gameState ? gameState.board : menuPreviewBoard;
   const hexCount = activeBoard.hexes.length;
-  const is56 = hexCount === 30;
+  const is56 =
+    isExpansion56BoardMode(activeBoard.boardMode) || hexCount === 30 || hexCount >= 56;
   const trays =
-    hexCount >= 49
-      ? BANK_TRAYS_SF49
-      : hexCount >= 42
-        ? BANK_TRAYS_SF42
-        : hexCount >= 35
-          ? BANK_TRAYS_SF35
-          : is56
-            ? BANK_TRAYS_5_6
-            : BANK_TRAYS_BASE;
+    hexCount >= 63
+      ? BANK_TRAYS_SF63
+      : hexCount >= 56
+        ? BANK_TRAYS_SF56
+        : hexCount >= 49
+          ? BANK_TRAYS_SF49
+          : hexCount >= 42
+            ? BANK_TRAYS_SF42
+            : hexCount >= 35
+              ? BANK_TRAYS_SF35
+              : is56
+                ? BANK_TRAYS_5_6
+                : BANK_TRAYS_BASE;
   const resourceMax = is56 ? RESOURCE_MAX_5_6 : RESOURCE_MAX_BASE;
   const devDeckMax = is56 ? DEV_DECK_MAX_5_6 : DEV_DECK_MAX_BASE;
 

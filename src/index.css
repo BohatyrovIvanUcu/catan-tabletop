@@ -476,11 +476,26 @@ body,
   animation: stealCardPing 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes victoryRevealBar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-victory-reveal-bar {
+  transform-origin: left center;
+  animation: victoryRevealBar 3000ms linear forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .active-turn-ring,
   .animate-soft-in,
   .animate-radial-pop,
-  .animate-steal-ping {
+  .animate-steal-ping,
+  .animate-victory-reveal-bar {
     animation: none !important;
   }
 

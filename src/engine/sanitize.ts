@@ -24,6 +24,7 @@ export function sanitizeBoardForClient(board: BoardState): BoardState {
     pirateStartHexId: board.pirateStartHexId,
     pirateFrameAnchor: board.pirateFrameAnchor ? [...board.pirateFrameAnchor] : undefined,
     piratePatrolHexIds: board.piratePatrolHexIds ? [...board.piratePatrolHexIds] : undefined,
+    pirateSafeHexIds: board.pirateSafeHexIds ? [...board.pirateSafeHexIds] : undefined,
     fogNumberDeck: board.fogNumberDeck ? [] : undefined,
     fogNumberDeckCount: board.fogNumberDeckCount ?? board.fogNumberDeck?.length,
     clothReserve: board.clothReserve,

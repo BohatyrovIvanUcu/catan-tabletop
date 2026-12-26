@@ -14,6 +14,9 @@ import { applyAction, canAfford, createInitialState } from '../engine/rules.ts';
 import { generateSeafarersBoard } from '../engine/seafarersScenarios.ts';
 import {
   RESOURCE_TYPES,
+  isExpansion56BoardMode,
+  isSeafarersBoardMode,
+  resolveBoardMode,
   type BoardMode,
   type BoardState,
   type GameAction,
@@ -344,10 +347,11 @@ const MENU_PREVIEW_BOARDS: Record<BoardMode, BoardState> = {
   base: generateBoard('classic', 42, 'base'),
   expansion_5_6: generateBoard('classic', 42, 'expansion_5_6'),
   seafarers: generateSeafarersBoard(DEFAULT_SEAFARERS_CONFIG, 4, 42),
+  seafarers_5_6: generateSeafarersBoard(DEFAULT_SEAFARERS_CONFIG, 6, 42),
 };
 
-function getSeafarersPreviewPlayerCount(count: 3 | 4 | 5 | 6): 3 | 4 {
-  return count <= 3 ? 3 : 4;
+function getSeafarersPreviewPlayerCount(count: 3 | 4 | 5 | 6): 3 | 4 | 5 | 6 {
+  return count;
 }
 
 function readPersistedLocale(): Locale {
@@ -1618,40 +1622,43 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   setMenuPreviewMode(mode: BoardMode): void {
     const { menuPreviewSeafarers, menuPreviewSeed, menuPreviewPlayerCount } = get();
-    const nextCount: 3 | 4 | 5 | 6 =
-      mode === 'expansion_5_6'
-        ? menuPreviewPlayerCount <= 4
-          ? 6
-          : menuPreviewPlayerCount
-        : menuPreviewPlayerCount >= 5
-          ? 4
-          : menuPreviewPlayerCount;
+    const isExp = isExpansion56BoardMode(mode);
+    const nextCount: 3 | 4 | 5 | 6 = isExp
+      ? menuPreviewPlayerCount <= 4
+        ? 6
+        : menuPreviewPlayerCount
+      : menuPreviewPlayerCount >= 5
+        ? 4
+        : menuPreviewPlayerCount;
     set({
       menuPreviewMode: mode,
       menuPreviewPlayerCount: nextCount,
-      menuPreviewBoard:
-        mode === 'seafarers'
-          ? generateSeafarersBoard(
-              menuPreviewSeafarers,
-              getSeafarersPreviewPlayerCount(nextCount),
-              menuPreviewSeed,
-            )
-          : MENU_PREVIEW_BOARDS[mode],
+      menuPreviewBoard: isSeafarersBoardMode(mode)
+        ? generateSeafarersBoard(
+            menuPreviewSeafarers,
+            getSeafarersPreviewPlayerCount(nextCount),
+            menuPreviewSeed,
+          )
+        : MENU_PREVIEW_BOARDS[mode],
     });
   },
 
   setMenuPreviewPlayerCount(count: 3 | 4 | 5 | 6): void {
-    const { menuPreviewMode, menuPreviewSeafarers, menuPreviewSeed, menuPreviewBoard } = get();
+    const { menuPreviewMode, menuPreviewSeafarers, menuPreviewSeed } = get();
+    const edition: 'base' | 'seafarers' = isSeafarersBoardMode(menuPreviewMode)
+      ? 'seafarers'
+      : 'base';
+    const nextMode = resolveBoardMode(edition, count);
     set({
+      menuPreviewMode: nextMode,
       menuPreviewPlayerCount: count,
-      menuPreviewBoard:
-        menuPreviewMode === 'seafarers'
-          ? generateSeafarersBoard(
-              menuPreviewSeafarers,
-              getSeafarersPreviewPlayerCount(count),
-              menuPreviewSeed,
-            )
-          : menuPreviewBoard,
+      menuPreviewBoard: isSeafarersBoardMode(nextMode)
+        ? generateSeafarersBoard(
+            menuPreviewSeafarers,
+            getSeafarersPreviewPlayerCount(count),
+            menuPreviewSeed,
+          )
+        : MENU_PREVIEW_BOARDS[nextMode],
     });
   },
 
@@ -1662,15 +1669,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
       merged.scenarioId === 'pirate_islands'
         ? { ...merged, mapVariant: 'official' }
         : merged;
-    const nextCount: 3 | 4 | 5 | 6 =
-      menuPreviewPlayerCount >= 5 ? 4 : menuPreviewPlayerCount;
+    const nextMode = resolveBoardMode('seafarers', menuPreviewPlayerCount);
     set({
-      menuPreviewMode: 'seafarers',
-      menuPreviewPlayerCount: nextCount,
+      menuPreviewMode: nextMode,
+      menuPreviewPlayerCount,
       menuPreviewSeafarers: nextConfig,
       menuPreviewBoard: generateSeafarersBoard(
         nextConfig,
-        getSeafarersPreviewPlayerCount(nextCount),
+        getSeafarersPreviewPlayerCount(menuPreviewPlayerCount),
         seed,
       ),
     });
@@ -1681,14 +1687,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const { menuPreviewMode, menuPreviewPlayerCount, menuPreviewSeafarers } = get();
     set({
       menuPreviewSeed: nextSeed,
-      menuPreviewBoard:
-        menuPreviewMode === 'seafarers'
-          ? generateSeafarersBoard(
-              menuPreviewSeafarers,
-              getSeafarersPreviewPlayerCount(menuPreviewPlayerCount),
-              nextSeed,
-            )
-          : get().menuPreviewBoard,
+      menuPreviewBoard: isSeafarersBoardMode(menuPreviewMode)
+        ? generateSeafarersBoard(
+            menuPreviewSeafarers,
+            getSeafarersPreviewPlayerCount(menuPreviewPlayerCount),
+            nextSeed,
+          )
+        : get().menuPreviewBoard,
     });
   },
 
@@ -2050,14 +2055,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
                     msg.room.settings.mapPreset === 'random_balanced' ? 'random' : 'official',
                 };
           const lobbyPlayerCount = msg.room.settings.playerCount;
-          const previewBoard =
-            lobbyMode === 'seafarers'
-              ? generateSeafarersBoard(
-                  lobbySf,
-                  getSeafarersPreviewPlayerCount(lobbyPlayerCount),
-                  prev.menuPreviewSeed,
-                )
-              : MENU_PREVIEW_BOARDS[lobbyMode];
+          const previewBoard = isSeafarersBoardMode(lobbyMode)
+            ? generateSeafarersBoard(
+                lobbySf,
+                getSeafarersPreviewPlayerCount(lobbyPlayerCount),
+                prev.menuPreviewSeed,
+              )
+            : MENU_PREVIEW_BOARDS[lobbyMode];
           set({
             gameMode: 'online',
             screen: nextScreen,

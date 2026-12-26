@@ -51,6 +51,8 @@ const EXPANSION_ROW_Q_RANGES: ReadonlyArray<readonly [number, number, number]> =
 // - 35 hexes: 4-5-6-5-6-5-4 (qCenterOffset = 0)
 // - 42 hexes: 5-6-7-6-7-6-5 (qCenterOffset = -0.5)
 // - 49 hexes: 6-7-8-7-8-7-6 (qCenterOffset = 0)
+// - 56 hexes: 7-8-9-8-9-8-7 (qCenterOffset = -0.5)
+// - 63 hexes: 8-9-10-9-10-9-8 (qCenterOffset = 0)
 export const SEAFARERS_ROW_Q_RANGES: Record<
   SeafarersFrameSize,
   ReadonlyArray<readonly [number, number, number]>
@@ -82,12 +84,32 @@ export const SEAFARERS_ROW_Q_RANGES: Record<
     [2, -4, 2],
     [3, -4, 1],
   ],
+  56: [
+    [-3, -1, 5],
+    [-2, -2, 5],
+    [-1, -3, 5],
+    [0, -3, 4],
+    [1, -4, 4],
+    [2, -4, 3],
+    [3, -4, 2],
+  ],
+  63: [
+    [-3, -2, 5],
+    [-2, -3, 5],
+    [-1, -4, 5],
+    [0, -4, 4],
+    [1, -5, 4],
+    [2, -5, 3],
+    [3, -5, 2],
+  ],
 };
 
 export const SEAFARERS_Q_CENTER_OFFSET: Record<SeafarersFrameSize, number> = {
   35: 0,
   42: -0.5,
   49: 0,
+  56: -0.5,
+  63: 0,
 };
 
 const cachedTopologies = new Map<string, BoardTopology>();

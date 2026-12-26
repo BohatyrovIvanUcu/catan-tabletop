@@ -18,7 +18,7 @@ import {
   isPairedTurnMode,
 } from '../engine/rules.ts';
 import { getScenarioMeta } from '../engine/seafarersRules.ts';
-import type { GameState } from '../engine/types.ts';
+import { isSeafarersBoardMode, type GameState } from '../engine/types.ts';
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { useGameStore, type GameMode } from '../store/gameStore.ts';
 import {
@@ -104,7 +104,12 @@ function getPhaseText(
         title: translate(locale, 'phase.botAdaptedThinking', {
           player: getPlayerDisplayName(activePlayer, locale, localPlayerId, gameMode),
         }),
-        hint: translate(locale, 'phase.MAIN_SECOND.hint'),
+        hint: translate(
+          locale,
+          isSeafarersBoardMode(gameState.board.boardMode)
+            ? 'paired.seafarersSecondHint'
+            : 'phase.MAIN_SECOND.hint',
+        ),
       };
     }
     return {
@@ -123,7 +128,12 @@ function getPhaseText(
   if (isAdaptedTurn) {
     return {
       title: translate(locale, 'phase.MAIN_SECOND.title'),
-      hint: translate(locale, 'phase.MAIN_SECOND.hint'),
+      hint: translate(
+        locale,
+        isSeafarersBoardMode(gameState.board.boardMode)
+          ? 'paired.seafarersSecondHint'
+          : 'phase.MAIN_SECOND.hint',
+      ),
     };
   }
 
@@ -212,7 +222,7 @@ export function TopBar({
 
   const showRoadShipToggle = (() => {
     if (
-      gameState.board.boardMode !== 'seafarers' ||
+      !isSeafarersBoardMode(gameState.board.boardMode) ||
       activePlayer?.id !== localPlayerId ||
       (gameState.phase !== 'SETUP_ROAD' && gameState.phase !== 'ROAD_BUILDING')
     ) {
@@ -242,8 +252,8 @@ export function TopBar({
 
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-20 grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-start gap-2 p-3 sm:gap-3 sm:p-4">
-      {/* Top-Left: Separate Double-Framed Opponent Cards (always 2 columns: up to 3 rows for 5 opponents) */}
-      <div className="pointer-events-auto grid w-max grid-cols-2 items-start gap-1.5 justify-self-start">
+      {/* Top-Left: Compact Single-Column Opponent Cards (all modes) */}
+      <div className="pointer-events-auto flex w-max min-w-[8.1rem] max-w-[9.35rem] flex-col items-stretch gap-1 justify-self-start">
         {opponents.map((opp) => {
           const colorStyle = PLAYER_COLOR_STYLES[opp.color];
           const isActive =
@@ -269,25 +279,25 @@ export function TopBar({
             <ArtisanPanel
               key={opp.id}
               activeRing={isActive}
-              outerClassName="shrink-0"
-              innerClassName={`relative flex flex-col gap-1 px-[0.42rem] py-[0.34rem] transition-colors ${
+              outerClassName="shrink-0 p-[3px]!"
+              innerClassName={`relative flex flex-col gap-[0.2rem] px-[0.36rem] py-[0.22rem] transition-colors ${
                 isActive ? 'ring-1 ring-gold-bright/70' : ''
               }`}
             >
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-x-0 top-0 h-[3px]"
+                  className="absolute inset-x-0 top-0 h-[2px]"
                   style={{ backgroundColor: colorStyle.accentBar }}
                 />
               )}
 
               {/* Row 1: Heraldic Shield + Name + Forest/Gold VP Badge */}
-              <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center justify-between gap-1">
                 <div className="flex min-w-0 items-center gap-1">
                   <HeraldicShield
                     color={opp.color}
-                    className="h-[1rem] w-[0.85rem]"
+                    className="h-[0.85rem] w-[0.72rem]"
                   />
                   {marker !== null && (
                     <PairedMarkerBadge
@@ -296,7 +306,7 @@ export function TopBar({
                       title={t(marker === 1 ? 'paired.marker1' : 'paired.marker2')}
                     />
                   )}
-                  <span className="truncate font-headline text-[0.8rem] font-bold leading-tight text-ink">
+                  <span className="truncate font-headline text-[0.72rem] font-bold leading-none text-ink">
                     {getPlayerDisplayName(opp, locale, localPlayerId, gameMode)}
                   </span>
                   {roomSeat && roomSeat.kind === 'human' && (
@@ -305,12 +315,12 @@ export function TopBar({
                         title={t('mp.botTakeoverBadge')}
                         className="inline-flex shrink-0 text-crimson"
                       >
-                        <Bot className="h-3 w-3" />
+                        <Bot className="h-2.5 w-2.5" />
                       </span>
                     ) : (
                       <span
                         title={roomSeat.connected ? undefined : t('mp.disconnected')}
-                        className={`inline-block h-2 w-2 shrink-0 rounded-[2px] border border-ink/50 ${
+                        className={`inline-block h-1.5 w-1.5 shrink-0 rounded-[2px] border border-ink/50 ${
                           roomSeat.connected ? 'bg-res-sheep' : 'bg-gold'
                         }`}
                       />
@@ -322,40 +332,38 @@ export function TopBar({
                   value={visibleVp}
                   max={gameState.vpToWin ?? 10}
                   title={t('hud.vpShort', { count: visibleVp })}
-                  className="px-1.25 py-[0.15rem] text-[0.611rem]"
+                  className="px-1 py-[0.08rem] text-[0.556rem]"
                 />
               </div>
 
-              <div className="h-px w-full bg-gold/35" aria-hidden="true" />
-
               {/* Row 2: 4 Tactical Counters (Hand / Unrevealed Dev Cards / Knights / Road) */}
-              <div className="flex items-center gap-[0.2rem] font-mono text-[0.583rem] font-bold tabular-nums">
+              <div className="flex flex-nowrap items-center gap-[0.15rem] font-mono text-[0.54rem] font-bold tabular-nums">
                 <span
-                  className={`inline-flex items-center gap-[0.15rem] rounded-sm border px-[0.22rem] py-[0.1rem] ${
+                  className={`inline-flex items-center gap-[0.12rem] rounded-sm border px-[0.18rem] py-[0.05rem] ${
                     isDiscardRisk
                       ? 'border-crimson/65 bg-crimson/15 text-crimson'
                       : 'border-gold/45 bg-vellum-deep/70 text-ink'
                   }`}
                   title={t('hud.cardsCount', { count: handCount })}
                 >
-                  <Layers className="h-2.5 w-2.5 shrink-0" />
+                  <Layers className="h-[0.58rem] w-[0.58rem] shrink-0" />
                   {handCount}
                 </span>
 
                 <span
-                  className={`inline-flex items-center gap-[0.15rem] rounded-sm border px-[0.22rem] py-[0.1rem] ${
+                  className={`inline-flex items-center gap-[0.12rem] rounded-sm border px-[0.18rem] py-[0.05rem] ${
                     devCardCount > 0
                       ? 'border-forest-mid/55 bg-forest-mid/12 text-forest'
                       : 'border-gold/35 bg-vellum-deep/50 text-ink-soft'
                   }`}
                   title={t('hud.unrevealedDevCards', { count: devCardCount })}
                 >
-                  <Sparkles className="h-2.5 w-2.5 shrink-0" />
+                  <Sparkles className="h-[0.58rem] w-[0.58rem] shrink-0" />
                   {devCardCount}
                 </span>
 
                 <span
-                  className={`inline-flex items-center gap-[0.15rem] rounded-sm border px-[0.22rem] py-[0.1rem] ${
+                  className={`inline-flex items-center gap-[0.12rem] rounded-sm border px-[0.18rem] py-[0.05rem] ${
                     hasLargestArmy
                       ? 'border-gold bg-gold/30 text-gold-ink'
                       : 'border-gold/35 bg-vellum-deep/50 text-ink-soft'
@@ -366,13 +374,13 @@ export function TopBar({
                       : t('hud.knightsCount', { count: opp.playedKnights })
                   }
                 >
-                  <Shield className="h-2.5 w-2.5 shrink-0" />
+                  <Shield className="h-[0.58rem] w-[0.58rem] shrink-0" />
                   {opp.playedKnights}
-                  {hasLargestArmy && <span className="text-[0.5rem] font-extrabold">+2</span>}
+                  {hasLargestArmy && <span className="text-[0.46rem] font-extrabold">+2</span>}
                 </span>
 
                 <span
-                  className={`inline-flex items-center gap-[0.15rem] rounded-sm border px-[0.22rem] py-[0.1rem] ${
+                  className={`inline-flex items-center gap-[0.12rem] rounded-sm border px-[0.18rem] py-[0.05rem] ${
                     hasLongestRoad
                       ? 'border-gold bg-gold/30 text-gold-ink'
                       : 'border-gold/35 bg-vellum-deep/50 text-ink-soft'
@@ -383,14 +391,14 @@ export function TopBar({
                       : t('hud.roadLength', { count: roadLen })
                   }
                 >
-                  <Route className="h-2.5 w-2.5 shrink-0" />
+                  <Route className="h-[0.58rem] w-[0.58rem] shrink-0" />
                   {roadLen}
-                  {hasLongestRoad && <span className="text-[0.5rem] font-extrabold">+2</span>}
+                  {hasLongestRoad && <span className="text-[0.46rem] font-extrabold">+2</span>}
                 </span>
               </div>
 
               {/* Subtle VP Progress Strip */}
-              <div className="h-[3px] w-full overflow-hidden rounded-xs bg-ink/12">
+              <div className="h-[2px] w-full overflow-hidden rounded-xs bg-ink/12">
                 <div
                   className="h-full transition-all duration-300"
                   style={{

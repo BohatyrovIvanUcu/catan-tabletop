@@ -6,6 +6,7 @@ import {
   RESOURCE_TYPES,
   VP_TO_WIN,
   WONDER_STAGE_COSTS,
+  isSeafarersBoardMode,
   type BoardState,
   type Difficulty,
   type GameAction,
@@ -66,7 +67,7 @@ function isValidSettlementOnView(
   const vertex = board.vertices[vertexId];
   if (!vertex || vertex.building !== null) return false;
   if (vertex.pirateFortress || vertex.nativeVillage) return false;
-  if (board.boardMode === 'seafarers') {
+  if (isSeafarersBoardMode(board.boardMode)) {
     const touchesLand = vertex.hexIds.some((hid) => {
       const t = board.hexes[hid].terrain;
       return t !== 'sea' && t !== 'fog';
@@ -100,7 +101,7 @@ function isValidRoadOnView(
 ): boolean {
   const edge = board.edges[edgeId];
   if (!edge || edge.roadPlayerId !== null || (edge.shipPlayerId ?? null) !== null) return false;
-  if (board.boardMode === 'seafarers' && edge.edgeKind === 'sea') return false;
+  if (isSeafarersBoardMode(board.boardMode) && edge.edgeKind === 'sea') return false;
   if (setupVertexId !== null) {
     return edge.vertexIds[0] === setupVertexId || edge.vertexIds[1] === setupVertexId;
   }
@@ -177,7 +178,7 @@ function computeBoardLongestRoad(
 ): number {
   if (!longestRoadEnabled) return 0;
   const { vertices, edges } = board;
-  const isSeafarers = board.boardMode === 'seafarers';
+  const isSeafarers = isSeafarersBoardMode(board.boardMode);
   const starts: number[] = [];
   for (const v of vertices) {
     if (
@@ -493,7 +494,7 @@ interface HandBoardCaps {
 }
 
 function hasLegalShipEdgeOnView(view: PublicGameView): boolean {
-  if (view.boardMode !== 'seafarers' || (view.self.remainingPieces.ship ?? 0) <= 0) {
+  if (!isSeafarersBoardMode(view.boardMode) || (view.self.remainingPieces.ship ?? 0) <= 0) {
     return false;
   }
   const pirateHex =
@@ -1100,7 +1101,7 @@ function scoreRoadEdge(
   // Only run full DFS longest-road check when the award is enabled and player has >= 3 roads/ships
   const longestRoadEnabled = view.longestRoadEnabled !== false;
   const shipsPlacedCount =
-    view.boardMode === 'seafarers' ? 15 - (view.self.remainingPieces.ship ?? 15) : 0;
+    isSeafarersBoardMode(view.boardMode) ? 15 - (view.self.remainingPieces.ship ?? 15) : 0;
   if (longestRoadEnabled && roadsPlacedCount + shipsPlacedCount >= 3) {
     const curLen =
       myCurRoadLen ??
@@ -1209,7 +1210,7 @@ function chooseMainAction(
   if (legalRoadEdges.length > 0) {
     const roadsPlacedCount = 15 - view.self.remainingPieces.road;
     const shipsPlacedCount =
-      view.boardMode === 'seafarers' ? 15 - (view.self.remainingPieces.ship ?? 15) : 0;
+      isSeafarersBoardMode(view.boardMode) ? 15 - (view.self.remainingPieces.ship ?? 15) : 0;
     const myCurLen =
       longestRoadEnabled && roadsPlacedCount + shipsPlacedCount >= 3
         ? view.longestRoadHolder === view.viewerId
@@ -1480,7 +1481,7 @@ export function chooseBotAction(
   rng: SeededRng,
   _tradeContext?: BotTurnTradeContext,
 ): GameAction {
-  if (view.boardMode === 'seafarers' && view.phase !== 'GAME_OVER' && view.phase !== 'DISCARD') {
+  if (isSeafarersBoardMode(view.boardMode) && view.phase !== 'GAME_OVER' && view.phase !== 'DISCARD') {
     const sfAction = chooseSeafarersBotAction(view, difficulty, rng);
     if (sfAction) return sfAction;
   }

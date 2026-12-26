@@ -3,6 +3,7 @@ import { createRng } from './rng.ts';
 import { SEAFARERS_SCENARIO_META } from './seafarersScenarios.ts';
 import {
   RESOURCE_TYPES,
+  isSeafarersBoardMode,
   type BoardState,
   type EdgeNode,
   type GameEvent,
@@ -16,7 +17,7 @@ import {
 } from './types.ts';
 
 export function isSeafarersMode(state: Pick<GameState, 'config'>): boolean {
-  return state.config.boardMode === 'seafarers';
+  return isSeafarersBoardMode(state.config.boardMode);
 }
 
 export function getScenarioId(state: Pick<GameState, 'config' | 'board'>): SeafarersScenarioId | null {
@@ -421,6 +422,8 @@ export function canPlayerClaimWonder(
       return cities.length >= 1 && totalVp >= 6;
     case 'great_theater':
       return cities.length >= 2;
+    case 'great_library':
+      return cities.length >= 2;
     case 'monument':
       return (
         cities.some((v) => v.harbor !== null) &&
@@ -433,6 +436,10 @@ export function canPlayerClaimWonder(
     case 'great_bridge':
       return state.board.vertices.some(
         (v) => v.wonderSite === 'great_bridge' && v.building?.playerId === playerId,
+      );
+    case 'lighthouse':
+      return state.board.vertices.some(
+        (v) => v.wonderSite === 'lighthouse' && v.building?.playerId === playerId,
       );
   }
 }
@@ -728,6 +735,11 @@ export function executePirateFleetMoveAndRaids(
     toHexId: nextHexId,
     steps,
   });
+
+  // 5–6 player rule (PDF p. 18): no raids occur when the pirate fleet stops on a `!` safe sea hex
+  if (next.board.pirateSafeHexIds?.includes(nextHexId)) {
+    return { goldPicksAdded: false };
+  }
 
   // Raid every player with a settlement/city bordering the pirate's new hex
   const raidedPlayers = new Set<number>();

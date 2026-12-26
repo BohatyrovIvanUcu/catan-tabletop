@@ -265,8 +265,10 @@ export interface SeafarersScenarioRuleEntry {
   id: SeafarersScenarioId;
   shortName: string;
   name: string;
+  name56?: string;
   vp: string;
   playersNote: string;
+  playersNote56?: string;
   has3p4pVariant: boolean;
   note: string;
   paragraphs: readonly string[];
@@ -287,6 +289,7 @@ export interface RulesWonderEntry {
   prerequisite: string;
   cost: ResourceBundle;
   description: string;
+  extension56Only?: boolean;
 }
 
 export interface RulesSeafarersContent {
@@ -296,6 +299,14 @@ export interface RulesSeafarersContent {
   keyRulesLabel: string;
   players3Label: string;
   players4Label: string;
+  players34Label: string;
+  players56Label: string;
+  extension56Badge: string;
+  extension56Overview: {
+    title: string;
+    body: string;
+    bullets: readonly string[];
+  };
   openScenarioHint: string;
   stats: readonly { value: string; label: string }[];
   piecesSectionTitle: string;
@@ -771,11 +782,23 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
       keyRulesLabel: 'Ключові правила сценарію',
       players3Label: '3 гравці',
       players4Label: '4 гравці',
+      players34Label: '3–4 гравці',
+      players56Label: '5–6 гравців',
+      extension56Badge: '5–6',
+      extension56Overview: {
+        title: 'Доповнення «Мореплавці» для 5–6 гравців',
+        body: 'Оберіть 5 або 6 гравців у меню чи онлайн-лобі для режиму «Мореплавці» — розширення активується автоматично з морськими рамками на 56 або 63 тайли, банком по 24 карти ресурсів і колодою розвитку на 34 карти.',
+        bullets: [
+          'Парні ходи з морськими маркерами 1 та 2: Другий гравець торгує лише з банком і через порти, будує (зокрема чудеса в сценарії 8), розігрує 1 карту розвитку, переставляє 1 корабель, відкриває туман, забирає дари племені та штурмує власну піратську фортецю в сценарії 7.',
+          'У сценарії 2 розкладка для 5–6 гравців перетворюється на «Шість островів» (56 тайлів, 11 портів).',
+          'У сценарії 7 («Піратські острови») з’являється безпечна морська зона «!», де піратський флот не грабує, а в сценарії 8 («Чудеса Катану») додаються 2 нові чуда: Велика бібліотека та Маяк.',
+        ],
+      },
       openScenarioHint: 'Детальніше →',
       stats: [
-        { value: '3–4', label: 'гравці' },
+        { value: '3–6', label: 'гравців' },
         { value: '15', label: 'кораблів на гравця' },
-        { value: '35–49', label: 'тайлів поля' },
+        { value: '35–63', label: 'тайлів поля' },
         { value: '9', label: 'сценаріїв' },
         { value: '10–14 ПО', label: 'ціль сценарію' },
       ],
@@ -836,8 +859,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
         },
       ],
       wondersSection: {
-        title: '5 чудес Катану',
-        subtitle: 'Кожен гравець може забронювати одне чудо після виконання його умови й збудувати 4 етапи.',
+        title: 'Чудеса Катану (5 / 7)',
+        subtitle: 'Кожен гравець може забронювати одне чудо після виконання його умови й збудувати 4 етапи. Велика бібліотека та Маяк доступні в режимі для 5–6 гравців.',
         prerequisiteLabel: 'Умова',
         stageCostLabel: 'Вартість етапу',
         stagesBadge: '4 етапи',
@@ -877,6 +900,22 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
             cost: WONDER_STAGE_COSTS.great_bridge,
             description: 'Триарковий віадук через південну протоку, під яким проходять торгові кораблі.',
           },
+          {
+            id: 'great_library',
+            name: 'Велика бібліотека',
+            prerequisite: '2 збудовані міста',
+            cost: WONDER_STAGE_COSTS.great_library,
+            description: 'Скарбниця сувоїв і знань із високими мармуровими колонами (потрібні 3 вівці на етап).',
+            extension56Only: true,
+          },
+          {
+            id: 'lighthouse',
+            name: 'Маяк',
+            prerequisite: 'Поселення на майданчику маяка біля протоки',
+            cost: WONDER_STAGE_COSTS.lighthouse,
+            description: 'Висока прибережна вежа з золотим ліхтарем, що вказує шлях кораблям крізь протоку.',
+            extension56Only: true,
+          },
         ],
       },
       scenariosTitle: 'Усі 9 сценаріїв',
@@ -886,7 +925,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           shortName: '1. До нових берегів',
           name: '1. До нових берегів',
           vp: '14 ПО',
-          playersNote: '3–4 гравці • 35 / 42 тайли',
+          playersNote: '3–4 гравці • 35 / 42 тайли | 5–6 • 56 тайлів',
+          playersNote56: '5–6 гравців • 56 тайлів',
           has3p4pVariant: true,
           note: 'Головний острів і 4 малі острови (+2 ПО за колонізацію).',
           paragraphs: [
@@ -905,8 +945,10 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           id: 'four_islands',
           shortName: '2. Чотири острови',
           name: '2. Чотири острови',
+          name56: '2. Шість островів (5–6 гравців)',
           vp: '13 ПО',
-          playersNote: '3–4 гравці • 35 тайлів',
+          playersNote: '3–4 гравці • 35 тайлів | 5–6 • 56 тайлів',
+          playersNote56: '5–6 гравців • 56 тайлів (6 островів, 11 портів)',
           has3p4pVariant: true,
           note: 'Чотири рівні острови з бонусними очками за перетин моря.',
           paragraphs: [
@@ -926,7 +968,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           shortName: '3. Туманні острови',
           name: '3. Туманні острови',
           vp: '12 ПО',
-          playersNote: '3–4 гравці • 42 тайли',
+          playersNote: '3–4 гравці • 42 тайли | 5–6 • 56 тайлів',
+          playersNote56: '5–6 гравців • 56 тайлів (18 тайлів туману)',
           has3p4pVariant: true,
           note: 'Відкривайте незвіданий туман у центрі моря.',
           paragraphs: [
@@ -946,7 +989,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           shortName: '4. Крізь пустелю',
           name: '4. Крізь пустелю',
           vp: '14 ПО',
-          playersNote: '3–4 гравці • 35 / 42 тайли',
+          playersNote: '3–4 гравці • 35 / 42 тайли | 5–6 • 63 тайли',
+          playersNote56: '5–6 гравців • 63 тайли',
           has3p4pVariant: true,
           note: 'Пустельний перешийок і багаті зовнішні землі.',
           paragraphs: [
@@ -966,7 +1010,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           shortName: '5. Забуте плем’я',
           name: '5. Забуте плем’я',
           vp: '13 ПО',
-          playersNote: '3–4 гравці • 49 тайлів',
+          playersNote: '3–4 гравці • 49 тайлів | 5–6 • 63 тайли',
+          playersNote56: '5–6 гравців • 63 тайли (10 ПО-жетонів, 6 карт розвитку, 8 портів)',
           has3p4pVariant: false,
           note: 'Шукайте дари племені: порти, карти розвитку й ПО.',
           paragraphs: [
@@ -986,7 +1031,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           shortName: '6. Тканини для Катану',
           name: '6. Тканини для Катану',
           vp: '14 ПО (або кінець тканини)',
-          playersNote: '3–4 гравці • 42 тайли',
+          playersNote: '3–4 гравці • 42 тайли | 5–6 • 56 тайлів',
+          playersNote56: '5–6 гравців • 56 тайлів (12 сіл, 70 жетонів тканини)',
           has3p4pVariant: false,
           note: 'Сполучайте селища племені та збирайте тканину.',
           paragraphs: [
@@ -1006,7 +1052,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           shortName: '7. Піратські острови',
           name: '7. Піратські острови',
           vp: '10 ПО + фортеця',
-          playersNote: '3–4 гравці • 49 тайлів (фіксована мапа)',
+          playersNote: '3–4 гравці • 49 тайлів | 5–6 • 63 тайли (фіксована мапа)',
+          playersNote56: '5–6 гравців • 63 тайли (фіксована мапа, безпечна зона «!»)',
           has3p4pVariant: false,
           note: 'Військові кораблі, піратський флот і штурм фортеці.',
           paragraphs: [
@@ -1026,7 +1073,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           shortName: '8. Чудеса Катану',
           name: '8. Чудеса Катану',
           vp: '10 ПО + чудо',
-          playersNote: '3–4 гравці • 49 тайлів',
+          playersNote: '3–4 гравці • 49 тайлів | 5–6 • 63 тайли',
+          playersNote56: '5–6 гравців • 63 тайли (7 чудес: + Велика бібліотека й Маяк)',
           has3p4pVariant: false,
           note: 'Збудуйте чудо світу з 4 ярусів.',
           paragraphs: [
@@ -1046,7 +1094,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           shortName: '9. Новий світ',
           name: '9. Новий світ',
           vp: '12 ПО',
-          playersNote: '3–4 гравці • 42 тайли (вільна гра)',
+          playersNote: '3–4 гравці • 42 тайли | 5–6 • 63 тайли (вільна гра)',
+          playersNote56: '5–6 гравців • 63 тайли (вільна гра)',
           has3p4pVariant: false,
           note: 'Вільний архіпелаг із перемикачем золотоносних річок.',
           paragraphs: [
@@ -1519,11 +1568,23 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
       keyRulesLabel: 'Key Scenario Rules',
       players3Label: '3 Players',
       players4Label: '4 Players',
+      players34Label: '3–4 Players',
+      players56Label: '5–6 Players',
+      extension56Badge: '5–6',
+      extension56Overview: {
+        title: 'Seafarers 5–6 Player Extension',
+        body: 'Choose 5 or 6 players in the menu or online lobby while Seafarers is selected to automatically enable the 5–6 extension with 56- or 63-hex sea frames, a 24-per-resource bank, and a 34-card development deck.',
+        bullets: [
+          'Paired turns use nautical markers 1 and 2: the Second player trades only with the bank and harbors, builds (including Wonders in scenario 8), plays 1 dev card, moves 1 ship, reveals fog, claims tribe gifts, and may attack their own Pirate Fortress in scenario 7.',
+          'Scenario 2 expands into "Six Islands" (56 hexes, 11 harbors) at 5–6 players.',
+          'Scenario 7 ("Pirate Islands") adds a safe sea hex marked "!" where the pirate fleet skips raids, and scenario 8 ("Wonders of Catan") adds 2 new Wonders: Great Library and Lighthouse.',
+        ],
+      },
       openScenarioHint: 'Read rules →',
       stats: [
-        { value: '3–4', label: 'players' },
+        { value: '3–6', label: 'players' },
         { value: '15', label: 'ships per player' },
-        { value: '35–49', label: 'board hexes' },
+        { value: '35–63', label: 'board hexes' },
         { value: '9', label: 'scenarios' },
         { value: '10–14 VP', label: 'scenario goal' },
       ],
@@ -1584,8 +1645,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
         },
       ],
       wondersSection: {
-        title: 'The 5 Wonders of Catan',
-        subtitle: 'Each player may claim one Wonder after meeting its prerequisite and build its 4 stages.',
+        title: 'The Wonders of Catan (5 / 7)',
+        subtitle: 'Each player may claim one Wonder after meeting its prerequisite and build its 4 stages. Great Library and Lighthouse are added for 5–6 players.',
         prerequisiteLabel: 'Prerequisite',
         stageCostLabel: 'Stage cost',
         stagesBadge: '4 stages',
@@ -1625,6 +1686,22 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
             cost: WONDER_STAGE_COSTS.great_bridge,
             description: 'A monumental three-arch viaduct spanning the southern strait above passing sails.',
           },
+          {
+            id: 'great_library',
+            name: 'Great Library',
+            prerequisite: '2 cities built',
+            cost: WONDER_STAGE_COSTS.great_library,
+            description: 'A grand marble treasury of scrolls and charts requiring 3 wool per stage.',
+            extension56Only: true,
+          },
+          {
+            id: 'lighthouse',
+            name: 'Lighthouse',
+            prerequisite: 'Settlement on a lighthouse strait site',
+            cost: WONDER_STAGE_COSTS.lighthouse,
+            description: 'A towering coastal beacon guiding merchant fleets through the narrow strait.',
+            extension56Only: true,
+          },
         ],
       },
       scenariosTitle: 'All 9 Scenarios',
@@ -1634,7 +1711,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           shortName: '1. New Shores',
           name: '1. Heading for New Shores',
           vp: '14 VP',
-          playersNote: '3–4 players • 35 / 42 hexes',
+          playersNote: '3–4 players • 35 / 42 hexes | 5–6 • 56 hexes',
+          playersNote56: '5–6 players • 56 hexes',
           has3p4pVariant: true,
           note: 'Main island and four smaller bonus islands (+2 VP each).',
           paragraphs: [
@@ -1653,8 +1731,10 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           id: 'four_islands',
           shortName: '2. Four Islands',
           name: '2. Four Islands',
+          name56: '2. Six Islands (5–6 players)',
           vp: '13 VP',
-          playersNote: '3–4 players • 35 hexes',
+          playersNote: '3–4 players • 35 hexes | 5–6 • 56 hexes',
+          playersNote56: '5–6 players • 56 hexes (6 islands, 11 harbors)',
           has3p4pVariant: true,
           note: 'Four balanced islands linked across open sea.',
           paragraphs: [
@@ -1674,7 +1754,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           shortName: '3. Fog Islands',
           name: '3. The Fog Islands',
           vp: '12 VP',
-          playersNote: '3–4 players • 42 hexes',
+          playersNote: '3–4 players • 42 hexes | 5–6 • 56 hexes',
+          playersNote56: '5–6 players • 56 hexes (18 fog tiles)',
           has3p4pVariant: true,
           note: 'Reveal uncharted fog tiles in the central sea.',
           paragraphs: [
@@ -1694,7 +1775,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           shortName: '4. Through the Desert',
           name: '4. Through the Desert',
           vp: '14 VP',
-          playersNote: '3–4 players • 35 / 42 hexes',
+          playersNote: '3–4 players • 35 / 42 hexes | 5–6 • 63 hexes',
+          playersNote56: '5–6 players • 63 hexes',
           has3p4pVariant: true,
           note: 'Cross the desert barrier to wealthy outer islands.',
           paragraphs: [
@@ -1714,7 +1796,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           shortName: '5. Forgotten Tribe',
           name: '5. The Forgotten Tribe',
           vp: '13 VP',
-          playersNote: '3–4 players • 49 hexes',
+          playersNote: '3–4 players • 49 hexes | 5–6 • 63 hexes',
+          playersNote56: '5–6 players • 63 hexes (10 VP chits, 6 dev cards, 8 harbors)',
           has3p4pVariant: false,
           note: 'Discover tribe gifts: harbors, dev cards, and VP.',
           paragraphs: [
@@ -1734,7 +1817,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           shortName: '6. Cloth for Catan',
           name: '6. Cloth for Catan',
           vp: '14 VP (or cloth depletion)',
-          playersNote: '3–4 players • 42 hexes',
+          playersNote: '3–4 players • 42 hexes | 5–6 • 56 hexes',
+          playersNote56: '5–6 players • 56 hexes (12 villages, 70 cloth tokens)',
           has3p4pVariant: false,
           note: 'Connect native villages to collect prized cloth.',
           paragraphs: [
@@ -1754,7 +1838,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           shortName: '7. Pirate Islands',
           name: '7. The Pirate Islands',
           vp: '10 VP + fortress',
-          playersNote: '3–4 players • 49 hexes (fixed map)',
+          playersNote: '3–4 players • 49 hexes | 5–6 • 63 hexes (fixed map)',
+          playersNote56: '5–6 players • 63 hexes (fixed map, "!" safe zone)',
           has3p4pVariant: false,
           note: 'Build warships, survive raids, capture your fortress.',
           paragraphs: [
@@ -1774,7 +1859,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           shortName: '8. Wonders of Catan',
           name: '8. The Wonders of Catan',
           vp: '10 VP + wonder',
-          playersNote: '3–4 players • 49 hexes',
+          playersNote: '3–4 players • 49 hexes | 5–6 • 63 hexes',
+          playersNote56: '5–6 players • 63 hexes (7 Wonders: + Great Library & Lighthouse)',
           has3p4pVariant: false,
           note: 'Race to finish a 4-stage Wonder.',
           paragraphs: [
@@ -1794,7 +1880,8 @@ export const RULES_CONTENT: Record<Locale, RulesBookContent> = {
           shortName: '9. New World',
           name: '9. New World',
           vp: '12 VP',
-          playersNote: '3–4 players • 42 hexes (freeplay)',
+          playersNote: '3–4 players • 42 hexes | 5–6 • 63 hexes (freeplay)',
+          playersNote56: '5–6 players • 63 hexes (freeplay)',
           has3p4pVariant: false,
           note: 'Freeplay archipelago with optional Gold Rivers.',
           paragraphs: [

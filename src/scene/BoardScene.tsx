@@ -3,15 +3,17 @@ import { useFrame } from '@react-three/fiber';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { TILE_HEIGHT } from '../engine/geometry.ts';
-import type {
-  EdgeNode,
-  HarborSpec,
-  HexTile,
-  PlayerColor,
-  TerrainType,
-  VertexNode,
-  WonderId,
-  WonderState,
+import {
+  isExpansion56BoardMode,
+  isSeafarersBoardMode,
+  type EdgeNode,
+  type HarborSpec,
+  type HexTile,
+  type PlayerColor,
+  type TerrainType,
+  type VertexNode,
+  type WonderId,
+  type WonderState,
 } from '../engine/types.ts';
 import {
   useGameStore,
@@ -112,6 +114,24 @@ const TRAY_SLOTS_SF49: ReadonlyArray<TraySlot> = [
   { position: [11.15, 0, 3.15], rotationY: -Math.PI / 2, markerOffset: [0, -1.8] },
 ];
 
+const TRAY_SLOTS_SF56: ReadonlyArray<TraySlot> = [
+  { position: [-2.45, 0, 8.6], rotationY: 0, markerOffset: [-1.85, 0] },
+  { position: [2.45, 0, 8.6], rotationY: 0, markerOffset: [1.85, 0] },
+  { position: [-2.45, 0, -8.6], rotationY: Math.PI, markerOffset: [-1.85, 0] },
+  { position: [2.45, 0, -8.6], rotationY: Math.PI, markerOffset: [1.85, 0] },
+  { position: [-12.15, 0, 3.1], rotationY: Math.PI / 2, markerOffset: [0, -1.85] },
+  { position: [12.15, 0, 3.1], rotationY: -Math.PI / 2, markerOffset: [0, -1.85] },
+];
+
+const TRAY_SLOTS_SF63: ReadonlyArray<TraySlot> = [
+  { position: [-2.45, 0, 8.65], rotationY: 0, markerOffset: [-1.85, 0] },
+  { position: [2.45, 0, 8.65], rotationY: 0, markerOffset: [1.85, 0] },
+  { position: [-2.45, 0, -8.65], rotationY: Math.PI, markerOffset: [-1.85, 0] },
+  { position: [2.45, 0, -8.65], rotationY: Math.PI, markerOffset: [1.85, 0] },
+  { position: [-13.05, 0, 3.1], rotationY: Math.PI / 2, markerOffset: [0, -1.85] },
+  { position: [13.05, 0, 3.1], rotationY: -Math.PI / 2, markerOffset: [0, -1.85] },
+];
+
 const MENU_PREVIEW_PLAYERS: ReadonlyArray<{
   id: number;
   color: PlayerColor;
@@ -129,8 +149,8 @@ const MENU_PREVIEW_PLAYERS_5_6: ReadonlyArray<{
   remainingPieces: { settlement: number; city: number; road: number; ship?: number };
 }> = [
   ...MENU_PREVIEW_PLAYERS,
-  { id: 4, color: 'green', remainingPieces: { settlement: 5, city: 4, road: 15 } },
-  { id: 5, color: 'purple', remainingPieces: { settlement: 5, city: 4, road: 15 } },
+  { id: 4, color: 'green', remainingPieces: { settlement: 5, city: 4, road: 15, ship: 15 } },
+  { id: 5, color: 'purple', remainingPieces: { settlement: 5, city: 4, road: 15, ship: 15 } },
 ];
 
 const WINDMILL_AXIS_VEC = new THREE.Vector3(
@@ -225,13 +245,21 @@ const PairedMarkerProp = React.memo(function PairedMarkerProp({
   slot,
   active,
   animationsEnabled,
+  seafarersTheme = false,
 }: {
   marker: 1 | 2;
   slot: TraySlot;
   active: boolean;
   animationsEnabled: boolean;
+  seafarersTheme?: boolean;
 }): React.JSX.Element {
-  const modelPath = marker === 1 ? '/models/player_marker_1.glb' : '/models/player_marker_2.glb';
+  const modelPath = seafarersTheme
+    ? marker === 1
+      ? '/models/player_marker_sf_1.glb'
+      : '/models/player_marker_sf_2.glb'
+    : marker === 1
+      ? '/models/player_marker_1.glb'
+      : '/models/player_marker_2.glb';
   const { scene } = useGLTF(modelPath);
   const model = useMemo(
     () => cloneModelWithMaterials(scene, { castShadow: true, receiveShadow: true }),
@@ -1630,17 +1658,21 @@ const PlayerTrayProp = React.memo(function PlayerTrayProp({
 const WONDER_MODEL_PATHS: Record<WonderId, string> = {
   castle: '/models/wonder_castle.glb',
   great_theater: '/models/wonder_great_theater.glb',
+  great_library: '/models/wonder_great_library.glb',
   monument: '/models/wonder_monument.glb',
   great_wall: '/models/wonder_great_wall.glb',
   great_bridge: '/models/wonder_great_bridge.glb',
+  lighthouse: '/models/wonder_lighthouse.glb',
 };
 
 const WONDER_DIORAMA_SCALE: Record<WonderId, number> = {
   castle: 0.9,
   great_theater: 0.9,
+  great_library: 0.9,
   monument: 0.88,
   great_wall: 0.9,
   great_bridge: 0.86,
+  lighthouse: 0.84,
 };
 
 const WONDER_WALL_SEGMENT_PATH = '/models/wonder_wall_segment.glb';
@@ -1824,7 +1856,11 @@ const WonderMiniatureDiorama = React.memo(function WonderMiniatureDiorama({
             ? 3
             : wonderId === 'great_wall'
               ? 4
-              : 5,
+              : wonderId === 'great_library'
+                ? 6
+                : wonderId === 'lighthouse'
+                  ? 7
+                  : 5,
     [wonderId],
   );
 
@@ -2109,18 +2145,78 @@ const OnBoardGreatBridge = React.memo(function OnBoardGreatBridge({
   );
 });
 
-const WONDER_CARD_SIZE = 1.62;
+const OnBoardLighthouse = React.memo(function OnBoardLighthouse({
+  board,
+  wonder,
+  ownerColor,
+  activeAnim,
+  animationsEnabled,
+}: {
+  board: { vertices: VertexNode[]; edges: EdgeNode[] };
+  wonder: WonderState;
+  ownerColor: PlayerColor;
+  activeAnim: WonderBuildAnimation | null;
+  animationsEnabled: boolean;
+}): React.JSX.Element | null {
+  const lhEdge = useMemo(() => {
+    const ids = new Set(
+      board.vertices.filter((v) => v.wonderSite === 'lighthouse').map((v) => v.id),
+    );
+    return (
+      board.edges.find((e) => ids.has(e.vertexIds[0]) && ids.has(e.vertexIds[1])) ?? null
+    );
+  }, [board]);
+
+  if (!lhEdge || wonder.stage < 1) return null;
+
+  return (
+    <WonderMiniatureDiorama
+      wonderId="lighthouse"
+      stage={wonder.stage}
+      ownerColor={ownerColor}
+      activeAnim={activeAnim}
+      animationsEnabled={animationsEnabled}
+      isTabletop={false}
+      position={[lhEdge.x, SEA_WATER_Y + 0.002, lhEdge.z]}
+      rotationY={0}
+      scale={0.78}
+    />
+  );
+});
+
+const PirateSafeZoneMarker = React.memo(function PirateSafeZoneMarker({
+  hex,
+}: {
+  hex: HexTile;
+}): React.JSX.Element {
+  const tex = useMemo(() => getSeafarersChitTexture('forbidden'), []);
+  return (
+    <group position={[hex.x, SEA_WATER_Y + 0.012, hex.z]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.28, 0.34, 24]} />
+        <meshBasicMaterial color="#E8BE6B" transparent opacity={0.78} depthWrite={false} />
+      </mesh>
+      <mesh position={[0, 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.24, 24]} />
+        <meshStandardMaterial map={tex} roughness={0.42} />
+      </mesh>
+    </group>
+  );
+});
+
+const WONDER_CARD_WIDTH = 1.62;
+const WONDER_CARD_DEPTH = 2.025;
 const WONDER_CARD_HEIGHT = 0.036;
-const WONDER_CARD_ROW_Z = -8.25;
+const WONDER_CARD_ROW_Z = -8.46;
 const WONDER_CARD_SPACING = 1.82;
 
 function getWonderTokenTarget(stage: number): [number, number] {
   if (stage <= 0) {
-    // Upper-right claim medallion on the 512×512 canvas (414, 111)
-    return [0.5, -0.46];
+    // Upper-right claim medallion on the 512×640 canvas (414, 110)
+    return [0.49, -0.655];
   }
   const clamped = Math.min(4, Math.max(1, stage));
-  return [-0.465 + (clamped - 1) * 0.31, 0.48];
+  return [-0.457 + (clamped - 1) * 0.304, 0.717];
 }
 
 const WonderTabletopCard = React.memo(function WonderTabletopCard({
@@ -2166,19 +2262,23 @@ const WonderTabletopCard = React.memo(function WonderTabletopCard({
 
   return (
     <group position={[x, 0, z]}>
-      {/* Square laminated cardstock slab resting flush on y = 0 */}
+      {/* Portrait laminated cardstock slab resting flush on y = 0 */}
       <mesh position={[0, WONDER_CARD_HEIGHT / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[WONDER_CARD_SIZE, WONDER_CARD_HEIGHT, WONDER_CARD_SIZE]} />
+        <boxGeometry args={[WONDER_CARD_WIDTH, WONDER_CARD_HEIGHT, WONDER_CARD_DEPTH]} />
         <meshStandardMaterial color={rimColor} roughness={isComplete ? 0.32 : 0.62} metalness={isComplete ? 0.35 : 0.06} />
       </mesh>
       {/* Top Wonder illustration + 4-stage track */}
       <mesh position={[0, WONDER_CARD_HEIGHT + 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[WONDER_CARD_SIZE - 0.03, WONDER_CARD_SIZE - 0.03]} />
+        <planeGeometry args={[WONDER_CARD_WIDTH - 0.03, WONDER_CARD_DEPTH - 0.03]} />
         <meshStandardMaterial map={tex} roughness={0.46} metalness={0.04} />
       </mesh>
       {/* Subtle golden glow bezel when completed (4/4) */}
       {isComplete && (
-        <mesh position={[0, WONDER_CARD_HEIGHT + 0.0015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh
+          position={[0, WONDER_CARD_HEIGHT + 0.0015, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          scale={[1, WONDER_CARD_DEPTH / WONDER_CARD_WIDTH, 1]}
+        >
           <ringGeometry args={[0.78, 0.85, 4]} />
           <meshBasicMaterial color="#FFE69E" transparent opacity={0.45} depthWrite={false} />
         </mesh>
@@ -2192,7 +2292,7 @@ const WonderTabletopCard = React.memo(function WonderTabletopCard({
           activeAnim={activeAnim}
           animationsEnabled={animationsEnabled}
           isTabletop
-          position={[-0.08, WONDER_CARD_HEIGHT + 0.002, -0.10]}
+          position={[-0.06, WONDER_CARD_HEIGHT + 0.002, -0.18]}
           scale={WONDER_DIORAMA_SCALE[wonder.id]}
         />
       )}
@@ -2228,7 +2328,9 @@ const WonderTabletopRow = React.memo(function WonderTabletopRow({
   wonderBuildAnimations: ReadonlyArray<WonderBuildAnimation>;
   animationsEnabled: boolean;
 }): React.JSX.Element {
-  const halfSpan = ((wonders.length - 1) * WONDER_CARD_SPACING) / 2;
+  const spacing = wonders.length > 5 ? 1.68 : WONDER_CARD_SPACING;
+  const rowZ = wonders.length > 5 ? -8.56 : WONDER_CARD_ROW_Z;
+  const halfSpan = ((wonders.length - 1) * spacing) / 2;
   return (
     <group name="wonder-tabletop-row">
       {wonders.map((w, idx) => {
@@ -2238,8 +2340,8 @@ const WonderTabletopRow = React.memo(function WonderTabletopRow({
           <WonderTabletopCard
             key={w.id}
             wonder={w}
-            x={-halfSpan + idx * WONDER_CARD_SPACING}
-            z={WONDER_CARD_ROW_Z}
+            x={-halfSpan + idx * spacing}
+            z={rowZ}
             ownerColor={owner?.color ?? null}
             activeAnim={activeAnim}
             animationsEnabled={animationsEnabled}
@@ -2319,64 +2421,104 @@ export function BoardScene(): React.JSX.Element {
 
   const activeBoard = screen === 'playing' && gameState ? gameState.board : menuPreviewBoard;
   const hexCount = activeBoard.hexes.length;
-  const isSeafarers = activeBoard.boardMode === 'seafarers' || hexCount >= 35;
+  const isSeafarers = isSeafarersBoardMode(activeBoard.boardMode) || hexCount >= 35;
   const is56 = hexCount === 30;
+  const isPaired =
+    isExpansion56BoardMode(activeBoard.boardMode) || hexCount === 30 || hexCount >= 56;
   const boardSizeKey =
-    hexCount >= 49
-      ? 'sf49'
-      : hexCount >= 42
-        ? 'sf42'
-        : hexCount >= 35
-          ? 'sf35'
-          : is56
-            ? '5_6'
-            : 'base';
+    hexCount >= 63
+      ? 'sf63'
+      : hexCount >= 56
+        ? 'sf56'
+        : hexCount >= 49
+          ? 'sf49'
+          : hexCount >= 42
+            ? 'sf42'
+            : hexCount >= 35
+              ? 'sf35'
+              : is56
+                ? '5_6'
+                : 'base';
   const seaFramePath =
-    boardSizeKey === 'sf49'
-      ? '/models/sea_frame_sf_49.glb'
-      : boardSizeKey === 'sf42'
-        ? '/models/sea_frame_sf_42.glb'
-        : boardSizeKey === 'sf35'
-          ? '/models/sea_frame_sf_35.glb'
-          : boardSizeKey === '5_6'
-            ? '/models/sea_frame_5_6.glb'
-            : '/models/sea_frame.glb';
+    boardSizeKey === 'sf63'
+      ? '/models/sea_frame_sf_63.glb'
+      : boardSizeKey === 'sf56'
+        ? '/models/sea_frame_sf_56.glb'
+        : boardSizeKey === 'sf49'
+          ? '/models/sea_frame_sf_49.glb'
+          : boardSizeKey === 'sf42'
+            ? '/models/sea_frame_sf_42.glb'
+            : boardSizeKey === 'sf35'
+              ? '/models/sea_frame_sf_35.glb'
+              : boardSizeKey === '5_6'
+                ? '/models/sea_frame_5_6.glb'
+                : '/models/sea_frame.glb';
   const tableScale: [number, number, number] =
-    boardSizeKey === 'sf49'
-      ? [1.78, 1, 1.64]
-      : boardSizeKey === 'sf42'
-        ? [1.66, 1, 1.6]
-        : boardSizeKey === 'sf35'
-          ? [1.56, 1, 1.58]
-          : boardSizeKey === '5_6'
-            ? [1.28, 1, 1.42]
-            : [1, 1, 1];
+    boardSizeKey === 'sf63'
+      ? [2.16, 1, 1.78]
+      : boardSizeKey === 'sf56'
+        ? [1.98, 1, 1.72]
+        : boardSizeKey === 'sf49'
+          ? [1.78, 1, 1.64]
+          : boardSizeKey === 'sf42'
+            ? [1.66, 1, 1.6]
+            : boardSizeKey === 'sf35'
+              ? [1.56, 1, 1.58]
+              : boardSizeKey === '5_6'
+                ? [1.28, 1, 1.42]
+                : [1, 1, 1];
   const wonders = activeBoard.wonders ?? [];
   const hasWonders = wonders.length > 0;
   const baseTraySlots =
-    boardSizeKey === 'sf49'
-      ? TRAY_SLOTS_SF49
-      : boardSizeKey === 'sf42'
-        ? TRAY_SLOTS_SF42
-        : boardSizeKey === 'sf35'
-          ? TRAY_SLOTS_SF35
-          : boardSizeKey === '5_6'
-            ? TRAY_SLOTS_5_6
-            : TRAY_SLOTS;
+    boardSizeKey === 'sf63'
+      ? TRAY_SLOTS_SF63
+      : boardSizeKey === 'sf56'
+        ? TRAY_SLOTS_SF56
+        : boardSizeKey === 'sf49'
+          ? TRAY_SLOTS_SF49
+          : boardSizeKey === 'sf42'
+            ? TRAY_SLOTS_SF42
+            : boardSizeKey === 'sf35'
+              ? TRAY_SLOTS_SF35
+              : boardSizeKey === '5_6'
+                ? TRAY_SLOTS_5_6
+                : TRAY_SLOTS;
   const traySlots = useMemo(() => {
-    if (!hasWonders || boardSizeKey !== 'sf49') return baseTraySlots;
-    return baseTraySlots.map((slot, idx) =>
-      idx === 1 ? { ...slot, position: [slot.position[0], slot.position[1], -10.35] as [number, number, number] } : slot,
-    );
+    if (!hasWonders) return baseTraySlots;
+    if (boardSizeKey === 'sf49') {
+      return baseTraySlots.map((slot, idx) =>
+        idx === 1
+          ? {
+              ...slot,
+              position: [slot.position[0], slot.position[1], -10.75] as [number, number, number],
+            }
+          : slot,
+      );
+    }
+    if (boardSizeKey === 'sf63') {
+      return baseTraySlots.map((slot, idx) =>
+        idx === 2 || idx === 3
+          ? {
+              ...slot,
+              position: [slot.position[0], slot.position[1], -10.95] as [number, number, number],
+            }
+          : slot,
+      );
+    }
+    return baseTraySlots;
   }, [hasWonders, boardSizeKey, baseTraySlots]);
   const frameHalfX =
-    boardSizeKey === 'sf49'
-      ? 9.84
-      : boardSizeKey === 'sf42'
-        ? 8.97
-        : boardSizeKey === 'sf35'
-          ? 8.11
-          : 5.95;
+    boardSizeKey === 'sf63'
+      ? 11.57
+      : boardSizeKey === 'sf56'
+        ? 10.71
+        : boardSizeKey === 'sf49'
+          ? 9.84
+          : boardSizeKey === 'sf42'
+            ? 8.97
+            : boardSizeKey === 'sf35'
+              ? 8.11
+              : 5.95;
 
   const seaTimeUniform = useMemo(() => createSeaTimeUniform(), []);
   useFrame((_, delta) => {
@@ -2406,7 +2548,7 @@ export function BoardScene(): React.JSX.Element {
       ? [activeBoard.hexes[pirateHexId].x, activeBoard.hexes[pirateHexId].z]
       : activeBoard.pirateFrameAnchor ?? [frameHalfX - 1.85, 0];
 
-  const previewPlayers = is56
+  const previewPlayers = isPaired
     ? MENU_PREVIEW_PLAYERS_5_6.slice(0, Math.max(5, Math.min(6, menuPreviewPlayerCount)))
     : MENU_PREVIEW_PLAYERS.slice(0, Math.max(3, Math.min(4, menuPreviewPlayerCount)));
   const players =
@@ -2415,7 +2557,7 @@ export function BoardScene(): React.JSX.Element {
   const showPairedMarkers =
     screen === 'playing' &&
     gameState !== null &&
-    is56 &&
+    isPaired &&
     gameState.primaryPlayerIndex !== undefined &&
     gameState.secondaryPlayerIndex !== undefined;
 
@@ -2611,12 +2753,21 @@ export function BoardScene(): React.JSX.Element {
                 (vertex.wonderSite === 'great_wall' &&
                   (wonders.find((w) => w.id === 'great_wall')?.stage ?? 0) >= 1) ||
                 (vertex.wonderSite === 'great_bridge' &&
-                  (wonders.find((w) => w.id === 'great_bridge')?.stage ?? 0) >= 1)
+                  (wonders.find((w) => w.id === 'great_bridge')?.stage ?? 0) >= 1) ||
+                (vertex.wonderSite === 'lighthouse' &&
+                  (wonders.find((w) => w.id === 'lighthouse')?.stage ?? 0) >= 1)
               ) && <WonderSiteProp vertex={vertex} />}
           </React.Fragment>
         ))}
 
-      {/* Live on-board Scenario 8 3D Great Wall segments & Great Bridge crossing */}
+      {/* Scenario 7 (5–6): safe sea hex `!` where pirate fleet skips raids */}
+      {isSeafarers &&
+        activeBoard.pirateSafeHexIds?.map((hid) => {
+          const hex = activeBoard.hexes[hid];
+          return hex ? <PirateSafeZoneMarker key={`psafe-${hid}`} hex={hex} /> : null;
+        })}
+
+      {/* Live on-board Scenario 8 3D Great Wall segments, Great Bridge & Lighthouse crossings */}
       {isSeafarers && hasWonders && (() => {
         const wallWonder = wonders.find((w) => w.id === 'great_wall');
         const wallOwner =
@@ -2625,6 +2776,11 @@ export function BoardScene(): React.JSX.Element {
         const bridgeOwner =
           bridgeWonder && bridgeWonder.claimedBy !== null
             ? players[bridgeWonder.claimedBy] ?? null
+            : null;
+        const lighthouseWonder = wonders.find((w) => w.id === 'lighthouse');
+        const lighthouseOwner =
+          lighthouseWonder && lighthouseWonder.claimedBy !== null
+            ? players[lighthouseWonder.claimedBy] ?? null
             : null;
         return (
           <>
@@ -2643,6 +2799,15 @@ export function BoardScene(): React.JSX.Element {
                 wonder={bridgeWonder}
                 ownerColor={bridgeOwner.color}
                 activeAnim={wonderBuildAnimations.find((a) => a.wonderId === 'great_bridge') ?? null}
+                animationsEnabled={animationsEnabled}
+              />
+            )}
+            {lighthouseWonder && lighthouseOwner && (
+              <OnBoardLighthouse
+                board={activeBoard}
+                wonder={lighthouseWonder}
+                ownerColor={lighthouseOwner.color}
+                activeAnim={wonderBuildAnimations.find((a) => a.wonderId === 'lighthouse') ?? null}
                 animationsEnabled={animationsEnabled}
               />
             )}
@@ -2683,12 +2848,14 @@ export function BoardScene(): React.JSX.Element {
             slot={traySlots[gameState.primaryPlayerIndex!] ?? traySlots[0]}
             active={gameState.phase !== 'GAME_OVER' && gameState.pairedTurnStage === 'FIRST'}
             animationsEnabled={animationsEnabled}
+            seafarersTheme={isSeafarers}
           />
           <PairedMarkerProp
             marker={2}
             slot={traySlots[gameState.secondaryPlayerIndex!] ?? traySlots[0]}
             active={gameState.phase !== 'GAME_OVER' && gameState.pairedTurnStage === 'SECOND'}
             animationsEnabled={animationsEnabled}
+            seafarersTheme={isSeafarers}
           />
         </>
       )}
@@ -2696,7 +2863,7 @@ export function BoardScene(): React.JSX.Element {
       {/* Two 3-slot mahogany bank & development card trays flanking the board */}
       <BankCardTrays />
 
-      {/* Scenario 8: 5 square Wonder cards laid neatly along the top table edge */}
+      {/* Scenario 8: portrait Wonder cards laid neatly along the top table edge */}
       {hasWonders && (
         <WonderTabletopRow
           wonders={wonders}

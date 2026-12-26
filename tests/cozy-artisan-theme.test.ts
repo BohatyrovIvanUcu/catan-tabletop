@@ -150,9 +150,9 @@ describe('Cozy Artisan offline typography & CSS design tokens', () => {
     expect(scrollablePanels.length).toBeGreaterThanOrEqual(6);
   });
 
-  it('uses 2-column corner opponent grid, flicker-free card fan wrappers, Cozy Artisan harbor plaques, and +10% 3D piece scales', () => {
+  it('uses compact single-column opponent stack, flicker-free card fan wrappers, Cozy Artisan harbor plaques, and +10% 3D piece scales', () => {
     const topBar = fs.readFileSync(path.join(ROOT, 'src/ui/TopBar.tsx'), 'utf8');
-    expect(topBar).toContain('grid w-max grid-cols-2 items-start gap-1.5 justify-self-start');
+    expect(topBar).toContain('flex w-max min-w-[8.1rem] max-w-[9.35rem] flex-col items-stretch gap-1 justify-self-start');
 
     const hand = fs.readFileSync(path.join(ROOT, 'src/ui/HandAndActions.tsx'), 'utf8');
     expect(hand).toContain('will-change-transform [backface-visibility:hidden]');

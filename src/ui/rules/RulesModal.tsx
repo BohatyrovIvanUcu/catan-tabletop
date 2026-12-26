@@ -197,7 +197,7 @@ export function RulesModal({
 
   const [chapter, setChapter] = useState<RulesChapterId>(initialChapter);
   const [seafarersSub, setSeafarersSub] = useState<'overview' | SeafarersScenarioId>('overview');
-  const [seafarersMapPlayers, setSeafarersMapPlayers] = useState<3 | 4>(4);
+  const [seafarersMapPlayers, setSeafarersMapPlayers] = useState<3 | 4 | 6>(4);
   const [selectedTerrain, setSelectedTerrain] = useState<TerrainType>('lumber');
   const [selectedDevCard, setSelectedDevCard] = useState<DevCardType>('knight');
 
@@ -1156,6 +1156,25 @@ export function RulesModal({
                       ))}
                     </div>
 
+                    <div className="rounded-sm border border-gold/75 bg-forest/8 p-3.5 shadow-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-headline text-title-md font-bold text-ink">
+                          {content.seafarers.extension56Overview.title}
+                        </h3>
+                        <span className="rounded-sm border border-gold bg-forest px-1.5 py-0.5 font-mono text-[0.556rem] font-bold text-gold-bright">
+                          {content.seafarers.extension56Badge}
+                        </span>
+                      </div>
+                      <p className="mt-1 font-body text-body-md text-ink">
+                        {content.seafarers.extension56Overview.body}
+                      </p>
+                      <ul className="mt-2 list-disc space-y-1 pl-4 font-body text-label-sm text-ink-soft">
+                        {content.seafarers.extension56Overview.bullets.map((b) => (
+                          <li key={b}>{b}</li>
+                        ))}
+                      </ul>
+                    </div>
+
                     <div className="space-y-3">
                       <h3 className="font-headline text-headline-md font-bold text-ink">
                         {content.seafarers.piecesSectionTitle}
@@ -1237,30 +1256,51 @@ export function RulesModal({
                   </div>
                 )}
 
-                {chapter === 'seafarers' && activeScenarioEntry && (
+                {chapter === 'seafarers' && activeScenarioEntry && (() => {
+                  const mapPlayerCount: 3 | 4 | 6 = activeScenarioEntry.has3p4pVariant
+                    ? seafarersMapPlayers
+                    : seafarersMapPlayers === 6
+                      ? 6
+                      : 4;
+                  const is56Preview = mapPlayerCount === 6;
+                  const displayTitle =
+                    is56Preview && activeScenarioEntry.name56
+                      ? activeScenarioEntry.name56
+                      : activeScenarioEntry.name;
+                  const displayPlayersNote =
+                    is56Preview && activeScenarioEntry.playersNote56
+                      ? activeScenarioEntry.playersNote56
+                      : activeScenarioEntry.playersNote;
+                  return (
                   <div className="animate-soft-in space-y-4 pb-10">
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-gold/60 bg-vellum-deep/75 px-3.5 py-2.5">
                       <div>
                         <h3 className="font-headline text-headline-md font-bold text-ink">
-                          {activeScenarioEntry.name}
+                          {displayTitle}
                         </h3>
                         <p className="font-body text-[0.667rem] font-bold text-ink-soft">
-                          {activeScenarioEntry.playersNote}
+                          {displayPlayersNote}
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
-                        {activeScenarioEntry.has3p4pVariant && (
-                          <BrassSegmentedControl
-                            ariaLabel={activeScenarioEntry.playersNote}
-                            value={seafarersMapPlayers}
-                            onChange={setSeafarersMapPlayers}
-                            options={[
-                              { value: 3 as const, label: content.seafarers.players3Label },
-                              { value: 4 as const, label: content.seafarers.players4Label },
-                            ]}
-                            buttonClassName="px-2.5 py-1 text-[0.667rem]"
-                          />
-                        )}
+                        <BrassSegmentedControl
+                          ariaLabel={displayPlayersNote}
+                          value={mapPlayerCount}
+                          onChange={setSeafarersMapPlayers}
+                          options={
+                            activeScenarioEntry.has3p4pVariant
+                              ? [
+                                  { value: 3 as const, label: content.seafarers.players3Label },
+                                  { value: 4 as const, label: content.seafarers.players4Label },
+                                  { value: 6 as const, label: content.seafarers.players56Label },
+                                ]
+                              : [
+                                  { value: 4 as const, label: content.seafarers.players34Label },
+                                  { value: 6 as const, label: content.seafarers.players56Label },
+                                ]
+                          }
+                          buttonClassName="px-2.5 py-1 text-[0.667rem]"
+                        />
                         <span className="rounded-sm border border-gold bg-forest px-2 py-1 font-mono text-[0.667rem] font-bold text-gold-bright tabular-nums">
                           {activeScenarioEntry.vp}
                         </span>
@@ -1273,7 +1313,7 @@ export function RulesModal({
                       </div>
                       <SeafarersScenarioMapSvg
                         scenarioId={activeScenarioEntry.id}
-                        playerCount={activeScenarioEntry.has3p4pVariant ? seafarersMapPlayers : 4}
+                        playerCount={mapPlayerCount}
                         locale={locale}
                       />
                     </div>
@@ -1310,9 +1350,16 @@ export function RulesModal({
                               </div>
                               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                                 <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-gold/35 pb-1">
-                                  <h5 className="font-headline text-title-md font-bold text-crimson">
-                                    {w.name}
-                                  </h5>
+                                  <div className="flex items-center gap-1.5">
+                                    <h5 className="font-headline text-title-md font-bold text-crimson">
+                                      {w.name}
+                                    </h5>
+                                    {w.extension56Only && (
+                                      <span className="shrink-0 rounded-sm border border-gold bg-crimson px-1.5 py-0.5 font-mono text-[0.528rem] font-bold text-vellum">
+                                        {content.seafarers.extension56Badge}
+                                      </span>
+                                    )}
+                                  </div>
                                   <span className="shrink-0 rounded-sm border border-gold bg-forest px-1.5 py-0.5 font-mono text-[0.556rem] font-bold text-gold-bright">
                                     {content.seafarers.wondersSection.stagesBadge}
                                   </span>
@@ -1347,7 +1394,8 @@ export function RulesModal({
                       </ul>
                     </CalloutNote>
                   </div>
-                )}
+                  );
+                })()}
               </div>
             </div>
 

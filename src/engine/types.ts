@@ -4,7 +4,7 @@ export type LandTerrainType = ResourceType | 'desert' | 'gold';
 export type DevCardType = 'knight' | 'victory_point' | 'road_building' | 'year_of_plenty' | 'monopoly';
 export type HarborType = 'generic' | ResourceType;
 export type PlayerColor = 'red' | 'blue' | 'orange' | 'white' | 'green' | 'purple';
-export type BoardMode = 'base' | 'expansion_5_6' | 'seafarers';
+export type BoardMode = 'base' | 'expansion_5_6' | 'seafarers' | 'seafarers_5_6';
 export type PairedTurnStage = 'FIRST' | 'SECOND';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type MapPreset = 'classic' | 'random_balanced';
@@ -20,7 +20,7 @@ export type SeafarersScenarioId =
   | 'wonders_of_catan'
   | 'new_world';
 
-export type SeafarersFrameSize = 35 | 42 | 49;
+export type SeafarersFrameSize = 35 | 42 | 49 | 56 | 63;
 export type SeafarersMapVariant = 'official' | 'random';
 
 export interface SeafarersConfig {
@@ -33,9 +33,11 @@ export interface SeafarersConfig {
 export type WonderId =
   | 'castle'
   | 'great_theater'
+  | 'great_library'
   | 'monument'
   | 'great_wall'
-  | 'great_bridge';
+  | 'great_bridge'
+  | 'lighthouse';
 
 export interface WonderState {
   id: WonderId;
@@ -107,20 +109,38 @@ export const BANK_INITIAL_COUNT_5_6 = 24;
 export const DEV_DECK_INITIAL_SIZE = 25;
 export const DEV_DECK_INITIAL_SIZE_5_6 = 34;
 
+export function isSeafarersBoardMode(boardMode?: BoardMode): boolean {
+  return boardMode === 'seafarers' || boardMode === 'seafarers_5_6';
+}
+
+export function isExpansion56BoardMode(boardMode?: BoardMode): boolean {
+  return boardMode === 'expansion_5_6' || boardMode === 'seafarers_5_6';
+}
+
+export function resolveBoardMode(edition: 'base' | 'seafarers', playerCount: number): BoardMode {
+  return edition === 'seafarers'
+    ? playerCount >= 5
+      ? 'seafarers_5_6'
+      : 'seafarers'
+    : playerCount >= 5
+      ? 'expansion_5_6'
+      : 'base';
+}
+
 export function getBoardModeForPlayerCount(playerCount: number): BoardMode {
   return playerCount >= 5 ? 'expansion_5_6' : 'base';
 }
 
 export function getAllowedColorsForBoardMode(boardMode: BoardMode): readonly PlayerColor[] {
-  return boardMode === 'expansion_5_6' ? EXPANSION_PLAYER_COLORS : BASE_PLAYER_COLORS;
+  return isExpansion56BoardMode(boardMode) ? EXPANSION_PLAYER_COLORS : BASE_PLAYER_COLORS;
 }
 
 export function getBankInitialCount(boardMode: BoardMode): number {
-  return boardMode === 'expansion_5_6' ? BANK_INITIAL_COUNT_5_6 : BANK_INITIAL_COUNT;
+  return isExpansion56BoardMode(boardMode) ? BANK_INITIAL_COUNT_5_6 : BANK_INITIAL_COUNT;
 }
 
 export function getDevDeckInitialSize(boardMode: BoardMode): number {
-  return boardMode === 'expansion_5_6' ? DEV_DECK_INITIAL_SIZE_5_6 : DEV_DECK_INITIAL_SIZE;
+  return isExpansion56BoardMode(boardMode) ? DEV_DECK_INITIAL_SIZE_5_6 : DEV_DECK_INITIAL_SIZE;
 }
 
 export const PIECE_LIMITS = {
@@ -155,9 +175,11 @@ export const BUILDING_COSTS: {
 export const WONDER_STAGE_COSTS: Record<WonderId, ResourceBundle> = {
   castle: { lumber: 0, brick: 1, wool: 0, grain: 1, ore: 3 },
   great_theater: { lumber: 1, brick: 1, wool: 3, grain: 0, ore: 0 },
+  great_library: { lumber: 1, brick: 1, wool: 3, grain: 0, ore: 0 },
   monument: { lumber: 0, brick: 0, wool: 0, grain: 3, ore: 2 },
   great_wall: { lumber: 2, brick: 2, wool: 0, grain: 1, ore: 0 },
   great_bridge: { lumber: 3, brick: 0, wool: 1, grain: 1, ore: 0 },
+  lighthouse: { lumber: 3, brick: 0, wool: 1, grain: 1, ore: 0 },
 };
 
 export interface PlayerConfig {
@@ -236,7 +258,7 @@ export interface VertexNode extends VertexGeometry {
   nativeVillage?: NativeVillage | null;
   pirateFortress?: PirateFortress | null;
   colorClaimPlayerId?: number | null;
-  wonderSite?: 'great_wall' | 'great_bridge' | null;
+  wonderSite?: 'great_wall' | 'great_bridge' | 'lighthouse' | null;
   forbiddenSetup?: boolean;
   setupAllowed?: boolean;
 }
@@ -295,6 +317,7 @@ export interface BoardGraph {
   pirateStartHexId?: number | null;
   pirateFrameAnchor?: [number, number];
   piratePatrolHexIds?: number[];
+  pirateSafeHexIds?: number[];
   fogNumberDeck?: number[];
   fogNumberDeckCount?: number;
   clothReserve?: number;

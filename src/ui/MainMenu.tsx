@@ -24,6 +24,9 @@ import {
   BASE_PLAYER_COLORS,
   EXPANSION_PLAYER_COLORS,
   getAllowedColorsForBoardMode,
+  isExpansion56BoardMode,
+  isSeafarersBoardMode,
+  resolveBoardMode,
   type BoardMode,
   type Difficulty,
   type GameConfig,
@@ -125,7 +128,7 @@ export function buildGameConfig(options: {
     players,
     mapPreset,
     boardMode,
-    ...(boardMode === 'seafarers' && options.seafarers
+    ...(isSeafarersBoardMode(boardMode) && options.seafarers
       ? {
           seafarers:
             options.seafarers.scenarioId === 'pirate_islands'
@@ -183,51 +186,45 @@ export function MainMenu({
   const [playerCount, setPlayerCount] = useState<3 | 4 | 5 | 6>(menuPreviewPlayerCount);
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [mapPreset, setMapPreset] = useState<MapPreset>(
-    menuPreviewMode === 'seafarers' && menuPreviewSeafarers.mapVariant === 'random'
+    isSeafarersBoardMode(menuPreviewMode) && menuPreviewSeafarers.mapVariant === 'random'
       ? 'random_balanced'
       : 'classic',
   );
   const [playerColor, setPlayerColor] = useState<PlayerColor>('red');
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  const edition: 'base' | 'seafarers' = isSeafarersBoardMode(boardMode) ? 'seafarers' : 'base';
+  const isExpanded56 = isExpansion56BoardMode(boardMode);
   const availableColors = getAllowedColorsForBoardMode(boardMode);
-  const playerCountOptions: readonly (3 | 4 | 5 | 6)[] =
-    boardMode === 'expansion_5_6' ? ([5, 6] as const) : ([3, 4] as const);
+  const playerCountOptions: readonly (3 | 4 | 5 | 6)[] = [3, 4, 5, 6] as const;
 
-  const handleBoardModeChange = (nextMode: BoardMode) => {
-    const nextCount: 3 | 4 | 5 | 6 =
-      nextMode === 'expansion_5_6'
-        ? playerCount <= 4
-          ? 6
-          : playerCount
-        : playerCount >= 5
-          ? 4
-          : playerCount;
+  const applyModeSelection = (nextEdition: 'base' | 'seafarers', nextCount: 3 | 4 | 5 | 6) => {
+    const nextMode = resolveBoardMode(nextEdition, nextCount);
     setBoardMode(nextMode);
     setPlayerCount(nextCount);
     setMenuPreviewPlayerCount(nextCount);
-    if (nextMode === 'seafarers') {
+    setMenuPreviewMode(nextMode);
+    if (isSeafarersBoardMode(nextMode)) {
       setMenuPreviewSeafarers({
         mapVariant: mapPreset === 'random_balanced' ? 'random' : 'official',
       });
-    } else {
-      setMenuPreviewMode(nextMode);
     }
-    if (nextMode === 'base' || nextMode === 'seafarers') {
-      if (playerColor === 'green' || playerColor === 'purple') {
-        setPlayerColor('red');
-      }
+    if (!isExpansion56BoardMode(nextMode) && (playerColor === 'green' || playerColor === 'purple')) {
+      setPlayerColor('red');
     }
   };
 
+  const handleEditionChange = (nextEdition: 'base' | 'seafarers') => {
+    applyModeSelection(nextEdition, playerCount);
+  };
+
   const handlePlayerCountChange = (nextCount: 3 | 4 | 5 | 6) => {
-    setPlayerCount(nextCount);
-    setMenuPreviewPlayerCount(nextCount);
+    applyModeSelection(edition, nextCount);
   };
 
   const handleMapPresetChange = (nextPreset: MapPreset) => {
     setMapPreset(nextPreset);
-    if (boardMode === 'seafarers') {
+    if (isSeafarersBoardMode(boardMode)) {
       setMenuPreviewSeafarers({
         mapVariant: nextPreset === 'random_balanced' ? 'random' : 'official',
       });
@@ -262,7 +259,7 @@ export function MainMenu({
         playerCount,
         boardMode,
         seafarers:
-          boardMode === 'seafarers'
+          isSeafarersBoardMode(boardMode)
             ? {
                 ...menuPreviewSeafarers,
                 mapVariant: mapPreset === 'random_balanced' ? 'random' : 'official',
@@ -384,7 +381,7 @@ export function MainMenu({
                     <span>{t('menu.newGame')}</span>
                   </div>
 
-                  {/* Game Mode: Base 3–4 vs Extension 5–6 */}
+                  {/* Edition: Base Game vs Seafarers (5–6 activates automatically from player count) */}
                   <div>
                     <div className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
                       <Sparkles className="h-3.5 w-3.5 text-ink-soft" />
@@ -393,21 +390,30 @@ export function MainMenu({
                     <BrassSegmentedControl
                       fullWidth
                       ariaLabel={t('menu.gameMode')}
-                      value={boardMode}
-                      onChange={handleBoardModeChange}
+                      value={edition}
+                      onChange={handleEditionChange}
                       options={[
-                        { value: 'base' as const, label: t('menu.modeBase') },
-                        { value: 'expansion_5_6' as const, label: t('menu.modeExpansion56') },
-                        { value: 'seafarers' as const, label: t('menu.modeSeafarers') },
+                        { value: 'base' as const, label: t('menu.editionBase') },
+                        { value: 'seafarers' as const, label: t('menu.editionSeafarers') },
                       ]}
                       buttonClassName="py-1 text-[0.667rem]"
                     />
                   </div>
 
                   {/* Seafarers Scenario Picker */}
-                  {boardMode === 'seafarers' && (() => {
+                  {edition === 'seafarers' && (() => {
                     const scenarioId = menuPreviewSeafarers.scenarioId;
                     const meta = SEAFARERS_SCENARIO_META[scenarioId];
+                    const scenarioNameKey = (
+                      scenarioId === 'four_islands' && playerCount >= 5
+                        ? 'seafarers.scenario.six_islands.name'
+                        : `seafarers.scenario.${scenarioId}.name`
+                    ) as I18nKey;
+                    const scenarioDescKey = (
+                      scenarioId === 'four_islands' && playerCount >= 5
+                        ? 'seafarers.scenario.six_islands.desc'
+                        : `seafarers.scenario.${scenarioId}.desc`
+                    ) as I18nKey;
                     return (
                       <div className="space-y-1.5 rounded-sm border border-gold/60 bg-vellum-deep/70 p-2">
                         <div className="flex items-center justify-between gap-2">
@@ -430,13 +436,18 @@ export function MainMenu({
                           }
                           options={SEAFARERS_SCENARIO_ORDER.map((id) => ({
                             value: id,
-                            label: t(`seafarers.scenario.${id}.name` as I18nKey),
+                            label: t(
+                              (id === 'four_islands' && playerCount >= 5
+                                ? 'seafarers.scenario.six_islands.name'
+                                : `seafarers.scenario.${id}.name`) as I18nKey,
+                            ),
                             badge: `${SEAFARERS_SCENARIO_META[id].vpToWin} ${locale === 'ua' ? 'ПО' : 'VP'}`,
                           }))}
                         />
                         <p className="font-body text-[0.611rem] leading-snug text-ink-soft">
-                          {t(`seafarers.scenario.${scenarioId}.desc` as I18nKey)}
+                          {t(scenarioDescKey)}
                         </p>
+                        <span className="sr-only">{t(scenarioNameKey)}</span>
 
                         {scenarioId === 'new_world' && (
                           <ArtisanCheckbox
@@ -451,11 +462,18 @@ export function MainMenu({
                     );
                   })()}
 
-                  {/* Player Count */}
+                  {/* Player Count (3–4 standard / 5–6 auto-activates extension) */}
                   <div>
-                    <div className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
-                      <Users className="h-3.5 w-3.5 text-ink-soft" />
-                      <span>{t('menu.playerCount')}</span>
+                    <div className="mb-1 flex items-center justify-between gap-2 font-body text-label-sm font-bold text-ink-soft">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Users className="h-3.5 w-3.5 text-ink-soft" />
+                        <span>{t('menu.playerCount')}</span>
+                      </span>
+                      {isExpanded56 && (
+                        <span className="rounded-sm border border-gold bg-forest px-1.5 py-0.5 font-mono text-[0.556rem] font-bold text-gold-bright">
+                          {t(edition === 'seafarers' ? 'menu.seafarers56Active' : 'menu.extension56Active')}
+                        </span>
+                      )}
                     </div>
                     <BrassSegmentedControl
                       fullWidth
@@ -513,7 +531,7 @@ export function MainMenu({
                     <div className="mb-1 font-body text-label-sm font-bold text-ink-soft">
                       {t('menu.playerColor')}
                     </div>
-                    <div className={`grid gap-1.5 ${boardMode === 'expansion_5_6' ? 'grid-cols-6' : 'grid-cols-4'}`}>
+                    <div className={`grid gap-1.5 ${isExpanded56 ? 'grid-cols-6' : 'grid-cols-4'}`}>
                       {availableColors.map((c) => {
                         const style = PLAYER_COLOR_STYLES[c];
                         const selected = playerColor === c;

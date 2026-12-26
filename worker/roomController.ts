@@ -19,6 +19,9 @@ import {
   RESOURCE_TYPES,
   getAllowedColorsForBoardMode,
   getBoardModeForPlayerCount,
+  isExpansion56BoardMode,
+  isSeafarersBoardMode,
+  resolveBoardMode,
   type BoardMode,
   type GameConfig,
   type GameEvent,
@@ -730,20 +733,20 @@ export class RoomController {
     if (msg.boardMode !== undefined && msg.playerCount === undefined) {
       if ((targetMode === 'base' || targetMode === 'seafarers') && targetCount >= 5) {
         targetCount = 4;
-      } else if (targetMode === 'expansion_5_6' && targetCount <= 4) {
+      } else if (isExpansion56BoardMode(targetMode) && targetCount <= 4) {
         targetCount = 6;
       }
     } else if (msg.playerCount !== undefined && msg.boardMode === undefined) {
-      targetMode =
-        currentMode === 'seafarers' && (targetCount === 3 || targetCount === 4)
-          ? 'seafarers'
-          : getBoardModeForPlayerCount(targetCount);
+      targetMode = resolveBoardMode(
+        isSeafarersBoardMode(currentMode) ? 'seafarers' : 'base',
+        targetCount,
+      );
     }
 
     const validForMode =
       ((targetMode === 'base' || targetMode === 'seafarers') &&
         (targetCount === 3 || targetCount === 4)) ||
-      (targetMode === 'expansion_5_6' && (targetCount === 5 || targetCount === 6));
+      (isExpansion56BoardMode(targetMode) && (targetCount === 5 || targetCount === 6));
     if (!validForMode) {
       return this.reject(connId, `Invalid player count ${targetCount} for mode ${targetMode}`);
     }
@@ -781,7 +784,7 @@ export class RoomController {
       this.syncBotNicknames();
     }
 
-    if (targetMode === 'base' || targetMode === 'seafarers') {
+    if (!isExpansion56BoardMode(targetMode)) {
       const baseSet = new Set<PlayerColor>(BASE_PLAYER_COLORS);
       const usedBase = new Set<PlayerColor>(
         this.state.seats.filter((s) => baseSet.has(s.color)).map((s) => s.color),
@@ -800,7 +803,7 @@ export class RoomController {
       this.state.settings.mapPreset = msg.mapPreset;
     }
 
-    if (targetMode === 'seafarers') {
+    if (isSeafarersBoardMode(targetMode)) {
       const nextSf = msg.seafarers ??
         this.state.settings.seafarers ?? {
           scenarioId: 'heading_for_new_shores',
@@ -955,7 +958,7 @@ export class RoomController {
       players,
       mapPreset: this.state.settings.mapPreset,
       boardMode,
-      ...(boardMode === 'seafarers'
+      ...(isSeafarersBoardMode(boardMode)
         ? (() => {
             const sf = this.state.settings.seafarers ?? {
               scenarioId: 'heading_for_new_shores',

@@ -30,6 +30,7 @@ import {
 import {
   BUILDING_COSTS,
   RESOURCE_TYPES,
+  isSeafarersBoardMode,
   type ResourceBundle,
   type ResourceType,
 } from '../engine/types.ts';
@@ -51,6 +52,8 @@ import {
 import { SettingsPanel } from './SettingsPanel.tsx';
 import { VictoryStatsPanel } from './VictoryStatsPanel.tsx';
 
+export const VICTORY_REVEAL_DELAY_MS = 3000;
+
 interface GameOverlaysProps {
   activeDevModal: 'year_of_plenty' | 'monopoly' | null;
   onCloseDevModal: () => void;
@@ -60,6 +63,8 @@ interface GameOverlaysProps {
   onSetDiscardCollapsed: (collapsed: boolean) => void;
   victoryCollapsed: boolean;
   onSetVictoryCollapsed: (collapsed: boolean) => void;
+  victoryRevealPending?: boolean;
+  onRevealVictoryNow?: () => void;
   onOpenRules: () => void;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
@@ -78,6 +83,8 @@ export function GameOverlays({
   onSetDiscardCollapsed,
   victoryCollapsed,
   onSetVictoryCollapsed,
+  victoryRevealPending = false,
+  onRevealVictoryNow,
   onOpenRules,
   isFullscreen,
   onToggleFullscreen,
@@ -233,7 +240,40 @@ export function GameOverlays({
     <>
       {/* 1. Victory Summary (GAME_OVER) */}
       {victoryData &&
-        (victoryCollapsed ? (
+        (victoryRevealPending ? (
+          <div className="pointer-events-none fixed left-1/2 top-[5.4rem] z-30 flex -translate-x-1/2 justify-center px-3 sm:top-[5.75rem]">
+            <ArtisanPanel
+              as="aside"
+              activeRing
+              aria-label={t('victory.title')}
+              onClick={onRevealVictoryNow}
+              outerClassName="animate-soft-in pointer-events-auto max-w-[calc(100vw-2rem)] cursor-pointer"
+              innerClassName="relative overflow-hidden px-4 py-2.5"
+            >
+              <div className="flex items-center gap-2.5">
+                <Trophy className="h-4.5 w-4.5 shrink-0 text-gold" aria-hidden="true" />
+                <HeraldicShield color={victoryData.winner.color} className="h-4.5 w-4" />
+                <span className="font-headline text-title-md font-bold text-ink">
+                  {t('victory.winnerBanner', {
+                    player: getPlayerDisplayName(
+                      victoryData.winner,
+                      locale,
+                      localPlayerId,
+                      gameMode,
+                    ),
+                    count: victoryData.winnerTotalVp,
+                  })}
+                </span>
+              </div>
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 bottom-0 h-[3px] bg-ink/15"
+              >
+                <div className="animate-victory-reveal-bar h-full w-full bg-gold" />
+              </div>
+            </ArtisanPanel>
+          </div>
+        ) : victoryCollapsed ? (
           <div className="pointer-events-none fixed left-1/2 top-[5.4rem] z-30 flex -translate-x-1/2 justify-center px-3 sm:top-[5.75rem]">
             <ArtisanPanel
               as="aside"
@@ -1339,7 +1379,7 @@ export function GameOverlays({
                         {(
                           [
                             { id: 'road', titleKey: 'piece.road', costKey: 'costs.road' },
-                            ...(gameState.board.boardMode === 'seafarers'
+                            ...(isSeafarersBoardMode(gameState.board.boardMode)
                               ? ([
                                   { id: 'ship', titleKey: 'piece.ship', costKey: 'costs.ship' },
                                 ] as const)

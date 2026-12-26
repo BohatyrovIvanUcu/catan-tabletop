@@ -77,6 +77,19 @@ describe('multiplayer protocol validation', () => {
       parseClientMessage(JSON.stringify({ type: 'UPDATE_LOBBY', boardMode: 'expansion_5_6', playerCount: 5 })),
     ).toEqual({ type: 'UPDATE_LOBBY', boardMode: 'expansion_5_6', playerCount: 5 });
     expect(
+      parseClientMessage(JSON.stringify({ type: 'UPDATE_LOBBY', boardMode: 'seafarers_5_6', playerCount: 6 })),
+    ).toEqual({ type: 'UPDATE_LOBBY', boardMode: 'seafarers_5_6', playerCount: 6 });
+    expect(
+      parseClientMessage(
+        JSON.stringify({ type: 'GAME_ACTION', action: { type: 'CLAIM_WONDER', wonderId: 'lighthouse' } }),
+      ),
+    ).toEqual({ type: 'GAME_ACTION', action: { type: 'CLAIM_WONDER', wonderId: 'lighthouse' } });
+    expect(
+      parseClientMessage(
+        JSON.stringify({ type: 'GAME_ACTION', action: { type: 'CLAIM_WONDER', wonderId: 'great_library' } }),
+      ),
+    ).toEqual({ type: 'GAME_ACTION', action: { type: 'CLAIM_WONDER', wonderId: 'great_library' } });
+    expect(
       parseClientMessage(JSON.stringify({ type: 'SELECT_COLOR', color: 'purple' })),
     ).toEqual({ type: 'SELECT_COLOR', color: 'purple' });
     expect(

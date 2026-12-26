@@ -1417,6 +1417,13 @@ const WONDER_CARD_THEMES: Record<
     glow: '#FFE4B5',
     frame: '#F3D5A0',
   },
+  great_library: {
+    bgFrom: '#9E5A28',
+    bgMid: '#5E3418',
+    bgTo: '#2B150A',
+    glow: '#FFE8B0',
+    frame: '#F8DA9C',
+  },
   monument: {
     bgFrom: '#2C5185',
     bgMid: '#1C3459',
@@ -1438,10 +1445,17 @@ const WONDER_CARD_THEMES: Record<
     glow: '#FFEAB8',
     frame: '#F5DC9B',
   },
+  lighthouse: {
+    bgFrom: '#1D4168',
+    bgMid: '#122945',
+    bgTo: '#081526',
+    glow: '#FFE89E',
+    frame: '#F9DF96',
+  },
 };
 
 /**
- * Artisanal inline SVG artwork for all 5 Wonders of Catan — matching DevCardFace craft and framing.
+ * Artisanal inline SVG artwork for all 7 Wonders of Catan — matching DevCardFace craft and framing.
  */
 export function WonderCardFace({
   id,
@@ -1514,8 +1528,20 @@ export function WonderCardFace({
         {id === 'great_theater' && (
           <rect x="0" y="82" width="100" height="18" fill="#14071B" opacity="0.45" />
         )}
+        {id === 'great_library' && (
+          <g>
+            <path d="M0 70 Q24 52 50 62 Q78 50 100 68 L100 100 L0 100 Z" fill="#2A160B" opacity="0.52" />
+            <rect x="0" y="82" width="100" height="18" fill="#3B2416" opacity="0.88" />
+          </g>
+        )}
         {id === 'monument' && (
           <rect x="0" y="75" width="100" height="25" fill={`url(#${seaGradId})`} />
+        )}
+        {id === 'lighthouse' && (
+          <g>
+            <rect x="0" y="70" width="100" height="30" fill={`url(#${seaGradId})`} />
+            <path d="M0 84 Q28 76 54 84 Q78 76 100 84 L100 100 L0 100 Z" fill="#0B2233" opacity="0.65" />
+          </g>
         )}
         {id === 'great_wall' && (
           <g>
@@ -1916,6 +1942,128 @@ export function WonderCardFace({
             {/* Water sparkles */}
             <path d="M50 18 L51.2 21 L54.2 22.2 L51.2 23.4 L50 26.4 L48.8 23.4 L45.8 22.2 L48.8 21 Z" fill="#FFF4C4" />
             <path d="M32 34 L32.9 36.2 L35.1 37.1 L32.9 38 L32 40.2 L31.1 38 L28.9 37.1 L31.1 36.2 Z" fill="#FFEAB8" opacity="0.82" />
+          </g>
+        )}
+
+        {id === 'great_library' && (
+          <g>
+            {/* Warm golden sunset rays behind scholar dome */}
+            <g stroke="#FFE8B0" opacity="0.18" strokeWidth="1.2">
+              <line x1="50" y1="6" x2="50" y2="78" />
+              <line x1="10" y1="22" x2="90" y2="66" />
+              <line x1="90" y1="22" x2="10" y2="66" />
+            </g>
+            <circle cx="50" cy="36" r="24" fill="#FFE4A1" opacity="0.16" />
+
+            {/* Cypress & olive trees framing the library courtyard */}
+            <ellipse cx="14" cy="68" rx="7" ry="12" fill="#2E5933" stroke="#18331B" strokeWidth="1.2" />
+            <ellipse cx="86" cy="68" rx="7" ry="12" fill="#284F2D" stroke="#18331B" strokeWidth="1.2" />
+
+            {/* Side scriptorium wings */}
+            <rect x="14" y="54" width="16" height="28" fill={`url(#${stoneGradId})`} stroke="#241912" strokeWidth="1.5" />
+            <polygon points="11,54 22,42 33,54" fill="#9E3924" stroke="#3D130A" strokeWidth="1.4" strokeLinejoin="round" />
+            <rect x="70" y="54" width="16" height="28" fill={`url(#${stoneGradId})`} stroke="#241912" strokeWidth="1.5" />
+            <polygon points="67,54 78,42 89,54" fill="#822D1C" stroke="#3D130A" strokeWidth="1.4" strokeLinejoin="round" />
+
+            {/* Grand central reading hall */}
+            <rect x="26" y="42" width="48" height="40" fill={`url(#${stoneGradId})`} stroke="#241912" strokeWidth="1.7" />
+            <rect x="50" y="42" width="24" height="40" fill="#8C6E4B" opacity="0.28" />
+
+            {/* Upper lantern drum & gilded scholar dome */}
+            <rect x="38" y="25" width="24" height="17" fill={`url(#${stoneGradId})`} stroke="#241912" strokeWidth="1.4" />
+            <path d="M36 25 Q50 5 64 25 Z" fill="#B84A28" stroke="#3D130A" strokeWidth="1.6" strokeLinejoin="round" />
+            <path d="M50 9 Q58 16 60 25" fill="none" stroke="#F8DA9C" strokeWidth="1.1" opacity="0.6" />
+            <line x1="50" y1="6" x2="50" y2="11" stroke={`url(#${goldGradId})`} strokeWidth="1.6" />
+            <circle cx="50" cy="5.5" r="2.2" fill="#FFF0B0" stroke="#5A3608" strokeWidth="0.6" />
+
+            {/* Steep cross-gabled portico roof */}
+            <polygon points="22,43 50,24 78,43" fill="#B83B26" stroke="#3D1009" strokeWidth="1.6" strokeLinejoin="round" />
+            <polygon points="30,43 50,29 70,43" fill="#F2DEC0" stroke="#6E4C28" strokeWidth="1.1" />
+            {/* Gilded scroll emblem in pediment */}
+            <circle cx="50" cy="38" r="3.4" fill={`url(#${goldGradId})`} stroke="#4D2E08" strokeWidth="0.6" />
+
+            {/* 4 classical marble columns & warm arched doorway */}
+            {[31, 40, 60, 69].map((cx) => (
+              <g key={`lib-col-${cx}`}>
+                <rect x={cx - 2} y="48" width="4" height="31" fill="#FAF0DA" stroke="#4D3B26" strokeWidth="0.9" />
+                <rect x={cx - 3.2} y="46.5" width="6.4" height="2.4" fill={`url(#${goldGradId})`} />
+                <rect x={cx - 3.2} y="78" width="6.4" height="2.4" fill="#CBB692" />
+              </g>
+            ))}
+            <path d="M44 79 V59 A6 6 0 0 1 56 59 V79 Z" fill="#3B2314" stroke="#24150B" strokeWidth="1.2" />
+            <path d="M46 79 V60 A4 4 0 0 1 54 60 V79 Z" fill="#FFC864" opacity="0.45" />
+
+            {/* Stepped marble terrace & glowing braziers */}
+            <rect x="20" y="80" width="60" height="4.5" fill={`url(#${stoneGradId})`} stroke="#241912" strokeWidth="1.2" />
+            <rect x="14" y="84.5" width="72" height="5.5" fill="#CBB692" stroke="#241912" strokeWidth="1.2" />
+            <circle cx="24" cy="77" r="2.6" fill="#FFE08A" />
+            <circle cx="76" cy="77" r="2.6" fill="#FFE08A" />
+            <path d="M24 22 L25 24.6 L27.6 25.6 L25 26.6 L24 29.2 L23 26.6 L20.4 25.6 L23 24.6 Z" fill="#FFF2C4" opacity="0.9" />
+            <path d="M77 18 L78 20.6 L80.6 21.6 L78 22.6 L77 25.2 L76 22.6 L73.4 21.6 L76 20.6 Z" fill="#FFEAB8" opacity="0.82" />
+          </g>
+        )}
+
+        {id === 'lighthouse' && (
+          <g>
+            {/* Starlit sky sparkles */}
+            <circle cx="18" cy="18" r="1.2" fill="#FFF4C4" opacity="0.9" />
+            <circle cx="84" cy="16" r="1.4" fill="#FFF4C4" opacity="0.85" />
+            <circle cx="74" cy="30" r="1" fill="#FFE8A3" opacity="0.72" />
+            <circle cx="26" cy="32" r="0.9" fill="#FFE8A3" opacity="0.65" />
+
+            {/* Sweeping golden lighthouse light beams */}
+            <polygon points="50,31 -8,14 -8,44" fill="#FFE89E" opacity="0.30" />
+            <polygon points="50,31 108,12 108,42" fill="#FFE89E" opacity="0.30" />
+            <polygon points="50,31 -4,21 -4,36" fill="#FFF4C4" opacity="0.22" />
+            <polygon points="50,31 104,20 104,35" fill="#FFF4C4" opacity="0.22" />
+
+            {/* Distant waves & silhouette of a sailing longship */}
+            <rect x="0" y="76" width="100" height="44" fill={`url(#${seaGradId})`} />
+            <g stroke="#A6E4F0" strokeWidth="1.2" strokeLinecap="round" opacity="0.45">
+              <line x1="6" y1="84" x2="24" y2="84" />
+              <line x1="74" y1="86" x2="94" y2="86" />
+              <line x1="16" y1="95" x2="36" y2="95" />
+              <line x1="62" y1="96" x2="84" y2="96" />
+            </g>
+            <g transform="translate(18, 76)" opacity="0.82">
+              <path d="M-8 0 H8 L6 4 H-6 Z" fill="#172A3E" />
+              <line x1="0" y1="-11" x2="0" y2="0" stroke="#172A3E" strokeWidth="1.2" />
+              <path d="M0 -10 Q7 -7 6 -2 Q2 -3 0 -2 Z" fill="#E8E0C8" />
+            </g>
+
+            {/* Rocky strait headland base */}
+            <path d="M22 86 L30 70 L46 66 L58 67 L74 74 L82 88 Z" fill="#5A554E" stroke="#221E1A" strokeWidth="1.6" strokeLinejoin="round" />
+            <path d="M50 67 L58 67 L74 74 L82 88 L50 88 Z" fill="#2A2520" opacity="0.4" />
+
+            {/* Tapered stone lighthouse tower with crimson maritime band */}
+            <path
+              d="M36 72 L42 36 H58 L64 72 Z"
+              fill={`url(#${stoneGradId})`}
+              stroke="#241912"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
+            <polygon points="39,56 61,56 59.5,47 40.5,47" fill="#B8332B" stroke="#4D120D" strokeWidth="1.1" />
+            <path d="M50 36 H58 L64 72 H50 Z" fill="#6E5A42" opacity="0.28" />
+            {/* Arched keeper door & narrow slit window */}
+            <path d="M46.5 72 V64 A3.5 3.5 0 0 1 53.5 64 V72 Z" fill="#2A1B12" />
+            <rect x="48.5" y="40" width="3" height="5" rx="1" fill="#FFE28A" opacity="0.7" />
+
+            {/* Observation gallery balcony & lantern room */}
+            <rect x="37" y="34" width="26" height="4" rx="1" fill="#3D4C5C" stroke="#18222C" strokeWidth="1.2" />
+            <line x1="38" y1="31" x2="62" y2="31" stroke={`url(#${goldGradId})`} strokeWidth="1.3" />
+            <rect x="43" y="22" width="14" height="12" fill="#FFF2B8" stroke="#241912" strokeWidth="1.3" />
+            <circle cx="50" cy="28" r="5" fill="#FFFCE0" opacity="0.92" />
+            <line x1="47" y1="22" x2="47" y2="34" stroke="#2D3D4D" strokeWidth="1.2" />
+            <line x1="53" y1="22" x2="53" y2="34" stroke="#2D3D4D" strokeWidth="1.2" />
+
+            {/* Glazed cupola dome & brass spire */}
+            <path d="M40 22 Q50 9 60 22 Z" fill="#243C54" stroke="#101E2C" strokeWidth="1.6" strokeLinejoin="round" />
+            <line x1="50" y1="9" x2="50" y2="14" stroke={`url(#${goldGradId})`} strokeWidth="1.5" />
+            <circle cx="50" cy="8.5" r="2.1" fill="#FFF0B0" stroke="#5A3608" strokeWidth="0.6" />
+
+            {/* Beacon radiance star */}
+            <path d="M50 22 L51.4 26.2 L55.6 27.6 L51.4 29 L50 33.2 L48.6 29 L44.4 27.6 L48.6 26.2 Z" fill="#FFFDF0" />
           </g>
         )}
         </g>

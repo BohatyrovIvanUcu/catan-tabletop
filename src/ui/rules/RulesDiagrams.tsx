@@ -1515,7 +1515,14 @@ const HARBOR_DOT_COLOR: Record<HarborType, string> = {
   ore: '#5A6573',
 };
 
-const PLAYER_START_HEX_COLORS = ['#B82E26', '#2B5B84', '#D47B1E', '#EDE4D3'] as const;
+const PLAYER_START_HEX_COLORS = [
+  '#B82E26',
+  '#2B5B84',
+  '#D47B1E',
+  '#EDE4D3',
+  '#2E7D47',
+  '#76448A',
+] as const;
 
 export function SeafarersScenarioMapSvg({
   scenarioId,
@@ -1523,7 +1530,7 @@ export function SeafarersScenarioMapSvg({
   locale,
 }: {
   scenarioId: SeafarersScenarioId;
-  playerCount: 3 | 4;
+  playerCount: 3 | 4 | 5 | 6;
   locale: Locale;
 }): React.JSX.Element {
   const board = useMemo(
@@ -1617,6 +1624,12 @@ export function SeafarersScenarioMapSvg({
     }
     if (board.vertices.some((v) => v.wonderSite)) {
       items.push({ color: '#C8963E', shape: 'text', text: 'W', label: ua ? 'Майданчик чуда' : 'Wonder site' });
+    }
+    if (board.vertices.some((v) => v.wonderSite === 'lighthouse')) {
+      items.push({ color: '#1F4172', shape: 'text', text: 'L', label: ua ? 'Маяк (протока)' : 'Lighthouse (strait)' });
+    }
+    if ((board.pirateSafeHexIds?.length ?? 0) > 0) {
+      items.push({ color: '#8C231D', shape: 'text', text: '!', label: ua ? 'Безпечна зона (пірат не грабує)' : 'Pirate safe zone' });
     }
     if (board.vertices.some((v) => v.forbiddenSetup)) {
       items.push({ color: '#B82E26', shape: 'text', text: '!', label: ua ? 'Старт заборонено' : 'No setup' });
@@ -1753,6 +1766,35 @@ export function SeafarersScenarioMapSvg({
             />
           )}
 
+          {/* S7 5–6 Pirate Safe Hex Marker */}
+          {(board.pirateSafeHexIds ?? []).map((hid) => {
+            const hex = board.hexes[hid];
+            if (!hex) return null;
+            return (
+              <g key={`safe-${hid}`}>
+                <circle
+                  cx={hex.x}
+                  cy={hex.z}
+                  r={0.36}
+                  fill="#8C231D"
+                  stroke="#FAF1DE"
+                  strokeWidth={0.07}
+                />
+                <text
+                  x={hex.x}
+                  y={hex.z + 0.03}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fontSize="0.42"
+                  fontWeight="900"
+                  fill="#FAF1DE"
+                >
+                  !
+                </text>
+              </g>
+            );
+          })}
+
           {/* Harbors */}
           {board.harbors.map((h) => {
             const hx = h.x + Math.cos(h.angleRad) * 0.28;
@@ -1884,7 +1926,7 @@ export function SeafarersScenarioMapSvg({
                     cx={v.x}
                     cy={v.z}
                     r={0.26}
-                    fill="#1B2E24"
+                    fill={v.wonderSite === 'lighthouse' ? '#1F4172' : '#1B2E24'}
                     stroke="#E8BE6B"
                     strokeWidth={0.06}
                   />
@@ -1897,7 +1939,7 @@ export function SeafarersScenarioMapSvg({
                     fontWeight="900"
                     fill="#E8BE6B"
                   >
-                    W
+                    {v.wonderSite === 'lighthouse' ? 'L' : 'W'}
                   </text>
                 </g>
               )}

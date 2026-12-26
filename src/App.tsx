@@ -9,7 +9,7 @@ import { TabletopCanvas } from './scene/TabletopCanvas';
 import { useGameStore } from './store/gameStore.ts';
 import { EventFeedAndCostCard } from './ui/EventFeedAndCostCard.tsx';
 import { getFullscreenState, toggleFullscreen } from './ui/fullscreen.ts';
-import { GameOverlays } from './ui/GameOverlays.tsx';
+import { GameOverlays, VICTORY_REVEAL_DELAY_MS } from './ui/GameOverlays.tsx';
 import { HandAndActions } from './ui/HandAndActions.tsx';
 import { IncomingTradeBar } from './ui/IncomingTradeBar.tsx';
 import { MainMenu } from './ui/MainMenu.tsx';
@@ -38,6 +38,7 @@ export function App(): React.JSX.Element {
   const [pauseMenuOpen, setPauseMenuOpen] = useState(false);
   const [discardCollapsed, setDiscardCollapsed] = useState(false);
   const [victoryCollapsed, setVictoryCollapsed] = useState(false);
+  const [victoryRevealPending, setVictoryRevealPending] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [initialRoomCode, setInitialRoomCode] = useState<string | null>(() =>
@@ -103,6 +104,7 @@ export function App(): React.JSX.Element {
       setPauseMenuOpen(false);
       setDiscardCollapsed(false);
       setVictoryCollapsed(false);
+      setVictoryRevealPending(false);
     }
   }, [screen]);
 
@@ -113,10 +115,21 @@ export function App(): React.JSX.Element {
   }, [humanPendingDiscard]);
 
   useEffect(() => {
-    if (!isGameOver) {
+    if (screen === 'playing' && isGameOver) {
+      setActiveDevModal(null);
+      setPauseMenuOpen(false);
+      setTradeModalOpen(false);
+      setDiscardCollapsed(false);
       setVictoryCollapsed(false);
+      setVictoryRevealPending(true);
+      const timer = window.setTimeout(() => {
+        setVictoryRevealPending(false);
+      }, VICTORY_REVEAL_DELAY_MS);
+      return () => window.clearTimeout(timer);
     }
-  }, [isGameOver]);
+    setVictoryRevealPending(false);
+    setVictoryCollapsed(false);
+  }, [screen, isGameOver, setTradeModalOpen]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -150,7 +163,7 @@ export function App(): React.JSX.Element {
         return;
       }
 
-      if (isGameOver && !victoryCollapsed) {
+      if (isGameOver && !victoryRevealPending && !victoryCollapsed) {
         setVictoryCollapsed(true);
         return;
       }
@@ -182,6 +195,7 @@ export function App(): React.JSX.Element {
     humanPendingDiscard,
     discardCollapsed,
     isGameOver,
+    victoryRevealPending,
     victoryCollapsed,
     gameState,
     interactionMode,
@@ -240,6 +254,8 @@ export function App(): React.JSX.Element {
             onSetDiscardCollapsed={setDiscardCollapsed}
             victoryCollapsed={victoryCollapsed}
             onSetVictoryCollapsed={setVictoryCollapsed}
+            victoryRevealPending={victoryRevealPending}
+            onRevealVictoryNow={() => setVictoryRevealPending(false)}
             onOpenRules={() => {
               setPauseMenuOpen(false);
               setRulesOpen(true);

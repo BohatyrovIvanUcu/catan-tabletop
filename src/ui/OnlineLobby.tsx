@@ -21,6 +21,9 @@ import {
 import {
   getAllowedColorsForBoardMode,
   getBoardModeForPlayerCount,
+  isExpansion56BoardMode,
+  isSeafarersBoardMode,
+  resolveBoardMode,
   type BoardMode,
   type Difficulty,
   type MapPreset,
@@ -110,9 +113,10 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
   const isHost = mpRoom.hostSeatIndex === localPlayerId;
   const boardMode: BoardMode =
     mpRoom.settings.boardMode ?? getBoardModeForPlayerCount(mpRoom.settings.playerCount);
+  const edition: 'base' | 'seafarers' = isSeafarersBoardMode(boardMode) ? 'seafarers' : 'base';
+  const isExpanded56 = isExpansion56BoardMode(boardMode);
   const allowedColors = getAllowedColorsForBoardMode(boardMode);
-  const playerCountOptions: readonly (3 | 4 | 5 | 6)[] =
-    boardMode === 'expansion_5_6' ? ([5, 6] as const) : ([3, 4] as const);
+  const playerCountOptions: readonly (3 | 4 | 5 | 6)[] = [3, 4, 5, 6] as const;
   const visibleSeats = mpRoom.seats.slice(0, mpRoom.settings.playerCount);
   const botNumbers = new Map<number, number>();
   let botCounter = 0;
@@ -203,7 +207,7 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
             <span>{t('lobby.seatsTitle')}</span>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1">
             {visibleSeats.map((seat) => {
               const isSelf = seat.seatIndex === localPlayerId;
               const isSeatHost = seat.seatIndex === mpRoom.hostSeatIndex;
@@ -211,15 +215,15 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
               return (
                 <div
                   key={seat.seatIndex}
-                  className={`flex flex-wrap items-center justify-between gap-2 rounded-sm border px-2.5 py-1.5 ${
+                  className={`flex flex-wrap items-center justify-between gap-1.5 rounded-sm border px-2 py-1 ${
                     isSelf
                       ? 'bevel-vellum border-2 border-gold bg-vellum'
                       : 'border-gold/55 bg-vellum-deep/75'
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <HeraldicShield color={seat.color} className="h-4.5 w-4" />
-                    <span className="truncate font-headline text-title-md font-bold text-ink">
+                    <HeraldicShield color={seat.color} className="h-4 w-3.5" />
+                    <span className="truncate font-headline text-[0.82rem] font-bold leading-tight text-ink">
                       {seat.kind === 'human'
                         ? seat.nickname
                         : seat.kind === 'bot'
@@ -229,18 +233,18 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
                           : t('lobby.emptySeat')}
                     </span>
                     {isSelf && (
-                      <span className="rounded-sm border border-gold/60 bg-forest px-1.5 py-0.5 font-body text-[0.556rem] font-bold text-gold-bright">
+                      <span className="rounded-sm border border-gold/60 bg-forest px-1 py-[1px] font-body text-[0.528rem] font-bold text-gold-bright">
                         {t('lobby.youSuffix')}
                       </span>
                     )}
                     {isSeatHost && seat.kind === 'human' && (
-                      <span className="inline-flex items-center gap-0.5 rounded-sm border border-gold bg-gold/25 px-1.5 py-0.5 font-body text-[0.556rem] font-bold text-gold-ink">
+                      <span className="inline-flex items-center gap-0.5 rounded-sm border border-gold bg-gold/25 px-1 py-[1px] font-body text-[0.528rem] font-bold text-gold-ink">
                         <Crown className="h-2.5 w-2.5" />
                         {t('lobby.hostBadge')}
                       </span>
                     )}
                     {seat.kind === 'bot' && (
-                      <span className="inline-flex items-center gap-0.5 rounded-sm border border-gold/50 bg-vellum px-1.5 py-0.5 font-body text-[0.556rem] font-bold text-ink-soft">
+                      <span className="inline-flex items-center gap-0.5 rounded-sm border border-gold/50 bg-vellum px-1 py-[1px] font-body text-[0.528rem] font-bold text-ink-soft">
                         <Bot className="h-2.5 w-2.5" />
                         {t('lobby.botBadge')}
                       </span>
@@ -257,7 +261,7 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
 
                   {/* Right-Side Controls: Own Inline Color Picker OR Host Seat Controls */}
                   {isSelf ? (
-                    <div className="flex flex-wrap items-center gap-1">
+                    <div className="flex flex-wrap items-center gap-0.5">
                       {allowedColors.map((c) => {
                         const selected = seat.color === c;
                         const disabled = humanColorsTakenByOthers.has(c);
@@ -271,13 +275,13 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
                             aria-pressed={selected}
                             title={label}
                             onClick={() => selectLobbyColor(c)}
-                            className={`flex h-6.5 w-7 cursor-pointer items-center justify-center rounded-sm border transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson disabled:cursor-not-allowed disabled:opacity-35 ${
+                            className={`flex h-5.5 w-6 cursor-pointer items-center justify-center rounded-sm border transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson disabled:cursor-not-allowed disabled:opacity-35 ${
                               selected
                                 ? 'bg-forest-tapestry border-gold-bright'
                                 : 'border-gold/50 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'
                             }`}
                           >
-                            <HeraldicShield color={c} className="h-4.5 w-3.5" />
+                            <HeraldicShield color={c} className="h-3.5 w-3" />
                           </button>
                         );
                       })}
@@ -289,7 +293,7 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
                           type="button"
                           onClick={() => kickLobbyPlayer(seat.seatIndex)}
                           title={t('lobby.kick')}
-                          className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-1 rounded-sm px-2 py-0.5 font-body text-[0.611rem] font-bold text-crimson"
+                          className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-[2px] font-body text-[0.583rem] font-bold text-crimson"
                         >
                           <UserX className="h-3 w-3" />
                           <span>{t('lobby.kick')}</span>
@@ -304,7 +308,7 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
                               seat.kind === 'bot' ? 'empty' : 'bot',
                             )
                           }
-                          className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-1 rounded-sm px-2 py-0.5 font-body text-[0.611rem] font-bold text-ink"
+                          className="artisan-btn-vellum inline-flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-[2px] font-body text-[0.583rem] font-bold text-ink"
                         >
                           <Bot className="h-3 w-3" />
                           <span>
@@ -337,23 +341,22 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
                 </span>
                 <BrassSegmentedControl
                   ariaLabel={t('menu.gameMode')}
-                  value={boardMode}
-                  onChange={(nextMode: BoardMode) =>
+                  value={edition}
+                  onChange={(nextEdition: 'base' | 'seafarers') =>
                     updateLobbySettings({
-                      boardMode: nextMode,
-                      playerCount: nextMode === 'expansion_5_6' ? 6 : 4,
+                      boardMode: resolveBoardMode(nextEdition, mpRoom.settings.playerCount),
+                      playerCount: mpRoom.settings.playerCount,
                     })
                   }
                   options={[
-                    { value: 'base' as const, label: t('menu.modeBase') },
-                    { value: 'expansion_5_6' as const, label: t('menu.modeExpansion56') },
-                    { value: 'seafarers' as const, label: t('menu.modeSeafarers') },
+                    { value: 'base' as const, label: t('menu.editionBase') },
+                    { value: 'seafarers' as const, label: t('menu.editionSeafarers') },
                   ]}
                   buttonClassName="text-[0.667rem]"
                 />
               </div>
 
-              {boardMode === 'seafarers' && (() => {
+              {edition === 'seafarers' && (() => {
                 const sf: SeafarersConfig = mpRoom.settings.seafarers ?? {
                   scenarioId: 'heading_for_new_shores',
                   mapVariant: 'official',
@@ -389,7 +392,11 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
                       }
                       options={SEAFARERS_SCENARIO_ORDER.map((id) => ({
                         value: id,
-                        label: t(`seafarers.scenario.${id}.name` as I18nKey),
+                        label: t(
+                          (id === 'four_islands' && mpRoom.settings.playerCount >= 5
+                            ? 'seafarers.scenario.six_islands.name'
+                            : `seafarers.scenario.${id}.name`) as I18nKey,
+                        ),
                         badge: `${SEAFARERS_SCENARIO_META[id].vpToWin} ${locale === 'ua' ? 'ПО' : 'VP'}`,
                       }))}
                     />
@@ -408,22 +415,34 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
                 );
               })()}
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
-                  <Users className="h-3.5 w-3.5" />
-                  <span>{t('menu.playerCount')}</span>
-                </span>
-                <BrassSegmentedControl
-                  ariaLabel={t('menu.playerCount')}
-                  value={mpRoom.settings.playerCount}
-                  onChange={(playerCount: 3 | 4 | 5 | 6) =>
-                    updateLobbySettings({ playerCount })
-                  }
-                  options={playerCountOptions.map((count) => ({
-                    value: count,
-                    label: t('menu.playerCountOption', { count }),
-                  }))}
-                />
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
+                    <Users className="h-3.5 w-3.5" />
+                    <span>{t('menu.playerCount')}</span>
+                  </span>
+                  <BrassSegmentedControl
+                    ariaLabel={t('menu.playerCount')}
+                    value={mpRoom.settings.playerCount}
+                    onChange={(playerCount: 3 | 4 | 5 | 6) =>
+                      updateLobbySettings({
+                        boardMode: resolveBoardMode(edition, playerCount),
+                        playerCount,
+                      })
+                    }
+                    options={playerCountOptions.map((count) => ({
+                      value: count,
+                      label: t('menu.playerCountOption', { count }),
+                    }))}
+                  />
+                </div>
+                {isExpanded56 && (
+                  <div className="flex justify-end">
+                    <span className="rounded-sm border border-gold bg-forest px-1.5 py-0.5 font-mono text-[0.556rem] font-bold text-gold-bright">
+                      {t(edition === 'seafarers' ? 'menu.seafarers56Active' : 'menu.extension56Active')}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -482,17 +501,21 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
               <div className="col-span-2 rounded-sm border border-gold/50 bg-vellum-deep/75 px-2.5 py-1.5">
                 <span className="text-ink-soft">{t('menu.gameMode')}: </span>
                 <span className="font-bold text-ink">
-                  {t(
-                    boardMode === 'expansion_5_6'
-                      ? 'menu.modeExpansion56'
-                      : boardMode === 'seafarers'
-                        ? 'menu.modeSeafarers'
-                        : 'menu.modeBase',
-                  )}
+                  {t(edition === 'seafarers' ? 'menu.editionSeafarers' : 'menu.editionBase')}
                 </span>
-                {boardMode === 'seafarers' && mpRoom.settings.seafarers && (
+                {isExpanded56 && (
+                  <span className="ml-1.5 rounded-sm border border-gold bg-forest px-1.5 py-0.5 font-mono text-[0.556rem] font-bold text-gold-bright">
+                    {t(edition === 'seafarers' ? 'menu.seafarers56Active' : 'menu.extension56Active')}
+                  </span>
+                )}
+                {edition === 'seafarers' && mpRoom.settings.seafarers && (
                   <div className="mt-0.5 font-body text-[0.611rem] text-ink-soft">
-                    {t(`seafarers.scenario.${mpRoom.settings.seafarers.scenarioId}.name` as I18nKey)}
+                    {t(
+                      (mpRoom.settings.seafarers.scenarioId === 'four_islands' &&
+                      mpRoom.settings.playerCount >= 5
+                        ? 'seafarers.scenario.six_islands.name'
+                        : `seafarers.scenario.${mpRoom.settings.seafarers.scenarioId}.name`) as I18nKey,
+                    )}
                   </div>
                 )}
               </div>
