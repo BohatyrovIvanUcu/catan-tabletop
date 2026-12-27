@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { BoardScene } from './BoardScene.tsx';
 import { CameraRig } from './CameraRig.tsx';
 import { DiceRoller } from './DiceRoller.tsx';
-import { detectGraphicsProfile } from './graphicsProfile.ts';
 import { InteractiveLayer } from './InteractiveLayer.tsx';
 
 const ALL_MODEL_PATHS = [
@@ -68,8 +67,6 @@ for (const modelPath of ALL_MODEL_PATHS) {
   useGLTF.preload(modelPath);
 }
 
-const GRAPHICS = detectGraphicsProfile();
-
 export function TabletopCanvas(): React.JSX.Element {
   return (
     <div
@@ -80,8 +77,8 @@ export function TabletopCanvas(): React.JSX.Element {
       }}
     >
       <Canvas
-        shadows={GRAPHICS.shadows ? 'soft' : false}
-        dpr={GRAPHICS.dpr}
+        shadows="soft"
+        dpr={[1, 2]}
         camera={{
           position: [0.4, 8.7, 9.8],
           fov: 40,
@@ -89,7 +86,7 @@ export function TabletopCanvas(): React.JSX.Element {
           far: 100,
         }}
         gl={{
-          antialias: GRAPHICS.antialias,
+          antialias: true,
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.05,
         }}
@@ -106,9 +103,9 @@ export function TabletopCanvas(): React.JSX.Element {
           position={[9.5, 13.5, 8.0]}
           intensity={1.85}
           color="#FFF4DE"
-          castShadow={GRAPHICS.shadows}
-          shadow-mapSize-width={GRAPHICS.shadowMapSize}
-          shadow-mapSize-height={GRAPHICS.shadowMapSize}
+          castShadow
+          shadow-mapSize-width={2048}
+          shadow-mapSize-height={2048}
           shadow-camera-near={2}
           shadow-camera-far={52}
           shadow-camera-left={-18.5}

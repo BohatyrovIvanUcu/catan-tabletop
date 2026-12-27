@@ -146,7 +146,6 @@ export const ua: I18nDictionary = {
   'hud.you': 'Ви',
   'hud.botName': 'Бот {index}',
   'hud.vpShort': '{count} ПО',
-  'hud.handCount': 'Ресурсів на руці: {count}',
   'hud.vpWithHidden': '{visible} ПО (+{hidden} таємн.)',
   'hud.cardsCount': '{count} карт',
   'hud.unrevealedDevCards': 'Нерозкриті карти розвитку: {count}',

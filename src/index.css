@@ -400,6 +400,18 @@ body,
   }
 }
 
+/*
+ * Bottom HUD groups on touch devices. Without this Chrome merges the whole HUD into
+ * one transparent screen-wide layer over the WebGL canvas, which an Android tablet
+ * showed as a band of noise. `opacity`, not `transform`: a transform hint would trap
+ * the build menu's fixed click-away backdrop.
+ */
+@media (pointer: coarse) {
+  .hud-layer {
+    will-change: opacity;
+  }
+}
+
 /* --- Animations --- */
 
 @keyframes activeTurnPulse {

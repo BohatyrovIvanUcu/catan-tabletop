@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Hammer,
   Home,
+  Layers,
   Route,
   Sailboat,
   Shield,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import {
   getLegalActions,
+  getPlayerResourceCount,
   getTotalVP,
   getVisibleVP,
   isPairedTurnMode,
@@ -283,6 +285,7 @@ export function HandAndActions({
     }
     return dots;
   }, [myWonder]);
+  const handCount = getPlayerResourceCount(human);
   const canBuildRoad = legalActions.some((a) => a.type === 'BUILD_ROAD');
   const canBuildShip = isSeafarers && legalActions.some((a) => a.type === 'BUILD_SHIP');
   const canMoveShip = isSeafarers && legalActions.some((a) => a.type === 'MOVE_SHIP');
@@ -372,7 +375,7 @@ export function HandAndActions({
       {/* Bottom-Left: Human Profile (Compact Cozy Artisan Double-Framed Card) */}
       <ArtisanPanel
         activeRing={isHumanTurn}
-        outerClassName="pointer-events-auto justify-self-start w-fit min-w-[12.2rem] max-w-[17.5rem]"
+        outerClassName="hud-layer pointer-events-auto justify-self-start w-fit min-w-[12.2rem] max-w-[17.5rem]"
         innerClassName="relative flex flex-col gap-1.5 overflow-hidden py-2 pl-3 pr-2.5"
       >
         {/* Crisp left player house color accent bar */}
@@ -441,6 +444,17 @@ export function HandAndActions({
         <div className="flex items-stretch justify-between gap-2 font-mono text-[0.611rem] font-bold tabular-nums">
           <div className="flex min-w-0 flex-col justify-between gap-1">
             <div className="flex items-center gap-1">
+              <span
+                className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 ${
+                  handCount > 7
+                    ? 'border-crimson/65 bg-crimson/15 text-crimson'
+                    : 'border-gold/50 bg-vellum-deep/80 text-ink'
+                }`}
+                title={t('hud.cardsCount', { count: handCount })}
+              >
+                <Layers className="h-3 w-3" />
+                {handCount}
+              </span>
               <span
                 className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 ${
                   hasLargestArmy
@@ -595,66 +609,58 @@ export function HandAndActions({
         }
 
         return (
-          <div className="pointer-events-auto relative mx-auto flex items-end gap-2.5 justify-self-center sm:gap-3.5">
+          <div className="hud-layer pointer-events-auto relative mx-auto flex items-end gap-2.5 justify-self-center sm:gap-3.5">
             {/* Main Resource Cards Fan */}
             {ownedResources.length > 0 && (
-              <div className="flex flex-col items-center">
-                {/* Total resource cards held: what counts against a rolled 7 */}
-                <span className="mb-4 whitespace-nowrap rounded-full border border-gold bg-vellum px-2.5 py-0.5 text-[0.611rem] font-bold text-ink shadow-md tabular-nums">
-                  {t('hud.handCount', {
-                    count: ownedResources.reduce((sum, res) => sum + human.resources[res], 0),
-                  })}
-                </span>
-                <div className={`flex items-end ${fanOverlapClass}`}>
-                  {ownedResources.map((res, index) => {
-                    const count = human.resources[res];
-                    const meta = RESOURCE_CARD_META[res];
-                    const isStealHighlighted = Boolean(
-                      (stealNotice?.isHumanThief && stealNotice.resource === res) ||
-                        (monopolyNotice?.isLocalPlayer &&
-                          monopolyNotice.totalStolen > 0 &&
-                          monopolyNotice.resource === res),
-                    );
-                    return (
+              <div className={`flex items-end ${fanOverlapClass}`}>
+                {ownedResources.map((res, index) => {
+                  const count = human.resources[res];
+                  const meta = RESOURCE_CARD_META[res];
+                  const isStealHighlighted = Boolean(
+                    (stealNotice?.isHumanThief && stealNotice.resource === res) ||
+                      (monopolyNotice?.isLocalPlayer &&
+                        monopolyNotice.totalStolen > 0 &&
+                        monopolyNotice.resource === res),
+                  );
+                  return (
+                    <div
+                      key={res}
+                      className={`group relative h-20 w-14 shrink-0 hover:z-20 sm:h-24 sm:w-18 ${
+                        isStealHighlighted ? 'z-10' : ''
+                      }`}
+                    >
                       <div
-                        key={res}
-                        className={`group relative h-20 w-14 shrink-0 hover:z-20 sm:h-24 sm:w-18 ${
-                          isStealHighlighted ? 'z-10' : ''
+                        className={`pointer-events-none relative h-full w-full origin-bottom overflow-hidden rounded-xl border-2 shadow-md transition-[transform,box-shadow,border-color] duration-150 ease-out group-hover:-translate-y-3 group-hover:scale-105 group-hover:rotate-0 ${getFanTransform(
+                          index,
+                          ownedResources.length,
+                        )} ${
+                          isStealHighlighted
+                            ? '-translate-y-2.5 border-[#F4C74E] ring-3 ring-[#F4C74E]/65'
+                            : 'border-[#FFF9EE]'
                         }`}
+                        style={{
+                          boxShadow: isStealHighlighted
+                            ? '0 14px 26px -4px rgba(200, 146, 46, 0.52)'
+                            : '0 10px 20px -6px rgba(44, 36, 30, 0.36)',
+                        }}
                       >
-                        <div
-                          className={`pointer-events-none relative h-full w-full origin-bottom overflow-hidden rounded-xl border-2 shadow-md transition-[transform,box-shadow,border-color] duration-150 ease-out group-hover:-translate-y-3 group-hover:scale-105 group-hover:rotate-0 ${getFanTransform(
-                            index,
-                            ownedResources.length,
-                          )} ${
-                            isStealHighlighted
-                              ? '-translate-y-2.5 border-[#F4C74E] ring-3 ring-[#F4C74E]/65'
-                              : 'border-[#FFF9EE]'
-                          }`}
-                          style={{
-                            boxShadow: isStealHighlighted
-                              ? '0 14px 26px -4px rgba(200, 146, 46, 0.52)'
-                              : '0 10px 20px -6px rgba(44, 36, 30, 0.36)',
-                          }}
-                        >
-                          <ResourceCardFace resource={res} className="h-full w-full" />
+                        <ResourceCardFace resource={res} className="h-full w-full" />
 
-                          {/* Top-right quantity badge */}
-                          <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2C241E] px-1 text-[0.611rem] font-extrabold text-[#FCF8F0] shadow-xs">
-                            {count}
+                        {/* Top-right quantity badge */}
+                        <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2C241E] px-1 text-[0.611rem] font-extrabold text-[#FCF8F0] shadow-xs">
+                          {count}
+                        </span>
+
+                        {/* Bottom localized label strip */}
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1E1712]/88 via-[#1E1712]/65 to-transparent px-1 pb-1 pt-2.5 text-center">
+                          <span className="block truncate text-[0.556rem] font-bold tracking-tight text-[#FFFBF4] sm:text-[0.611rem]">
+                            {t(meta.labelKey)}
                           </span>
-
-                          {/* Bottom localized label strip */}
-                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1E1712]/88 via-[#1E1712]/65 to-transparent px-1 pb-1 pt-2.5 text-center">
-                            <span className="block truncate text-[0.556rem] font-bold tracking-tight text-[#FFFBF4] sm:text-[0.611rem]">
-                              {t(meta.labelKey)}
-                            </span>
-                          </div>
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -791,7 +797,7 @@ export function HandAndActions({
       })()}
 
       {/* Bottom-Right: Contextual Turn Actions (Cozy Artisan Forest Dock) */}
-      <div className="pointer-events-auto flex flex-col items-end gap-2 justify-self-end">
+      <div className="hud-layer pointer-events-auto flex flex-col items-end gap-2 justify-self-end">
         {isHumanTurn && gameState.phase === 'PRE_ROLL' ? (
           <div className="bg-forest-tapestry bevel-gold rounded-md border-2 border-gold p-gutter-xs">
             <button
@@ -1016,7 +1022,7 @@ export function HandAndActions({
                   ? 'artisan-btn-forest ring-1 ring-gold-bright/70'
                   : availableBuildCount > 0
                     ? 'artisan-btn-vellum text-ink'
-                    : 'artisan-btn-vellum opacity-80 text-ink-soft'
+                    : 'artisan-btn-vellum text-ink-soft'
               }`}
             >
               <Hammer className={iconOnlyActions ? 'h-4.5 w-4.5' : 'h-3.5 w-3.5'} />

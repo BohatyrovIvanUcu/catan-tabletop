@@ -146,7 +146,6 @@ export const en: I18nDictionary = {
   'hud.you': 'You',
   'hud.botName': 'Bot {index}',
   'hud.vpShort': '{count} VP',
-  'hud.handCount': 'Resources in hand: {count}',
   'hud.vpWithHidden': '{visible} VP (+{hidden} hidden)',
   'hud.cardsCount': '{count} cards',
   'hud.unrevealedDevCards': 'Unrevealed dev cards: {count}',
