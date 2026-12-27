@@ -8,18 +8,21 @@
 export interface GraphicsProfile {
   dpr: [number, number];
   antialias: boolean;
+  shadows: boolean;
   shadowMapSize: number;
 }
 
 export const FULL_GRAPHICS: GraphicsProfile = {
   dpr: [1, 2],
   antialias: true,
+  shadows: true,
   shadowMapSize: 2048,
 };
 
 export const LITE_GRAPHICS: GraphicsProfile = {
-  dpr: [1, 1.5],
+  dpr: [1, 1],
   antialias: false,
+  shadows: false,
   shadowMapSize: 1024,
 };
 

@@ -80,7 +80,7 @@ export function TabletopCanvas(): React.JSX.Element {
       }}
     >
       <Canvas
-        shadows="soft"
+        shadows={GRAPHICS.shadows ? 'soft' : false}
         dpr={GRAPHICS.dpr}
         camera={{
           position: [0.4, 8.7, 9.8],
@@ -106,7 +106,7 @@ export function TabletopCanvas(): React.JSX.Element {
           position={[9.5, 13.5, 8.0]}
           intensity={1.85}
           color="#FFF4DE"
-          castShadow
+          castShadow={GRAPHICS.shadows}
           shadow-mapSize-width={GRAPHICS.shadowMapSize}
           shadow-mapSize-height={GRAPHICS.shadowMapSize}
           shadow-camera-near={2}
