@@ -148,6 +148,7 @@ export type I18nKey =
   | 'hud.you'
   | 'hud.botName'
   | 'hud.vpShort'
+  | 'hud.handCount'
   | 'hud.vpWithHidden'
   | 'hud.cardsCount'
   | 'hud.unrevealedDevCards'

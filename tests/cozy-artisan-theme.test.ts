@@ -155,7 +155,9 @@ describe('Cozy Artisan offline typography & CSS design tokens', () => {
     expect(topBar).toContain('flex w-max min-w-[8.1rem] max-w-[9.35rem] flex-col items-stretch gap-1 justify-self-start');
 
     const hand = fs.readFileSync(path.join(ROOT, 'src/ui/HandAndActions.tsx'), 'utf8');
-    expect(hand).toContain('will-change-transform [backface-visibility:hidden]');
+    // Layer promotion rasterizes a tilted card once and resamples it, which looks blurry
+    expect(hand).not.toContain('will-change-transform');
+    expect(hand).toContain('pointer-events-none relative h-full w-full origin-bottom');
     expect(hand).toContain('group-hover:-translate-y-3 group-hover:scale-105 group-hover:rotate-0');
     expect(hand).not.toContain('transition-all duration-200 hover:z-20');
 
