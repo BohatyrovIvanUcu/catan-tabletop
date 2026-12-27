@@ -145,7 +145,7 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
         as="section"
         aria-label={t('lobby.title')}
         outerClassName="pointer-events-auto animate-soft-in w-full max-w-[30.5rem]"
-        innerClassName="artisan-scroll max-h-[calc(100vh-1.6rem)] overflow-y-auto px-4 py-3"
+        innerClassName="artisan-scroll max-h-[calc(100dvh-1.6rem)] overflow-y-auto px-4 py-3"
       >
         {/* Header & Shareable Room Code (single compact row) */}
         <div className="flex flex-wrap items-center justify-between gap-2">

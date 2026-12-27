@@ -207,7 +207,7 @@ export function App(): React.JSX.Element {
   ]);
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-walnut font-body text-ink">
+    <main className="relative h-dvh w-full overflow-hidden bg-walnut font-body text-ink">
       <h1 className="sr-only">{translate(locale, 'app.title')}</h1>
 
       {/* Permanent 3D Tabletop Canvas underneath menu and HUD */}

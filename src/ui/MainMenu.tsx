@@ -279,7 +279,7 @@ export function MainMenu({
         as="section"
         aria-label={settingsOpen ? t('controls.settings') : t('app.title')}
         outerClassName="pointer-events-auto animate-soft-in w-full max-w-[23.5rem]"
-        innerClassName="artisan-scroll max-h-[calc(100vh-1.6rem)] overflow-y-auto px-5 py-3.5"
+        innerClassName="artisan-scroll max-h-[calc(100dvh-1.6rem)] overflow-y-auto px-5 py-3.5"
       >
         {settingsOpen ? (
           <div className="animate-soft-in">
