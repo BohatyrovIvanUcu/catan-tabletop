@@ -66,6 +66,10 @@ function createCanvas(width = 512, height = width): HTMLCanvasElement | null {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
+  // Keep the pixels in system memory: tablet GPU drivers can drop GPU-backed
+  // canvases, which turns number tokens and harbor signs into black discs.
+  // The first getContext call fixes this for every later one.
+  canvas.getContext('2d', { willReadFrequently: true });
   return canvas;
 }
 
