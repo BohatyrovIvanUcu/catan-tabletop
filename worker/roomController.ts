@@ -1123,8 +1123,12 @@ export class RoomController {
           rng,
         );
       } else {
-        // Always PENDING for humans — NEVER leak affordability
-        responses[seat.seatIndex] = { kind: 'PENDING' };
+        // Gate strictly on public total resource count — NEVER leak specific card types
+        const humanCardCount = getTotalResourceCount(gs.players[seat.seatIndex].resources);
+        responses[seat.seatIndex] =
+          wantTotal > 0 && humanCardCount < wantTotal
+            ? { kind: 'REJECT' }
+            : { kind: 'PENDING' };
       }
     }
 
@@ -1602,7 +1606,11 @@ export class RoomController {
             for (const s of this.state.seats) {
               if (s.seatIndex === activePlayer.id) continue;
               if (s.kind === 'human' && s.connected && !s.botTakeover) {
-                responses[s.seatIndex] = { kind: 'PENDING' };
+                const humanCardCount = getTotalResourceCount(gs.players[s.seatIndex].resources);
+                responses[s.seatIndex] =
+                  wantTotal > 0 && humanCardCount < wantTotal
+                    ? { kind: 'REJECT' }
+                    : { kind: 'PENDING' };
               }
             }
             this.state.activeTrade = {

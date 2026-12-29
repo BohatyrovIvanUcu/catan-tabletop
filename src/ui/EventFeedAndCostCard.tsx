@@ -53,7 +53,7 @@ function getActorName(
   return getPlayerDisplayName(player, locale, localPlayerId, gameMode);
 }
 
-function formatCompactAction(
+export function formatCompactAction(
   ev: GameEvent,
   gameState: GameState,
   locale: Locale,
@@ -183,11 +183,19 @@ function formatCompactAction(
       return t('log.action.stoleResource', {
         target: actor(ev.victimId),
       });
-    case 'CARDS_DISCARDED':
+    case 'CARDS_DISCARDED': {
+      const discardedText = formatBundleInline(ev.resources, locale);
+      if (discardedText) {
+        return t('log.action.discardedCardsExact', {
+          player: actor(ev.playerId),
+          resources: discardedText,
+        });
+      }
       return t('log.action.discardedCards', {
         player: actor(ev.playerId),
         count: ev.count,
       });
+    }
     case 'MARITIME_TRADE_EXECUTED':
       return t('log.action.tradedBank', {
         give: `${ev.giveCount} ${t(`resource.${ev.give}`)}`,

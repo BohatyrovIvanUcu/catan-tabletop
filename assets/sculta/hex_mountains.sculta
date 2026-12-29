@@ -1,4 +1,4 @@
-# Hex Tile: Mountains (Dorfromantik faceted slate peaks, crisp snow caps & timber mine arch)
+# Hex Tile: Mountains (Dorfromantik faceted slate peaks, crisp snow caps & detailed mine railway + bunker)
 # Pointy-top base R = 0.985, top plate y = 0.160
 # Prop ring: 0.33 <= r <= 0.74 (strictly inside [0.305, 0.765])
 
@@ -13,11 +13,6 @@ base_top = cyl(0.955, 0.045, segs=6, z0=0.115)
   | mat("mountains_slate_floor", color=(0.49, 0.52, 0.56), roughness=0.88)
 
 # 4 faceted slate peaks placed strictly inside [0.32, 0.74]
-# Peak 1 (tallest): (-0.34, 0.40) -> r_center=0.525, base r=0.19 -> [0.335, 0.715], top z=0.66
-# Peak 2 (medium-tall): (0.36, 0.38) -> r_center=0.523, base r=0.18 -> [0.343, 0.703], top z=0.57
-# Peak 3 (west): (-0.50, -0.10) -> r_center=0.510, base r=0.17 -> [0.340, 0.680], top z=0.49
-# Peak 4 (south-east): (0.34, -0.40) -> r_center=0.525, base r=0.16 -> [0.365, 0.685], top z=0.46
-
 peaks_slate = [
   cone(0.190, 0.008, 0.50, segs=6, z0=0.152) | rot(0, 0, 12) | move(-0.34, 0.40, 0),
   cone(0.180, 0.008, 0.41, segs=5, z0=0.152) | rot(0, 0, 38) | move(0.36, 0.38, 0),
@@ -32,7 +27,7 @@ peaks_crag = [
   cone(0.125, 0.020, 0.17, segs=5, z0=0.152) | rot(0, 0, 40) | move(0.18, 0.48, 0),
 ] | mat("mountains_crag", color=(0.35, 0.38, 0.42), roughness=0.90)
 
-# Crisp snow caps matching upper ~36% of the 4 main peaks (slightly proud by +0.004 to avoid z-fighting)
+# Crisp snow caps matching upper ~36% of the 4 main peaks
 snow_caps = [
   cone(0.076, 0.006, 0.185, segs=6, z0=0.475) | rot(0, 0, 12) | move(-0.34, 0.40, 0),
   cone(0.072, 0.006, 0.150, segs=5, z0=0.420) | rot(0, 0, 38) | move(0.36, 0.38, 0),
@@ -40,36 +35,97 @@ snow_caps = [
   cone(0.064, 0.006, 0.115, segs=5, z0=0.355) | rot(0, 0, 22) | move(0.34, -0.40, 0),
 ] | mat("mountains_snow", color=(0.93, 0.95, 0.96), roughness=0.68)
 
-# Wooden mine tunnel arch at (-0.12, -0.50), r = 0.514, facing front-left/clearing
-_mine_yaw = -15
-mine_mound = cone(0.135, 0.065, 0.145, segs=6, z0=0.152)
-  | rot(0, 0, _mine_yaw)
-  | move(-0.12, -0.50, 0)
-  | mat("mountains_crag", color=(0.35, 0.38, 0.42), roughness=0.90)
+# ---------------------------------------------------------------------------
+# Detailed tangential mountainside mine + steel railway + ore unloading bunker
+# Portal origin at (-0.31, -0.41), local +X runs along track (-16.4 deg) to (0.09, -0.53)
+# ---------------------------------------------------------------------------
+_mx = -0.31
+_my = -0.41
+_mine_yaw = -16.4
 
-mine_dark = box(0.068, 0.060, 0.088, z0=0.155)
-  | move(0, -0.055, 0)
-  | rot(0, 0, _mine_yaw)
-  | move(-0.12, -0.50, 0)
-  | mat("mountains_mine_dark", color=(0.11, 0.10, 0.12), roughness=0.95)
+# Craggy rocky hillside buttress enveloping the mine tunnel behind x=0.02
+mine_mound = [
+  cone(0.135, 0.064, 0.195, segs=6, z0=0.152) | rot(0, 0, 12) | move(-0.085, 0.00, 0),
+  cone(0.096, 0.028, 0.145, segs=5, z0=0.152) | rot(0, 0, 28) | move(-0.060, 0.092, 0),
+  cone(0.090, 0.024, 0.130, segs=5, z0=0.152) | rot(0, 0, -20) | move(-0.072, -0.090, 0),
+  cone(0.068, 0.018, 0.095, segs=5, z0=0.152) | rot(0, 0, 18) | move(-0.155, 0.032, 0),
+] | rot(0, 0, _mine_yaw) | move(_mx, _my, 0) | mat("mountains_crag", color=(0.35, 0.38, 0.42), roughness=0.90)
 
+# Deep dark recessed tunnel mouth
+mine_dark = box(0.090, 0.078, 0.094, z0=0.156)
+  | move(-0.026, 0, 0)
+  | rot(0, 0, _mine_yaw)
+  | move(_mx, _my, 0)
+  | mat("mountains_mine_dark", color=(0.08, 0.07, 0.09), roughness=0.96)
+
+# Timber portal arch, eaves, knee braces, 7 sleepers, bumper beam & ore unloading bunker
 mine_timber = [
-  box(0.020, 0.026, 0.100, z0=0.152) | move(-0.040, -0.075, 0),
-  box(0.020, 0.026, 0.100, z0=0.152) | move(0.040, -0.075, 0),
-  box(0.106, 0.030, 0.022, z0=0.250) | move(0, -0.075, 0),
-  # Tiny ore rail sleepers in front of portal
-  box(0.052, 0.012, 0.008, z0=0.155) | move(0, -0.105, 0),
-  box(0.052, 0.012, 0.008, z0=0.155) | move(0, -0.130, 0),
-] | rot(0, 0, _mine_yaw) | move(-0.12, -0.50, 0) | mat("mountains_timber", color=(0.45, 0.29, 0.17), roughness=0.86)
+  # Heavy front portal posts
+  box(0.024, 0.022, 0.106, z0=0.152) | move(0.020, -0.044, 0),
+  box(0.024, 0.022, 0.106, z0=0.152) | move(0.020,  0.044, 0),
+  # Inner frame posts backing the tunnel collar
+  box(0.020, 0.018, 0.100, z0=0.152) | move(-0.010, -0.042, 0),
+  box(0.020, 0.018, 0.100, z0=0.152) | move(-0.010,  0.042, 0),
+  # Overhanging lintel & collar cap
+  box(0.034, 0.122, 0.022, z0=0.254) | move(0.018, 0, 0),
+  box(0.056, 0.112, 0.016, z0=0.264) | rot(0, 8, 0) | move(0.008, 0, 0),
+  # Diagonal knee braces
+  box(0.014, 0.014, 0.036) | rot(38, 0, 0) | move(0.020, -0.031, 0.240),
+  box(0.014, 0.014, 0.036) | rot(-38, 0, 0) | move(0.020,  0.031, 0.240),
+  # 7 crisp railway sleepers running from portal out to the bumper
+  box(0.012, 0.064, 0.008, z0=0.157) | move(0.052, 0, 0),
+  box(0.012, 0.064, 0.008, z0=0.157) | move(0.098, 0, 0),
+  box(0.012, 0.064, 0.008, z0=0.157) | move(0.144, 0, 0),
+  box(0.012, 0.064, 0.008, z0=0.157) | move(0.190, 0, 0),
+  box(0.012, 0.064, 0.008, z0=0.157) | move(0.236, 0, 0),
+  box(0.012, 0.064, 0.008, z0=0.157) | move(0.282, 0, 0),
+  box(0.012, 0.064, 0.008, z0=0.157) | move(0.328, 0, 0),
+  # End-of-track timber bumper stop
+  box(0.018, 0.072, 0.024, z0=0.158) | move(0.352, 0, 0),
+  # Open-topped wooden ore unloading bunker (centered around local x = 0.415)
+  box(0.098, 0.098, 0.010, z0=0.155) | move(0.414, 0, 0),
+  box(0.098, 0.012, 0.044, z0=0.155) | move(0.414, -0.043, 0),
+  box(0.098, 0.012, 0.044, z0=0.155) | move(0.414,  0.043, 0),
+  box(0.012, 0.098, 0.044, z0=0.155) | move(0.457, 0, 0),
+  box(0.012, 0.098, 0.032, z0=0.155) | move(0.371, 0, 0),
+  # Bunker corner timber posts
+  box(0.016, 0.016, 0.052, z0=0.155) | move(0.371, -0.043, 0),
+  box(0.016, 0.016, 0.052, z0=0.155) | move(0.371,  0.043, 0),
+  box(0.016, 0.016, 0.052, z0=0.155) | move(0.457, -0.043, 0),
+  box(0.016, 0.016, 0.052, z0=0.155) | move(0.457,  0.043, 0),
+] | rot(0, 0, _mine_yaw) | move(_mx, _my, 0) | mat("mountains_timber", color=(0.45, 0.29, 0.17), roughness=0.86)
 
-mine_lantern = sphere(0.012, segs=8, rings=6)
-  | move(0.035, -0.092, 0.232)
+# Dark gravel railbed under sleepers
+mine_ballast = box(0.375, 0.080, 0.009, z0=0.152)
+  | move(0.180, 0, 0)
   | rot(0, 0, _mine_yaw)
-  | move(-0.12, -0.50, 0)
-  | mat("mountains_lantern", color=(1.0, 0.78, 0.30), emissive=(1.0, 0.72, 0.25), emissive_strength=1.5, roughness=0.3)
+  | move(_mx, _my, 0)
+  | mat("mountains_ballast", color=(0.30, 0.32, 0.35), roughness=0.94)
 
-# Ore nuggets near portal
+# Twin steel rails running from tunnel mouth ramp out to the bumper
+mine_rails = [
+  box(0.340, 0.007, 0.008, z0=0.163) | move(0.186, -0.020, 0),
+  box(0.340, 0.007, 0.008, z0=0.163) | move(0.186,  0.020, 0),
+  # Subtle downward shaft ramp entering the dark portal
+  box(0.056, 0.007, 0.008) | rot(0, -14, 0) | move(-0.008, -0.020, 0.161),
+  box(0.056, 0.007, 0.008) | rot(0, -14, 0) | move(-0.008,  0.020, 0.161),
+] | rot(0, 0, _mine_yaw) | move(_mx, _my, 0) | mat("mountains_rails", color=(0.60, 0.64, 0.70), metallic=0.72, roughness=0.35)
+
+# Warm glowing miner's lantern mounted on front-facing portal post
+mine_lantern = sphere(0.014, segs=8, rings=6)
+  | move(0.036, -0.048, 0.232)
+  | rot(0, 0, _mine_yaw)
+  | move(_mx, _my, 0)
+  | mat("mountains_lantern", color=(1.0, 0.78, 0.30), emissive=(1.0, 0.72, 0.25), emissive_strength=1.6, roughness=0.3)
+
+# Embedded metallic ore vein streaks on the mine cliff hood + ore pile inside the bunker
 ore_nuggets = [
-  icosphere(0.026, subdiv=0) | move(-0.23, -0.44, 0.170),
-  icosphere(0.020, subdiv=0) | move(0.02, -0.54, 0.168),
-] | mat("mountains_ore_vein", color=(0.56, 0.62, 0.68), metallic=0.35, roughness=0.55)
+  box(0.018, 0.056, 0.014) | rot(18, -12, 22) | move(-0.036, -0.014, 0.296),
+  box(0.014, 0.044, 0.012) | rot(-20, 14, -10) | move(-0.046, 0.024, 0.314),
+  box(0.014, 0.040, 0.012) | rot(16, 18, 30) | move(-0.048, -0.068, 0.214),
+  # Base pile of mined ore chunks inside unloading bunker
+  icosphere(0.024, subdiv=0) | move(0.408, -0.012, 0.178),
+  icosphere(0.021, subdiv=0) | move(0.428,  0.014, 0.176),
+  icosphere(0.019, subdiv=0) | move(0.398,  0.016, 0.174),
+  icosphere(0.018, subdiv=0) | move(0.418,  0.002, 0.194),
+] | rot(0, 0, _mine_yaw) | move(_mx, _my, 0) | mat("mountains_ore_vein", color=(0.58, 0.65, 0.72), metallic=0.45, roughness=0.48)

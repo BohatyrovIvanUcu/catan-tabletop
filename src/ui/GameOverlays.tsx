@@ -61,6 +61,8 @@ interface GameOverlaysProps {
   onClosePauseMenu: () => void;
   discardCollapsed: boolean;
   onSetDiscardCollapsed: (collapsed: boolean) => void;
+  goldPickCollapsed: boolean;
+  onSetGoldPickCollapsed: (collapsed: boolean) => void;
   victoryCollapsed: boolean;
   onSetVictoryCollapsed: (collapsed: boolean) => void;
   victoryRevealPending?: boolean;
@@ -81,6 +83,8 @@ export function GameOverlays({
   onClosePauseMenu,
   discardCollapsed,
   onSetDiscardCollapsed,
+  goldPickCollapsed,
+  onSetGoldPickCollapsed,
   victoryCollapsed,
   onSetVictoryCollapsed,
   victoryRevealPending = false,
@@ -655,11 +659,43 @@ export function GameOverlays({
         const remaining = requiredPick - picked;
         const canConfirm = picked === requiredPick;
         const isSinglePick = requiredPick === 1;
+        if (goldPickCollapsed) {
+          return (
+            <div className="pointer-events-none fixed left-1/2 top-[5.4rem] z-30 flex -translate-x-1/2 justify-center px-3 sm:top-[5.75rem]">
+              <ArtisanPanel
+                as="aside"
+                activeRing
+                aria-label={t('goldPick.title')}
+                outerClassName="animate-soft-in pointer-events-auto max-w-[calc(100vw-2rem)]"
+                innerClassName="flex flex-wrap items-center justify-center gap-2.5 px-3.5 py-2"
+              >
+                <span className="font-headline text-title-md font-bold text-ink">
+                  {t('goldPick.title')}
+                </span>
+                <span className="rounded-sm border border-gold/60 bg-forest px-2 py-0.5 font-mono text-label-sm font-bold text-gold-bright tabular-nums">
+                  {picked} / {requiredPick}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onSetGoldPickCollapsed(false)}
+                  className="artisan-btn-forest inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1 font-headline text-title-md font-bold"
+                >
+                  <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t('goldPick.expand')}</span>
+                </button>
+              </ArtisanPanel>
+            </div>
+          );
+        }
         return (
-          <div className="fixed inset-0 z-40 flex items-center justify-center bg-walnut/65 p-4 backdrop-blur-[2px]">
+          <div
+            className="fixed inset-0 z-40 flex items-center justify-center bg-walnut/65 p-4 backdrop-blur-[2px]"
+            onClick={() => onSetGoldPickCollapsed(true)}
+          >
             <ArtisanPanel
               as="section"
               aria-label={t('goldPick.title')}
+              onClick={(e) => e.stopPropagation()}
               outerClassName="animate-soft-in w-full max-w-xl"
               innerClassName="artisan-scroll max-h-[88vh] overflow-y-auto p-5 sm:p-6"
             >
@@ -672,9 +708,20 @@ export function GameOverlays({
                     {t('goldPick.prompt', { count: requiredPick })}
                   </p>
                 </div>
-                <span className="shrink-0 rounded-sm border border-gold/60 bg-forest px-2.5 py-1 font-mono text-label-sm font-bold text-gold-bright tabular-nums">
-                  {picked}/{requiredPick}
-                </span>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="rounded-sm border border-gold/60 bg-forest px-2.5 py-1 font-mono text-label-sm font-bold text-gold-bright tabular-nums">
+                    {picked}/{requiredPick}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onSetGoldPickCollapsed(true)}
+                    title={t('goldPick.collapseTooltip')}
+                    className="artisan-btn-vellum inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-sm px-2.5 py-1.5 font-body text-label-sm font-bold text-ink"
+                  >
+                    <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t('goldPick.collapse')}</span>
+                  </button>
+                </div>
               </div>
               <GoldDivider className="my-3.5" />
               <div className="grid grid-cols-5 gap-2.5">
@@ -792,6 +839,7 @@ export function GameOverlays({
                     resources: { ...goldBundle },
                   });
                   setGoldBundle(createZeroBundle());
+                  onSetGoldPickCollapsed(false);
                 }}
                 className="artisan-btn-forest mt-4 w-full cursor-pointer rounded-sm py-2.5 font-headline text-title-md font-bold focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson disabled:cursor-not-allowed disabled:opacity-45"
               >

@@ -166,3 +166,140 @@ export function enhanceSeaFrameModel(
     }
   };
 }
+
+const FOREST_CANOPY_NAMES = new Set([
+  'forest_pine_deep',
+  'forest_pine_mid',
+  'forest_pine_bright',
+  'gold_pine_deep',
+  'gold_pine_bright',
+]);
+
+export function enhanceForestWindModel(
+  model: THREE.Group,
+  timeUniform: SeaTimeUniform,
+): () => void {
+  const clonedMaterials: THREE.Material[] = [];
+
+  model.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const orig = node.material;
+    if (!(orig instanceof THREE.MeshStandardMaterial)) return;
+    const matName = (orig.name || '').toLowerCase();
+    const meshName = (node.name || '').toLowerCase();
+    const matches =
+      FOREST_CANOPY_NAMES.has(matName) ||
+      meshName.includes('crowns_') ||
+      meshName.includes('pines_');
+    if (!matches) return;
+
+    const cloned = orig.clone();
+    clonedMaterials.push(cloned);
+    node.material = cloned;
+    cloned.customProgramCacheKey = () => 'catan_forest_wind';
+    cloned.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = timeUniform;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+uniform float uTime;`,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+{
+  vec4 wp = modelMatrix * vec4(transformed, 1.0);
+  float h = max(0.0, transformed.y - 0.19);
+  float gust = sin(uTime * 1.45 + wp.x * 2.2 + wp.z * 1.7);
+  float flutter = cos(uTime * 2.7 + wp.x * 4.1 - wp.z * 3.3) * 0.35;
+  transformed.x += (gust + flutter) * h * 0.042;
+  transformed.z += sin(uTime * 1.15 - wp.x * 1.9 + wp.z * 2.5) * h * 0.032;
+}`,
+        );
+    };
+    cloned.needsUpdate = true;
+  });
+
+  return () => {
+    for (const mat of clonedMaterials) {
+      mat.dispose();
+    }
+  };
+}
+
+export function enhanceGoldRiverModel(
+  model: THREE.Group,
+  timeUniform: SeaTimeUniform,
+): () => void {
+  const clonedMaterials: THREE.Material[] = [];
+
+  model.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const orig = node.material;
+    if (!(orig instanceof THREE.MeshStandardMaterial)) return;
+    const key = `${node.name} ${orig.name}`.toLowerCase();
+    const isDeep = key.includes('gold_river_deep');
+    const isWater = key.includes('gold_river_water');
+    if (!isDeep && !isWater) return;
+
+    const cloned = orig.clone();
+    clonedMaterials.push(cloned);
+    node.material = cloned;
+    cloned.customProgramCacheKey = () =>
+      isDeep ? 'catan_gold_river_deep' : 'catan_gold_river_water';
+    cloned.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = timeUniform;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+varying vec3 vRiverLocalPos;`,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+vRiverLocalPos = transformed;`,
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+uniform float uTime;
+varying vec3 vRiverLocalPos;`,
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+{
+  vec2 p = vRiverLocalPos.xz;
+  float ang = atan(p.y, p.x);
+  float flow = sin(ang * 8.0 + uTime * 2.6 + length(p) * 18.0);
+  float shimmer = sin(p.x * 26.0 - p.y * 22.0 - uTime * 3.4) * cos(p.x * 19.0 + p.y * 24.0 + uTime * 2.1);
+  float crest = smoothstep(0.30, 0.95, (flow * 0.65 + shimmer * 0.35));
+  float glint = smoothstep(0.76, 0.98, shimmer);
+  vec3 foamTint = ${isDeep ? 'vec3(0.36, 0.80, 0.92)' : 'vec3(0.58, 0.92, 0.96)'};
+  diffuseColor.rgb = mix(diffuseColor.rgb, foamTint, crest * 0.28);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.88, 0.44), glint * 0.38);
+}`,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+{
+  vec2 pr = vRiverLocalPos.xz;
+  float rf = sin(pr.x * 20.0 + pr.y * 16.0 - uTime * 2.8);
+  roughnessFactor = clamp(roughnessFactor + rf * 0.06, 0.06, 0.85);
+}`,
+        );
+    };
+    cloned.needsUpdate = true;
+  });
+
+  return () => {
+    for (const mat of clonedMaterials) {
+      mat.dispose();
+    }
+  };
+}

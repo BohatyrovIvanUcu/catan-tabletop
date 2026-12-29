@@ -79,6 +79,11 @@ export function IncomingTradeBar({
   const localCanAfford = canAfford(localPlayer.resources, proposerWants);
   const responderGivesTotal = getTotalResourceCount(proposerWants);
   const responderGetsTotal = getTotalResourceCount(proposerGives);
+  const localTotalResources = getTotalResourceCount(localPlayer.resources);
+
+  if (responderGivesTotal > 0 && localTotalResources < responderGivesTotal) {
+    return null;
+  }
 
   return (
     <ArtisanPanel

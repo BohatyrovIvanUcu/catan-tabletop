@@ -1,0 +1,43 @@
+# Miniature timber & iron minecart for Mountain (ore) hex animation
+# Resting cleanly on z0 = 0, centered at (0, 0), forward axis along +X
+# Wheel rail gauge matches mine_rails at y = +/- 0.020
+
+minecart_wheels = [
+  cyl(0.011, 0.006, segs=12, axis=y) | move(-0.022, -0.020, 0.011),
+  cyl(0.011, 0.006, segs=12, axis=y) | move( 0.022, -0.020, 0.011),
+  cyl(0.011, 0.006, segs=12, axis=y) | move(-0.022,  0.020, 0.011),
+  cyl(0.011, 0.006, segs=12, axis=y) | move( 0.022,  0.020, 0.011),
+  # Axles connecting wheel pairs
+  cyl(0.004, 0.048, segs=8, axis=y) | move(-0.022, 0, 0.011),
+  cyl(0.004, 0.048, segs=8, axis=y) | move( 0.022, 0, 0.011),
+] | mat("minecart_wheel", color=(0.30, 0.33, 0.37), metallic=0.75, roughness=0.38)
+
+minecart_chassis = [
+  box(0.068, 0.044, 0.009, z0=0.011),
+  # Outer side iron straps (keep the hollow tub interior clean)
+  box(0.008, 0.006, 0.036, z0=0.019) | move(-0.024, -0.027, 0),
+  box(0.008, 0.006, 0.036, z0=0.019) | move( 0.024, -0.027, 0),
+  box(0.008, 0.006, 0.036, z0=0.019) | move(-0.024,  0.027, 0),
+  box(0.008, 0.006, 0.036, z0=0.019) | move( 0.024,  0.027, 0),
+  # Front & rear bumper coupler tabs
+  box(0.010, 0.020, 0.008, z0=0.012) | move( 0.037, 0, 0),
+  box(0.010, 0.020, 0.008, z0=0.012) | move(-0.037, 0, 0),
+] | mat("minecart_iron", color=(0.24, 0.26, 0.30), metallic=0.65, roughness=0.45)
+
+_tub_outer = loft([
+  (0.018, [(-0.034, -0.023), (0.034, -0.023), (0.034, 0.023), (-0.034, 0.023)]),
+  (0.056, [(-0.044, -0.030), (0.044, -0.030), (0.044, 0.030), (-0.044, 0.030)]),
+])
+_tub_inner = loft([
+  (0.025, [(-0.027, -0.017), (0.027, -0.017), (0.027, 0.017), (-0.027, 0.017)]),
+  (0.062, [(-0.037, -0.024), (0.037, -0.024), (0.037, 0.024), (-0.037, 0.024)]),
+])
+_rim = [
+  box(0.092, 0.009, 0.006, z0=0.053) | move(0, -0.028, 0),
+  box(0.092, 0.009, 0.006, z0=0.053) | move(0,  0.028, 0),
+  box(0.009, 0.064, 0.006, z0=0.053) | move(-0.042, 0, 0),
+  box(0.009, 0.064, 0.006, z0=0.053) | move( 0.042, 0, 0),
+]
+
+minecart_tub = (_tub_outer | cut(_tub_inner) | add(_rim))
+  | mat("minecart_wood", color=(0.48, 0.31, 0.18), roughness=0.82)

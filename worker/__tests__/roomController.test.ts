@@ -955,4 +955,101 @@ describe('RoomController', () => {
     expect(botPick.some((e) => e.kind === 'BROADCAST_STATE')).toBe(true);
     expect(ctrl.getPersistedState().gameState!.phase).toBe('MAIN');
   });
+
+  it('auto-rejects human trades when public card count cannot cover want, while allowing gifts and preserving card-type secrecy', () => {
+    const clock = makeClock();
+    const ctrl = new RoomController('TRD001', null, clock);
+    ctrl.handleMessage('c1', { type: 'HELLO', nickname: 'Іван' });
+    ctrl.handleMessage('c2', { type: 'HELLO', nickname: 'Саша' });
+    ctrl.handleMessage('c3', { type: 'HELLO', nickname: 'Оля' });
+    ctrl.handleMessage('c1', { type: 'UPDATE_LOBBY', playerCount: 4 });
+    ctrl.handleMessage('c1', { type: 'START_GAME' });
+
+    const gs = ctrl.getPersistedState().gameState!;
+    gs.phase = 'MAIN';
+    gs.currentPlayerIndex = 0;
+    gs.players[0].resources = { lumber: 2, brick: 0, wool: 0, grain: 0, ore: 0 };
+    // Seat 1 has 0 resources (cannot cover any want > 0)
+    gs.players[1].resources = zeroBundle();
+    // Seat 2 has 1 wool (wrong type for ore, but public card count 1 >= wantTotal 1 -> stays PENDING)
+    gs.players[2].resources = { lumber: 0, brick: 0, wool: 1, grain: 0, ore: 0 };
+    gs.players[3].resources = zeroBundle();
+
+    // 1) Human trade wanting 1 ore: seat 1 (0 cards) -> REJECT, seat 2 (1 wool) -> PENDING
+    ctrl.handleMessage('c1', {
+      type: 'PROPOSE_TRADE',
+      give: { ...zeroBundle(), lumber: 1 },
+      want: { ...zeroBundle(), ore: 1 },
+    });
+    const offer1 = ctrl.getPersistedState().activeTrade!;
+    expect(offer1.responses[1]).toEqual({ kind: 'REJECT' });
+    expect(offer1.responses[2]).toEqual({ kind: 'PENDING' });
+
+    // 2) One-sided gift (give: 1 lumber, want: 0): seat 1 (0 cards) -> PENDING and can accept + execute
+    ctrl.handleMessage('c1', {
+      type: 'PROPOSE_TRADE',
+      give: { ...zeroBundle(), lumber: 1 },
+      want: zeroBundle(),
+    });
+    const giftOffer = ctrl.getPersistedState().activeTrade!;
+    expect(giftOffer.responses[1]).toEqual({ kind: 'PENDING' });
+    expect(giftOffer.responses[2]).toEqual({ kind: 'PENDING' });
+
+    ctrl.handleMessage('c2', { type: 'RESPOND_TRADE', offerId: giftOffer.offerId, accept: true });
+    expect(ctrl.getPersistedState().activeTrade!.responses[1]).toEqual({ kind: 'ACCEPT' });
+    ctrl.handleMessage('c1', {
+      type: 'EXECUTE_TRADE_OFFER',
+      offerId: giftOffer.offerId,
+      partnerId: 1,
+    });
+    expect(ctrl.getPersistedState().gameState!.players[1].resources.lumber).toBe(1);
+
+    // 3) One-sided credit request (give: 0, want: 1 lumber): reset seat 1 to 0 -> immediately REJECT
+    let curGs = ctrl.getPersistedState().gameState!;
+    curGs.players[1].resources = zeroBundle();
+    ctrl.handleMessage('c1', {
+      type: 'PROPOSE_TRADE',
+      give: zeroBundle(),
+      want: { ...zeroBundle(), lumber: 1 },
+    });
+    const creditOffer = ctrl.getPersistedState().activeTrade!;
+    expect(creditOffer.responses[1]).toEqual({ kind: 'REJECT' });
+    expect(creditOffer.responses[2]).toEqual({ kind: 'PENDING' });
+
+    // 4) Bot proposes a trade wanting 1 resource: human 0 (2 cards) -> PENDING, human 1 (0 cards) -> REJECT;
+    // when human 0 rejects, activeTrade clears immediately without waiting for human 1 or 15s timer
+    ctrl.getPersistedState().activeTrade = null;
+    curGs = ctrl.getPersistedState().gameState!;
+    curGs.currentPlayerIndex = 3;
+    curGs.turnNumber = 3;
+    const v0 = curGs.board.vertices[0];
+    v0.building = { playerId: 3, kind: 'settlement' };
+    curGs.players[3].remainingPieces.settlement = 4;
+    curGs.board.edges[v0.edgeIds[0]].roadPlayerId = 3;
+    curGs.players[3].remainingPieces.road = 14;
+    curGs.players[3].resources = { lumber: 1, brick: 0, wool: 3, grain: 1, ore: 0 };
+    curGs.players[0].resources = { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 2 };
+    curGs.players[1].resources = zeroBundle();
+    curGs.players[2].resources = zeroBundle();
+    ctrl.getPersistedState().botTurnReadyAt = null;
+    ctrl.getPersistedState().botTurnContext.humanPrompted = false;
+    ctrl.getPersistedState().botTurnContext.attemptedOfferKeys = [];
+
+    clock.advance(5000);
+    ctrl.handleAlarm();
+
+    const botOffer = ctrl.getPersistedState().activeTrade;
+    expect(botOffer).not.toBeNull();
+    expect(botOffer!.proposerId).toBe(3);
+    expect(botOffer!.responses[0]).toEqual({ kind: 'PENDING' });
+    expect(botOffer!.responses[1]).toEqual({ kind: 'REJECT' });
+    expect(botOffer!.responses[2]).toEqual({ kind: 'REJECT' });
+
+    ctrl.handleMessage('c1', {
+      type: 'RESPOND_TRADE',
+      offerId: botOffer!.offerId,
+      accept: false,
+    });
+    expect(ctrl.getPersistedState().activeTrade).toBeNull();
+  });
 });

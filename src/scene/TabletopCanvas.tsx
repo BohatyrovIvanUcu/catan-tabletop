@@ -61,6 +61,7 @@ const ALL_MODEL_PATHS = [
   '/models/player_marker_sf_1.glb',
   '/models/player_marker_sf_2.glb',
   '/models/sheep.glb',
+  '/models/minecart.glb',
 ] as const;
 
 for (const modelPath of ALL_MODEL_PATHS) {

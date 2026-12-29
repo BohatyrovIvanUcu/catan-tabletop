@@ -527,4 +527,22 @@ describe('Task 2 tabletop & player prop GLB assets', () => {
       expect(glb.materialNames.length, `${marker.name} materials`).toBeGreaterThanOrEqual(4);
     }
   });
+
+  it('minecart.glb rests cleanly at y=0 with expected miniature dimensions and materials', () => {
+    const file = modelPath('minecart');
+    expect(fs.existsSync(file)).toBe(true);
+    const glb = inspectGlb(file);
+    expect(glb.vertices.length).toBeGreaterThan(50);
+    expect(glb.min[1]).toBeGreaterThanOrEqual(-0.005);
+    expect(glb.min[1]).toBeLessThanOrEqual(0.005);
+    expect(glb.max[1]).toBeGreaterThanOrEqual(0.05);
+    expect(glb.max[1]).toBeLessThanOrEqual(0.07);
+    expect(span(glb.min[0], glb.max[0])).toBeGreaterThanOrEqual(0.075);
+    expect(span(glb.min[0], glb.max[0])).toBeLessThanOrEqual(0.105);
+    expect(span(glb.min[2], glb.max[2])).toBeGreaterThanOrEqual(0.055);
+    expect(span(glb.min[2], glb.max[2])).toBeLessThanOrEqual(0.08);
+    expect(glb.materialNames).toContain('minecart_wheel');
+    expect(glb.materialNames).toContain('minecart_iron');
+    expect(glb.materialNames).toContain('minecart_wood');
+  });
 });

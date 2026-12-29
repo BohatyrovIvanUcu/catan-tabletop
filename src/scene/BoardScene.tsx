@@ -25,8 +25,16 @@ import {
   HARBOR_BOAT_PIVOT_GLTF,
   WINDMILL_AXIS_GLTF,
   WINDMILL_PIVOT_GLTF,
+  computeEmberFlicker,
   computeFogRevealMotion,
+  computeForestBirdPose,
+  computeForestLeafPose,
+  computeGoldRiverFlowPose,
+  computeGoldSparklePose,
   computeHarborBoatMotion,
+  computeKilnSmokePuff,
+  computeMineDumpChunkPose,
+  computeMinecartPose,
   computeSheepPose,
   computeWindmillAngle,
   computeWonderIdleMotion,
@@ -37,7 +45,12 @@ import {
   cloneModelWithMaterials,
   clonePlayerPiece,
 } from './materials.ts';
-import { createSeaTimeUniform, enhanceSeaFrameModel } from './seaShaders.ts';
+import {
+  createSeaTimeUniform,
+  enhanceForestWindModel,
+  enhanceGoldRiverModel,
+  enhanceSeaFrameModel,
+} from './seaShaders.ts';
 import {
   COASTAL_KIT_MODEL_PATHS,
   computeSeafarersShorelinePieces,
@@ -219,6 +232,486 @@ const PastureFlock = React.memo(function PastureFlock({
   );
 });
 
+const SMOKE_PUFF_COUNT = 6;
+const SMOKE_GEOMETRY = new THREE.IcosahedronGeometry(1, 1);
+const ORE_CHUNK_GEOMETRY = new THREE.DodecahedronGeometry(0.015, 0);
+const LEAF_GEOMETRY = new THREE.PlaneGeometry(0.022, 0.014);
+const RIVER_FOAM_GEOMETRY = new THREE.PlaneGeometry(0.072, 0.018);
+const RIVER_FLAKE_GEOMETRY = new THREE.OctahedronGeometry(0.011, 0);
+const GOLD_SPARKLE_GEOMETRY = new THREE.OctahedronGeometry(1, 0);
+const BIRD_WING_GEOMETRY = new THREE.BoxGeometry(0.024, 0.004, 0.056);
+const BIRD_BODY_GEOMETRY = new THREE.ConeGeometry(0.009, 0.044, 5);
+
+const KilnSmokeEffect = React.memo(function KilnSmokeEffect({
+  hexId,
+  animationsEnabled,
+}: {
+  hexId: number;
+  animationsEnabled: boolean;
+}): React.JSX.Element {
+  const refs = useRef<Array<THREE.Mesh | null>>([]);
+  const elapsedRef = useRef(0);
+  const materials = useMemo(
+    () =>
+      Array.from({ length: SMOKE_PUFF_COUNT }, (_, i) => {
+        const shade = i % 2 === 0 ? '#E8E2D8' : '#D4CBC0';
+        return new THREE.MeshStandardMaterial({
+          color: shade,
+          roughness: 0.96,
+          metalness: 0,
+          transparent: true,
+          opacity: 0,
+          depthWrite: false,
+        });
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    return () => {
+      for (const m of materials) m.dispose();
+    };
+  }, [materials]);
+
+  useLayoutEffect(() => {
+    for (let i = 0; i < SMOKE_PUFF_COUNT; i++) {
+      const mesh = refs.current[i];
+      if (!mesh) continue;
+      const pose = computeKilnSmokePuff(hexId, i, elapsedRef.current);
+      mesh.position.set(pose.x, pose.y, pose.z);
+      mesh.scale.setScalar(pose.scale);
+      mesh.rotation.y = pose.rotY;
+      materials[i].opacity = pose.opacity;
+      mesh.visible = pose.opacity > 0.01;
+    }
+  }, [hexId, materials]);
+
+  useFrame((_, delta) => {
+    if (!animationsEnabled) return;
+    elapsedRef.current += Math.min(delta, 0.05);
+    const t = elapsedRef.current;
+    for (let i = 0; i < SMOKE_PUFF_COUNT; i++) {
+      const mesh = refs.current[i];
+      if (!mesh) continue;
+      const pose = computeKilnSmokePuff(hexId, i, t);
+      mesh.position.set(pose.x, pose.y, pose.z);
+      mesh.scale.setScalar(pose.scale);
+      mesh.rotation.y = pose.rotY;
+      materials[i].opacity = pose.opacity;
+      mesh.visible = pose.opacity > 0.01;
+    }
+  });
+
+  return (
+    <group name="kiln-smoke">
+      {materials.map((mat, idx) => (
+        <mesh
+          key={idx}
+          ref={(el) => {
+            refs.current[idx] = el;
+          }}
+          geometry={SMOKE_GEOMETRY}
+          material={mat}
+          renderOrder={3}
+        />
+      ))}
+    </group>
+  );
+});
+
+const MINE_YAW_RAD = (-16.4 * Math.PI) / 180;
+const MINE_DUMP_ORIGIN: readonly [number, number, number] = [
+  -0.31 + Math.cos(MINE_YAW_RAD) * 0.302,
+  0.171,
+  0.41 + -Math.sin(MINE_YAW_RAD) * 0.302,
+];
+
+const OreMinecartEffect = React.memo(function OreMinecartEffect({
+  hexId,
+  animationsEnabled,
+}: {
+  hexId: number;
+  animationsEnabled: boolean;
+}): React.JSX.Element {
+  const { scene } = useGLTF('/models/minecart.glb');
+  const cartModel = useMemo(
+    () => cloneModelWithMaterials(scene, { castShadow: true, receiveShadow: true }),
+    [scene],
+  );
+  const oreMaterial = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#9BA8B8',
+        roughness: 0.44,
+        metalness: 0.52,
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    return () => {
+      oreMaterial.dispose();
+    };
+  }, [oreMaterial]);
+
+  const cartRef = useRef<THREE.Group | null>(null);
+  const loadRef = useRef<THREE.Group | null>(null);
+  const chunkRefs = useRef<Array<THREE.Mesh | null>>([null, null, null]);
+  const elapsedRef = useRef(0);
+
+  const applyPose = (t: number) => {
+    const pose = computeMinecartPose(hexId, t);
+    const grp = cartRef.current;
+    if (grp) {
+      grp.visible = pose.visible;
+      grp.position.set(pose.x, pose.y, pose.z);
+      grp.rotation.set(0, pose.yaw, pose.pitch);
+    }
+    const load = loadRef.current;
+    if (load) {
+      load.visible = pose.loadScale > 0.02;
+      const s = Math.max(0.01, pose.loadScale);
+      load.scale.set(s, s, s);
+    }
+    for (let i = 0; i < 3; i++) {
+      const chunk = chunkRefs.current[i];
+      if (!chunk) continue;
+      const cp = computeMineDumpChunkPose(i as 0 | 1 | 2, pose.dumpProgress);
+      chunk.visible = cp.visible;
+      if (cp.visible) {
+        chunk.position.set(cp.dx, cp.dy, cp.dz);
+        chunk.rotation.set(cp.rotX, 0, cp.rotZ);
+      }
+    }
+  };
+
+  useLayoutEffect(() => {
+    // Start slightly into the cycle so static view shows the cart rolling on the rails
+    applyPose(elapsedRef.current + 2.5);
+  }, [hexId]);
+
+  useFrame((_, delta) => {
+    if (!animationsEnabled) return;
+    elapsedRef.current += Math.min(delta, 0.05);
+    applyPose(elapsedRef.current + 2.5);
+  });
+
+  return (
+    <group name="ore-minecart-effect">
+      <group ref={cartRef}>
+        <primitive object={cartModel} />
+        <group ref={loadRef} position={[0, 0.047, 0]}>
+          <mesh position={[-0.014, 0.004, -0.006]} geometry={ORE_CHUNK_GEOMETRY} material={oreMaterial} castShadow />
+          <mesh position={[0.014, 0.005, 0.005]} scale={0.9} geometry={ORE_CHUNK_GEOMETRY} material={oreMaterial} castShadow />
+          <mesh position={[0.0, 0.012, 0.0]} scale={0.82} geometry={ORE_CHUNK_GEOMETRY} material={oreMaterial} castShadow />
+        </group>
+      </group>
+      {/* Tumbling ore chunks arcing from the tipped cart into the wooden bunker */}
+      <group position={[MINE_DUMP_ORIGIN[0], MINE_DUMP_ORIGIN[1], MINE_DUMP_ORIGIN[2]]} rotation={[0, MINE_YAW_RAD, 0]}>
+        {[0, 1, 2].map((idx) => (
+          <mesh
+            key={idx}
+            ref={(el) => {
+              chunkRefs.current[idx] = el;
+            }}
+            visible={false}
+            scale={0.78}
+            geometry={ORE_CHUNK_GEOMETRY}
+            material={oreMaterial}
+            castShadow
+          />
+        ))}
+      </group>
+    </group>
+  );
+});
+
+const LEAF_COUNT = 6;
+
+const ForestLifeEffect = React.memo(function ForestLifeEffect({
+  hexId,
+  animationsEnabled,
+}: {
+  hexId: number;
+  animationsEnabled: boolean;
+}): React.JSX.Element {
+  const birdRefs = useRef<Array<THREE.Group | null>>([null, null]);
+  const leftWingRefs = useRef<Array<THREE.Mesh | null>>([null, null]);
+  const rightWingRefs = useRef<Array<THREE.Mesh | null>>([null, null]);
+  const leafRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const elapsedRef = useRef(0);
+
+  const birdMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#3B2F26',
+        roughness: 0.85,
+        metalness: 0,
+      }),
+    [],
+  );
+  const leafMaterials = useMemo(
+    () =>
+      Array.from({ length: LEAF_COUNT }, (_, i) => {
+        const colors = ['#7FB04F', '#C7A93B', '#5E9847', '#D9933B', '#6FA14B', '#B89B36'];
+        return new THREE.MeshStandardMaterial({
+          color: colors[i % colors.length],
+          roughness: 0.72,
+          metalness: 0,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false,
+        });
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    return () => {
+      birdMat.dispose();
+      for (const m of leafMaterials) m.dispose();
+    };
+  }, [birdMat, leafMaterials]);
+
+  const applyPose = (t: number) => {
+    for (let i = 0; i < 2; i++) {
+      const grp = birdRefs.current[i];
+      if (!grp) continue;
+      const pose = computeForestBirdPose(hexId, i as 0 | 1, t);
+      grp.position.set(pose.x, pose.y, pose.z);
+      grp.rotation.set(pose.bankRoll, pose.yaw, 0);
+      const lw = leftWingRefs.current[i];
+      const rw = rightWingRefs.current[i];
+      if (lw) lw.rotation.x = pose.wingFlapRad;
+      if (rw) rw.rotation.x = -pose.wingFlapRad;
+    }
+    for (let i = 0; i < LEAF_COUNT; i++) {
+      const mesh = leafRefs.current[i];
+      if (!mesh) continue;
+      const lp = computeForestLeafPose(hexId, i, t);
+      mesh.position.set(lp.x, lp.y, lp.z);
+      mesh.rotation.set(lp.rotX, lp.rotY, lp.rotZ);
+      mesh.scale.setScalar(lp.scale);
+      leafMaterials[i].opacity = lp.opacity;
+      mesh.visible = lp.opacity > 0.02;
+    }
+  };
+
+  useLayoutEffect(() => {
+    applyPose(elapsedRef.current);
+  }, [hexId]);
+
+  useFrame((_, delta) => {
+    if (!animationsEnabled) return;
+    elapsedRef.current += Math.min(delta, 0.05);
+    applyPose(elapsedRef.current);
+  });
+
+  return (
+    <group name="forest-life">
+      {[0, 1].map((idx) => (
+        <group
+          key={`bird-${idx}`}
+          ref={(el) => {
+            birdRefs.current[idx] = el;
+          }}
+        >
+          <mesh rotation={[0, 0, -Math.PI / 2]} geometry={BIRD_BODY_GEOMETRY} material={birdMat} />
+          <mesh
+            ref={(el) => {
+              leftWingRefs.current[idx] = el;
+            }}
+            position={[0, 0.002, 0.024]}
+            geometry={BIRD_WING_GEOMETRY}
+            material={birdMat}
+          />
+          <mesh
+            ref={(el) => {
+              rightWingRefs.current[idx] = el;
+            }}
+            position={[0, 0.002, -0.024]}
+            geometry={BIRD_WING_GEOMETRY}
+            material={birdMat}
+          />
+        </group>
+      ))}
+      {leafMaterials.map((mat, idx) => (
+        <mesh
+          key={`leaf-${idx}`}
+          ref={(el) => {
+            leafRefs.current[idx] = el;
+          }}
+          geometry={LEAF_GEOMETRY}
+          material={mat}
+          renderOrder={3}
+        />
+      ))}
+    </group>
+  );
+});
+
+const RIVER_FOAM_COUNT = 6;
+const RIVER_FLAKE_COUNT = 3;
+const GOLD_SPARKLE_COUNT = 6;
+
+const GoldRiverEffect = React.memo(function GoldRiverEffect({
+  hexId,
+  animationsEnabled,
+}: {
+  hexId: number;
+  animationsEnabled: boolean;
+}): React.JSX.Element {
+  const foamRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const flakeRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const sparkleRefs = useRef<Array<THREE.Mesh | null>>([]);
+  const elapsedRef = useRef(0);
+
+  const foamMaterials = useMemo(
+    () =>
+      Array.from(
+        { length: RIVER_FOAM_COUNT },
+        () =>
+          new THREE.MeshBasicMaterial({
+            color: '#F2FBFF',
+            transparent: true,
+            opacity: 0.72,
+            depthWrite: false,
+          }),
+      ),
+    [],
+  );
+  const flakeMaterials = useMemo(
+    () =>
+      Array.from(
+        { length: RIVER_FLAKE_COUNT },
+        () =>
+          new THREE.MeshStandardMaterial({
+            color: '#FFD74B',
+            emissive: '#F5B82E',
+            emissiveIntensity: 0.55,
+            metalness: 0.9,
+            roughness: 0.16,
+            transparent: true,
+            opacity: 0.9,
+          }),
+      ),
+    [],
+  );
+  const sparkleMaterials = useMemo(
+    () =>
+      Array.from(
+        { length: GOLD_SPARKLE_COUNT },
+        () =>
+          new THREE.MeshBasicMaterial({
+            color: '#FFF1A6',
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+          }),
+      ),
+    [],
+  );
+
+  useEffect(() => {
+    return () => {
+      for (const m of foamMaterials) m.dispose();
+      for (const m of flakeMaterials) m.dispose();
+      for (const m of sparkleMaterials) m.dispose();
+    };
+  }, [foamMaterials, flakeMaterials, sparkleMaterials]);
+
+  const applyPose = (t: number) => {
+    for (let i = 0; i < RIVER_FOAM_COUNT; i++) {
+      const mesh = foamRefs.current[i];
+      if (!mesh) continue;
+      const fp = computeGoldRiverFlowPose(hexId, i, RIVER_FOAM_COUNT, t, {
+        period: 4.8,
+        maxT: 1.0,
+        y: 0.181,
+      });
+      mesh.position.set(fp.x, fp.y, fp.z);
+      mesh.rotation.set(-Math.PI / 2, 0, fp.yaw);
+      mesh.scale.set(fp.scale, 1, 1);
+      foamMaterials[i].opacity = fp.opacity * 0.78;
+      mesh.visible = fp.opacity > 0.02;
+    }
+    for (let i = 0; i < RIVER_FLAKE_COUNT; i++) {
+      const mesh = flakeRefs.current[i];
+      if (!mesh) continue;
+      const fl = computeGoldRiverFlowPose(hexId, i, RIVER_FLAKE_COUNT, t, {
+        period: 6.2,
+        maxT: 0.86,
+        laneOffset: (i - 1) * 0.024,
+        y: 0.183,
+      });
+      mesh.position.set(fl.x, fl.y, fl.z);
+      mesh.rotation.set(0, t * 2.4 + i, 0);
+      mesh.scale.setScalar(fl.scale * 0.85);
+      flakeMaterials[i].opacity = fl.opacity;
+      mesh.visible = fl.opacity > 0.04;
+    }
+    for (let i = 0; i < GOLD_SPARKLE_COUNT; i++) {
+      const mesh = sparkleRefs.current[i];
+      if (!mesh) continue;
+      const sp = computeGoldSparklePose(hexId, i, t);
+      mesh.position.set(sp.x, sp.y, sp.z);
+      mesh.rotation.set(0, sp.rotY, Math.PI / 4);
+      mesh.scale.set(sp.scale, sp.scale * 1.4, sp.scale);
+      sparkleMaterials[i].opacity = sp.opacity;
+      mesh.visible = sp.opacity > 0.04;
+    }
+  };
+
+  useLayoutEffect(() => {
+    applyPose(elapsedRef.current);
+  }, [hexId]);
+
+  useFrame((_, delta) => {
+    if (!animationsEnabled) return;
+    elapsedRef.current += Math.min(delta, 0.05);
+    applyPose(elapsedRef.current);
+  });
+
+  return (
+    <group name="gold-river-life">
+      {foamMaterials.map((mat, idx) => (
+        <mesh
+          key={`foam-${idx}`}
+          ref={(el) => {
+            foamRefs.current[idx] = el;
+          }}
+          geometry={RIVER_FOAM_GEOMETRY}
+          material={mat}
+          renderOrder={3}
+        />
+      ))}
+      {flakeMaterials.map((mat, idx) => (
+        <mesh
+          key={`flake-${idx}`}
+          ref={(el) => {
+            flakeRefs.current[idx] = el;
+          }}
+          geometry={RIVER_FLAKE_GEOMETRY}
+          material={mat}
+          renderOrder={4}
+        />
+      ))}
+      {sparkleMaterials.map((mat, idx) => (
+        <mesh
+          key={`sparkle-${idx}`}
+          ref={(el) => {
+            sparkleRefs.current[idx] = el;
+          }}
+          geometry={GOLD_SPARKLE_GEOMETRY}
+          material={mat}
+          renderOrder={5}
+        />
+      ))}
+    </group>
+  );
+});
+
 const CoastalSeaFrameMesh = React.memo(function CoastalSeaFrameMesh({
   modelPath,
   timeUniform,
@@ -318,12 +811,13 @@ const HexTileMesh = React.memo(function HexTileMesh({
   revealDurationMs = 1350,
 }: HexTileMeshProps): React.JSX.Element {
   const { scene } = useGLTF(TERRAIN_MODEL_PATH[hex.terrain]);
-  const { model, rotorPivot } = useMemo(() => {
+  const { model, rotorPivot, glowMaterial } = useMemo(() => {
     const cloned = cloneModelWithMaterials(scene, {
       castShadow: hex.terrain !== 'sea',
       receiveShadow: true,
     });
     let pivot: THREE.Group | null = null;
+    let glowMat: { mat: THREE.MeshStandardMaterial; baseIntensity: number } | null = null;
 
     if (hex.terrain === 'grain') {
       const rotorParts: THREE.Object3D[] = [];
@@ -352,14 +846,55 @@ const HexTileMesh = React.memo(function HexTileMesh({
           node.visible = false;
         }
       });
+    } else if (hex.terrain === 'brick' || hex.terrain === 'ore' || hex.terrain === 'gold') {
+      const targetName =
+        hex.terrain === 'brick'
+          ? 'hills_kiln_ember'
+          : hex.terrain === 'ore'
+            ? 'mountains_lantern'
+            : 'gold_lantern';
+      cloned.traverse((node) => {
+        if (glowMat || !(node instanceof THREE.Mesh)) return;
+        const orig = node.material;
+        if (!(orig instanceof THREE.MeshStandardMaterial)) return;
+        if ((orig.name || '').toLowerCase() === targetName || (node.name || '').toLowerCase() === targetName) {
+          const mat = orig.clone();
+          node.material = mat;
+          glowMat = {
+            mat,
+            baseIntensity: mat.emissiveIntensity || 1.4,
+          };
+        }
+      });
     }
 
-    return { model: cloned, rotorPivot: pivot };
+    return {
+      model: cloned,
+      rotorPivot: pivot,
+      glowMaterial: glowMat as { mat: THREE.MeshStandardMaterial; baseIntensity: number } | null,
+    };
   }, [scene, hex.terrain]);
 
   useEffect(() => {
-    if (hex.terrain !== 'sea') return;
-    return enhanceSeaFrameModel(model, seaTimeUniform);
+    if (!glowMaterial) return;
+    return () => {
+      glowMaterial.mat.dispose();
+    };
+  }, [glowMaterial]);
+
+  useEffect(() => {
+    const cleanups: Array<() => void> = [];
+    if (hex.terrain === 'sea') {
+      cleanups.push(enhanceSeaFrameModel(model, seaTimeUniform));
+    } else if (hex.terrain === 'lumber') {
+      cleanups.push(enhanceForestWindModel(model, seaTimeUniform));
+    } else if (hex.terrain === 'gold') {
+      cleanups.push(enhanceForestWindModel(model, seaTimeUniform));
+      cleanups.push(enhanceGoldRiverModel(model, seaTimeUniform));
+    }
+    return () => {
+      for (const fn of cleanups) fn();
+    };
   }, [hex.terrain, model, seaTimeUniform]);
 
   const elapsedRef = useRef(0);
@@ -414,12 +949,18 @@ const HexTileMesh = React.memo(function HexTileMesh({
         revealAnimRef.current.active = false;
       }
     }
-    if (!animationsEnabled || !rotorPivot) return;
-    elapsedRef.current += dt;
-    rotorPivot.quaternion.setFromAxisAngle(
-      WINDMILL_AXIS_VEC,
-      computeWindmillAngle(hex.id, elapsedRef.current),
-    );
+    if (!animationsEnabled) return;
+    if (rotorPivot) {
+      elapsedRef.current += dt;
+      rotorPivot.quaternion.setFromAxisAngle(
+        WINDMILL_AXIS_VEC,
+        computeWindmillAngle(hex.id, elapsedRef.current),
+      );
+    } else if (glowMaterial) {
+      elapsedRef.current += dt;
+      glowMaterial.mat.emissiveIntensity =
+        glowMaterial.baseIntensity * computeEmberFlicker(hex.id, elapsedRef.current);
+    }
   });
 
   return (
@@ -428,6 +969,18 @@ const HexTileMesh = React.memo(function HexTileMesh({
         <primitive object={model} />
         {hex.terrain === 'wool' && (
           <PastureFlock hexId={hex.id} animationsEnabled={animationsEnabled} />
+        )}
+        {hex.terrain === 'brick' && (
+          <KilnSmokeEffect hexId={hex.id} animationsEnabled={animationsEnabled} />
+        )}
+        {hex.terrain === 'ore' && (
+          <OreMinecartEffect hexId={hex.id} animationsEnabled={animationsEnabled} />
+        )}
+        {hex.terrain === 'lumber' && (
+          <ForestLifeEffect hexId={hex.id} animationsEnabled={animationsEnabled} />
+        )}
+        {hex.terrain === 'gold' && (
+          <GoldRiverEffect hexId={hex.id} animationsEnabled={animationsEnabled} />
         )}
         {isHighlighted && (
           <mesh position={[0, TILE_HEIGHT + 0.008, 0]} rotation={[-Math.PI / 2, 0, Math.PI / 6]}>

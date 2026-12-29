@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { createInitialState } from '../../engine/rules.ts';
 import type { GameEvent } from '../../engine/types.ts';
 import { groupChronicleEvents, type ChronicleTurnBlock } from '../chronicleGrouping.ts';
+import { formatCompactAction } from '../EventFeedAndCostCard.tsx';
 
 function asTurn(block: ReturnType<typeof groupChronicleEvents>[number]): ChronicleTurnBlock {
   expect(block.kind).toBe('turn');
@@ -164,5 +166,56 @@ describe('groupChronicleEvents', () => {
     expect(turn.wonTotalVP).toBe(10);
     expect(turn.closed).toBe(true);
     expect(turn.entries).toHaveLength(4);
+  });
+});
+
+describe('formatCompactAction — CARDS_DISCARDED', () => {
+  it('displays exact discarded resources for both local player and opponent in ua and en, with fallback for empty bundle', () => {
+    const state = createInitialState({
+      mapPreset: 'classic',
+      seed: 7,
+      players: [
+        { name: 'Ivan', color: 'red', isHuman: true, difficulty: 'medium' },
+        { name: 'Sasha', color: 'blue', isHuman: false, difficulty: 'medium' },
+        { name: 'Olia', color: 'orange', isHuman: false, difficulty: 'medium' },
+      ],
+    });
+
+    const oppDiscard: GameEvent = {
+      type: 'CARDS_DISCARDED',
+      playerId: 1,
+      resources: { lumber: 2, brick: 1, wool: 0, grain: 0, ore: 1 },
+      count: 4,
+    };
+    const localDiscard: GameEvent = {
+      type: 'CARDS_DISCARDED',
+      playerId: 0,
+      resources: { lumber: 0, brick: 0, wool: 2, grain: 2, ore: 0 },
+      count: 4,
+    };
+    const emptyDiscard: GameEvent = {
+      type: 'CARDS_DISCARDED',
+      playerId: 1,
+      resources: { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 },
+      count: 4,
+    };
+
+    const uaOpp = formatCompactAction(oppDiscard, state, 'ua', 0, 'offline');
+    expect(uaOpp).toBe('Sasha: скинуто 2 Дерево, 1 Глина, 1 Руда');
+
+    const enOpp = formatCompactAction(oppDiscard, state, 'en', 0, 'offline');
+    expect(enOpp).toBe('Sasha discarded 2 Lumber, 1 Brick, 1 Ore');
+
+    const uaLocal = formatCompactAction(localDiscard, state, 'ua', 0, 'offline');
+    expect(uaLocal).toBe('Ви: скинуто 2 Вівця, 2 Пшениця');
+
+    const enLocal = formatCompactAction(localDiscard, state, 'en', 0, 'offline');
+    expect(enLocal).toBe('You discarded 2 Wool, 2 Grain');
+
+    const uaFallback = formatCompactAction(emptyDiscard, state, 'ua', 0, 'offline');
+    expect(uaFallback).toBe('Sasha скинув 4 карт');
+
+    const enFallback = formatCompactAction(emptyDiscard, state, 'en', 0, 'offline');
+    expect(enFallback).toBe('Sasha discarded 4');
   });
 });

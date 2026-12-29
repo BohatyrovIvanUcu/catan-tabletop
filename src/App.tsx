@@ -28,6 +28,7 @@ export function App(): React.JSX.Element {
   const localPlayerId = useGameStore((s) => s.localPlayerId);
   const interactionMode = useGameStore((s) => s.interactionMode);
   const tradeModalOpen = useGameStore((s) => s.tradeModalOpen);
+  const goldPickModalDelayed = useGameStore((s) => s.goldPickModalDelayed);
   const initApp = useGameStore((s) => s.initApp);
   const setInteractionMode = useGameStore((s) => s.setInteractionMode);
   const setTradeModalOpen = useGameStore((s) => s.setTradeModalOpen);
@@ -37,6 +38,7 @@ export function App(): React.JSX.Element {
   >(null);
   const [pauseMenuOpen, setPauseMenuOpen] = useState(false);
   const [discardCollapsed, setDiscardCollapsed] = useState(false);
+  const [goldPickCollapsed, setGoldPickCollapsed] = useState(false);
   const [victoryCollapsed, setVictoryCollapsed] = useState(false);
   const [victoryRevealPending, setVictoryRevealPending] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -49,6 +51,11 @@ export function App(): React.JSX.Element {
     gameState &&
       gameState.phase === 'DISCARD' &&
       gameState.pendingDiscardPlayerIds.includes(localPlayerId),
+  );
+  const humanPendingGoldPick = Boolean(
+    gameState &&
+      gameState.phase === 'GOLD_PICK' &&
+      (gameState.pendingGoldPicks?.[localPlayerId] ?? 0) > 0,
   );
   const isGameOver = gameState?.phase === 'GAME_OVER';
 
@@ -103,6 +110,7 @@ export function App(): React.JSX.Element {
       setActiveDevModal(null);
       setPauseMenuOpen(false);
       setDiscardCollapsed(false);
+      setGoldPickCollapsed(false);
       setVictoryCollapsed(false);
       setVictoryRevealPending(false);
     }
@@ -115,11 +123,18 @@ export function App(): React.JSX.Element {
   }, [humanPendingDiscard]);
 
   useEffect(() => {
+    if (!humanPendingGoldPick) {
+      setGoldPickCollapsed(false);
+    }
+  }, [humanPendingGoldPick]);
+
+  useEffect(() => {
     if (screen === 'playing' && isGameOver) {
       setActiveDevModal(null);
       setPauseMenuOpen(false);
       setTradeModalOpen(false);
       setDiscardCollapsed(false);
+      setGoldPickCollapsed(false);
       setVictoryCollapsed(false);
       setVictoryRevealPending(true);
       const timer = window.setTimeout(() => {
@@ -158,6 +173,11 @@ export function App(): React.JSX.Element {
         return;
       }
 
+      if (humanPendingGoldPick && !goldPickModalDelayed && !goldPickCollapsed) {
+        setGoldPickCollapsed(true);
+        return;
+      }
+
       if (humanPendingDiscard && !discardCollapsed) {
         setDiscardCollapsed(true);
         return;
@@ -192,6 +212,9 @@ export function App(): React.JSX.Element {
     rulesOpen,
     activeDevModal,
     tradeModalOpen,
+    humanPendingGoldPick,
+    goldPickModalDelayed,
+    goldPickCollapsed,
     humanPendingDiscard,
     discardCollapsed,
     isGameOver,
@@ -252,6 +275,8 @@ export function App(): React.JSX.Element {
             onClosePauseMenu={() => setPauseMenuOpen(false)}
             discardCollapsed={discardCollapsed}
             onSetDiscardCollapsed={setDiscardCollapsed}
+            goldPickCollapsed={goldPickCollapsed}
+            onSetGoldPickCollapsed={setGoldPickCollapsed}
             victoryCollapsed={victoryCollapsed}
             onSetVictoryCollapsed={setVictoryCollapsed}
             victoryRevealPending={victoryRevealPending}

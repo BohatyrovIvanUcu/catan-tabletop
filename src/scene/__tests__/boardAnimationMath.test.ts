@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   WINDMILL_AXIS_GLTF,
+  computeEmberFlicker,
   computeFogRevealMotion,
+  computeForestBirdPose,
+  computeForestLeafPose,
+  computeGoldRiverFlowPose,
+  computeGoldSparklePose,
   computeHarborBoatMotion,
+  computeKilnSmokePuff,
+  computeMineDumpChunkPose,
+  computeMinecartPose,
   computeSheepPose,
   computeWindmillAngle,
   computeWonderIdleMotion,
@@ -168,6 +176,76 @@ describe('boardAnimationMath', () => {
         expect(m.beaconGlow).toBeGreaterThanOrEqual(0.6);
         expect(m.beaconGlow).toBeLessThanOrEqual(1.01);
       }
+    }
+  });
+
+  it('animates kiln smoke puffs and ember flicker cleanly above the brick kiln chimney', () => {
+    for (let i = 0; i < 6; i++) {
+      const p0 = computeKilnSmokePuff(2, i, 0);
+      const p1 = computeKilnSmokePuff(2, i, 1.8);
+      expect(p0.y).toBeGreaterThanOrEqual(0.505);
+      expect(p0.y).toBeLessThanOrEqual(0.86);
+      expect(p0.scale).toBeGreaterThanOrEqual(0.018);
+      expect(p0.scale).toBeLessThanOrEqual(0.056);
+      expect(p0.opacity).toBeGreaterThanOrEqual(0);
+      expect(p0.opacity).toBeLessThanOrEqual(0.63);
+      expect(Number.isFinite(p1.x) && Number.isFinite(p1.z)).toBe(true);
+    }
+    for (let step = 0; step < 30; step++) {
+      const f = computeEmberFlicker(1, step * 0.25);
+      expect(f).toBeGreaterThanOrEqual(0.84);
+      expect(f).toBeLessThanOrEqual(1.26);
+    }
+  });
+
+  it('runs the minecart through emerge, tip-unload, and downhill return inside clearance ring', () => {
+    let sawHidden = false;
+    let sawLoadedRoll = false;
+    let sawTipping = false;
+    let sawEmptyReturn = false;
+    let sawDumpChunk = false;
+
+    for (let step = 0; step < 240; step++) {
+      const pose = computeMinecartPose(0, (step / 240) * 9.6);
+      const r = Math.hypot(pose.x, pose.z);
+      expect(r).toBeGreaterThanOrEqual(0.32);
+      expect(r).toBeLessThanOrEqual(0.74);
+
+      if (!pose.visible) sawHidden = true;
+      if (pose.visible && pose.loadScale > 0.9 && pose.pitch === 0) sawLoadedRoll = true;
+      if (pose.visible && pose.pitch < -0.3) sawTipping = true;
+      if (pose.visible && pose.loadScale === 0 && pose.pitch > 0.05) sawEmptyReturn = true;
+      if (computeMineDumpChunkPose(0, pose.dumpProgress).visible) sawDumpChunk = true;
+    }
+
+    expect(sawHidden).toBe(true);
+    expect(sawLoadedRoll).toBe(true);
+    expect(sawTipping).toBe(true);
+    expect(sawEmptyReturn).toBe(true);
+    expect(sawDumpChunk).toBe(true);
+  });
+
+  it('keeps forest birds and leaves bounded and animates gold river flow and sparkles', () => {
+    for (let step = 0; step < 60; step++) {
+      const t = step * 0.25;
+      const b0 = computeForestBirdPose(1, 0, t);
+      const b1 = computeForestBirdPose(1, 1, t);
+      expect(b0.y).toBeGreaterThan(0.54);
+      expect(Math.hypot(b0.x, b0.z)).toBeLessThan(0.72);
+      expect(Math.hypot(b1.x, b1.z)).toBeLessThan(0.72);
+
+      const leaf = computeForestLeafPose(1, step % 6, t);
+      expect(leaf.y).toBeGreaterThanOrEqual(0.17);
+      expect(leaf.y).toBeLessThanOrEqual(0.51);
+      expect(Math.hypot(leaf.x, leaf.z)).toBeLessThan(0.72);
+
+      const flow = computeGoldRiverFlowPose(3, step % 6, 6, t);
+      expect(Math.hypot(flow.x, flow.z)).toBeGreaterThan(0.3);
+      expect(Math.hypot(flow.x, flow.z)).toBeLessThan(0.72);
+
+      const sp = computeGoldSparklePose(3, step % 6, t);
+      expect(sp.opacity).toBeGreaterThanOrEqual(0);
+      expect(sp.opacity).toBeLessThanOrEqual(1);
     }
   });
 });

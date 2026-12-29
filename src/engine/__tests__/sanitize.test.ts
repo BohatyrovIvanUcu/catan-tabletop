@@ -34,6 +34,12 @@ function makeTestState(): GameState {
     { type: 'CARD_STOLEN', thiefId: 0, victimId: 1, resource: 'lumber' },
     { type: 'DEV_CARD_BOUGHT', playerId: 1, cardType: 'victory_point' },
     { type: 'DEV_CARD_BOUGHT', playerId: 0, cardType: 'knight' },
+    {
+      type: 'CARDS_DISCARDED',
+      playerId: 1,
+      resources: { lumber: 1, brick: 2, wool: 0, grain: 0, ore: 1 },
+      count: 4,
+    },
   );
   return state;
 }
@@ -80,6 +86,9 @@ describe('sanitizeGameStateForViewer', () => {
     const boughtSelf = view.eventHistory.find(
       (e) => e.type === 'DEV_CARD_BOUGHT' && e.playerId === 0,
     );
+    const discardedOther = view.eventHistory.find(
+      (e) => e.type === 'CARDS_DISCARDED' && e.playerId === 1,
+    );
     expect(
       stolenOther && 'resource' in stolenOther ? stolenOther.resource : undefined,
     ).toBeUndefined();
@@ -92,6 +101,11 @@ describe('sanitizeGameStateForViewer', () => {
     expect(
       boughtSelf && 'cardType' in boughtSelf ? boughtSelf.cardType : undefined,
     ).toBe('knight');
+    expect(
+      discardedOther && discardedOther.type === 'CARDS_DISCARDED'
+        ? discardedOther.resources
+        : undefined,
+    ).toEqual({ lumber: 1, brick: 2, wool: 0, grain: 0, ore: 1 });
   });
 
   it('preserves BUY_DEV_CARD legality and robber steal victims on sanitized state', () => {

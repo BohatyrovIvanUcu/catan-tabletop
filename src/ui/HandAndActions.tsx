@@ -307,6 +307,7 @@ export function HandAndActions({
         : null;
   const roadLimitReached = human.remainingPieces.road <= 0;
   const shipRemaining = human.remainingPieces.ship ?? SEAFARERS_PIECE_LIMITS.ship;
+  const shipsPlaced = Math.max(0, SEAFARERS_PIECE_LIMITS.ship - shipRemaining);
   const shipLimitReached = isSeafarers && shipRemaining <= 0;
   const settlementLimitReached = human.remainingPieces.settlement <= 0;
   const cityLimitReached = human.remainingPieces.city <= 0;
@@ -559,10 +560,10 @@ export function HandAndActions({
             {isSeafarers && (
               <span
                 className="inline-flex items-center gap-0.5"
-                title={t('stock.shipsLeft', { count: shipRemaining })}
+                title={t('stock.shipsLeft', { count: shipsPlaced })}
               >
                 <Sailboat className="h-3 w-3 text-player-blue" />
-                {shipRemaining}
+                {shipsPlaced}
               </span>
             )}
           </div>

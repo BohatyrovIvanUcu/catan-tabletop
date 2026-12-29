@@ -1,23 +1,40 @@
-# Pointy-top fog/mist hex for Scenario 3 (Oceania)
+# Pointy-top fog/mist hex for Scenario 3 (Oceania) & Fog islands
+# Continuous beveled cloud cushion covers the full hex perimeter & corners above
+# adjacent coastal beaches (0.115), foam (0.096), and coastal rocks (0.173).
 fog_base = cyl(0.988, 0.088, segs=6, z0=0) | rot(0, 0, 30)
   | mat("fog_base_water", color=(0.55, 0.67, 0.78), metallic=0.02, roughness=0.58)
 
+_clip = cyl(1.002, 0.52, segs=6, z0=0.072) | rot(0, 0, 30)
+
+_cushion = cyl(1.002, 0.138, segs=6, z0=0.078)
+  | rot(0, 0, 30)
+  | bevel(top_rim, 0.030, segs=2)
+
 _clouds = [
-  icosphere(0.32, subdiv=1) | scale(1.4, 1.15, 0.38) | move(-0.32, 0.28, 0.12),
-  icosphere(0.34, subdiv=1) | scale(1.3, 1.2, 0.42) | move(0.30, 0.22, 0.13),
-  icosphere(0.30, subdiv=1) | scale(1.25, 1.25, 0.36) | move(-0.08, -0.34, 0.12),
-  icosphere(0.28, subdiv=1) | scale(1.3, 1.1, 0.35) | move(0.34, -0.26, 0.11),
-  icosphere(0.27, subdiv=1) | scale(1.15, 1.2, 0.34) | move(-0.42, -0.18, 0.11),
-  icosphere(0.25, subdiv=1) | scale(1.4, 1.35, 0.28) | move(0.02, 0.02, 0.11),
+  _cushion,
+  # Center dome billows
+  icosphere(0.36, subdiv=1) | scale(1.40, 1.35, 0.34) | move(0.00, 0.02, 0.16),
+  # 6 lush corner/edge billows spanning the full hex perimeter
+  icosphere(0.34, subdiv=1) | scale(1.38, 1.18, 0.34) | move(-0.42, 0.38, 0.155),
+  icosphere(0.34, subdiv=1) | scale(1.35, 1.20, 0.36) | move(0.42, 0.36, 0.16),
+  icosphere(0.32, subdiv=1) | scale(1.35, 1.16, 0.33) | move(0.00, 0.62, 0.15),
+  icosphere(0.34, subdiv=1) | scale(1.36, 1.18, 0.34) | move(-0.48, -0.30, 0.15),
+  icosphere(0.34, subdiv=1) | scale(1.34, 1.18, 0.35) | move(0.46, -0.32, 0.155),
+  icosphere(0.32, subdiv=1) | scale(1.34, 1.15, 0.32) | move(0.00, -0.60, 0.145),
+  # Side flanks so no flat seam ever shows near adjacent hex edges
+  icosphere(0.28, subdiv=1) | scale(1.18, 1.32, 0.30) | move(-0.62, 0.04, 0.14),
+  icosphere(0.28, subdiv=1) | scale(1.18, 1.32, 0.30) | move(0.62, 0.02, 0.14),
 ]
-_clip = cyl(0.96, 0.60, segs=6, z0=0.04) | rot(0, 0, 30)
 fog_mist = union(_clouds) | intersect(_clip)
   | mat("fog_mist", color=(0.86, 0.90, 0.94), metallic=0.0, roughness=0.88)
 
 _crests = [
-  icosphere(0.20, subdiv=1) | scale(1.2, 1.0, 0.34) | move(-0.24, 0.20, 0.19),
-  icosphere(0.21, subdiv=1) | scale(1.1, 1.15, 0.36) | move(0.22, 0.14, 0.20),
-  icosphere(0.18, subdiv=1) | scale(1.25, 1.0, 0.30) | move(0.04, -0.26, 0.18),
+  icosphere(0.22, subdiv=1) | scale(1.25, 1.05, 0.34) | move(-0.30, 0.24, 0.235),
+  icosphere(0.23, subdiv=1) | scale(1.18, 1.18, 0.36) | move(0.26, 0.20, 0.245),
+  icosphere(0.20, subdiv=1) | scale(1.25, 1.05, 0.32) | move(0.02, -0.32, 0.23),
+  icosphere(0.19, subdiv=1) | scale(1.22, 1.10, 0.30) | move(-0.36, -0.22, 0.22),
+  icosphere(0.19, subdiv=1) | scale(1.16, 1.12, 0.30) | move(0.36, -0.20, 0.22),
+  icosphere(0.21, subdiv=1) | scale(1.22, 1.18, 0.30) | move(0.00, 0.44, 0.225),
 ]
 fog_cloud_top = union(_crests) | intersect(_clip)
   | mat("fog_cloud_top", color=(0.95, 0.97, 0.99), metallic=0.0, roughness=0.92)
