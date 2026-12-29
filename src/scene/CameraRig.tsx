@@ -133,7 +133,10 @@ const MENU_TARGET = new THREE.Vector3(0, 0.25, 0);
 
 export function CameraRig(): React.JSX.Element {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
+  const isCompactLandscape = size.height <= 600 && size.width > size.height;
+  const distanceMultiplier = isCompactLandscape ? 1.1 : 1.0;
+  const maxDistanceMultiplier = isCompactLandscape ? 1.15 : 1.0;
 
   const screen = useGameStore((s) => s.screen);
   const cameraPreset = useGameStore((s) => s.cameraPreset);
@@ -174,7 +177,7 @@ export function CameraRig(): React.JSX.Element {
                 ? PRESET_TARGETS_5_6
                 : PRESET_TARGETS_BASE;
   const maxDistance =
-    sizeKey === 'sf63'
+    (sizeKey === 'sf63'
       ? MAX_DISTANCE_SF63
       : sizeKey === 'sf56'
         ? MAX_DISTANCE_SF56
@@ -186,7 +189,7 @@ export function CameraRig(): React.JSX.Element {
               ? MAX_DISTANCE_SF35
               : sizeKey === '5_6'
                 ? MAX_DISTANCE_5_6
-                : MAX_DISTANCE_BASE;
+                : MAX_DISTANCE_BASE) * maxDistanceMultiplier;
   const panClampX =
     sizeKey === 'sf63'
       ? PAN_CLAMP_X_SF63
@@ -257,15 +260,26 @@ export function CameraRig(): React.JSX.Element {
   const menuAngleRef = useRef(0.25);
 
   useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    controls.touches.ONE = THREE.TOUCH.PAN;
+    controls.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
+  }, []);
+
+  useEffect(() => {
     if (screen === 'menu') {
       transitionRef.current.active = false;
       return;
     }
     const preset = presetTargets[cameraPreset];
-    transitionRef.current.desiredPos.copy(preset.position);
     transitionRef.current.desiredTarget.copy(preset.target);
+    transitionRef.current.desiredPos
+      .copy(preset.position)
+      .sub(preset.target)
+      .multiplyScalar(distanceMultiplier)
+      .add(preset.target);
     transitionRef.current.active = true;
-  }, [cameraPreset, cameraResetTick, screen, sizeKey, presetTargets]);
+  }, [cameraPreset, cameraResetTick, screen, sizeKey, presetTargets, distanceMultiplier]);
 
   useFrame((_, delta) => {
     const controls = controlsRef.current;
@@ -330,6 +344,10 @@ export function CameraRig(): React.JSX.Element {
         LEFT: THREE.MOUSE.ROTATE,
         MIDDLE: THREE.MOUSE.PAN,
         RIGHT: THREE.MOUSE.PAN,
+      }}
+      touches={{
+        ONE: THREE.TOUCH.PAN,
+        TWO: THREE.TOUCH.DOLLY_ROTATE,
       }}
       minPolarAngle={MIN_POLAR_ANGLE}
       maxPolarAngle={MAX_POLAR_ANGLE}

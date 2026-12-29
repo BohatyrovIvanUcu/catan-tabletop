@@ -195,4 +195,32 @@ describe('Cozy Artisan offline typography & CSS design tokens', () => {
       }
     }
   });
+
+  it('configures mobile landscape viewport, safe-area variables, and standalone PWA manifest', () => {
+    const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    expect(html).toContain('viewport-fit=cover');
+    expect(html).toContain('rel="manifest" href="/manifest.webmanifest"');
+
+    const manifestRaw = fs.readFileSync(
+      path.join(ROOT, 'public/manifest.webmanifest'),
+      'utf8',
+    );
+    const manifest = JSON.parse(manifestRaw) as {
+      display: string;
+      orientation: string;
+      icons: Array<{ src: string; sizes: string }>;
+    };
+    expect(manifest.display).toBe('standalone');
+    expect(manifest.orientation).toBe('landscape');
+    expect(manifest.icons.length).toBeGreaterThanOrEqual(2);
+    for (const icon of manifest.icons) {
+      const iconPath = path.join(ROOT, 'public', icon.src.replace(/^\//, ''));
+      expect(fs.existsSync(iconPath), `Missing PWA icon ${icon.src}`).toBe(true);
+    }
+
+    const css = fs.readFileSync(path.join(ROOT, 'src/index.css'), 'utf8');
+    expect(css).toContain('--safe-top: env(safe-area-inset-top, 0px)');
+    expect(css).toContain('--safe-bottom: env(safe-area-inset-bottom, 0px)');
+    expect(css).toContain('touch-action: manipulation');
+  });
 });

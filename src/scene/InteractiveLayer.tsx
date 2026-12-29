@@ -8,6 +8,7 @@ import { getLegalActions } from '../engine/rules.ts';
 import type { GameAction, PlayerColor, ResourceType } from '../engine/types.ts';
 import { useGameStore } from '../store/gameStore.ts';
 import { ResourceBadgeIcon } from '../ui/ResourceCardArt.tsx';
+import { useViewportProfile } from '../ui/useMobileLandscape.ts';
 import { BUILDING_BASE_SCALE, ROAD_BASE_SCALE, SHIP_BASE_SCALE } from './BoardScene.tsx';
 import {
   PLAYER_COLOR_HEX,
@@ -79,6 +80,7 @@ export function InteractiveLayer(): React.JSX.Element | null {
 
   const [hovered, setHovered] = useState<HoverTarget>(null);
   const pulseGroupRef = useRef<THREE.Group | null>(null);
+  const { isCoarsePointer } = useViewportProfile();
 
   const { scene: settlementScene } = useGLTF('/models/settlement.glb');
   const { scene: cityScene } = useGLTF('/models/city.glb');
@@ -274,6 +276,7 @@ export function InteractiveLayer(): React.JSX.Element | null {
 
   const handleSelect = (e: ThreeEvent<MouseEvent>, action: GameAction) => {
     e.stopPropagation();
+    if (e.delta > 8) return;
     setHovered(null);
     dispatchHumanAction(action);
   };
@@ -299,8 +302,9 @@ export function InteractiveLayer(): React.JSX.Element | null {
             <group key={`v-spot-${vertexId}`} position={[vertex.x, TILE_HEIGHT, vertex.z]}>
               {/* Invisible comfortable hit volume */}
               <mesh
-                position={[0, isHarborSpot ? 0.20 : 0.08, 0]}
+                position={[0, isHarborSpot ? 0.20 : isCoarsePointer ? 0.14 : 0.08, 0]}
                 onPointerOver={(e) => {
+                  if (e.pointerType === 'touch') return;
                   e.stopPropagation();
                   setHovered({ kind: 'vertex', id: vertexId });
                 }}
@@ -313,7 +317,13 @@ export function InteractiveLayer(): React.JSX.Element | null {
                 onClick={(e) => handleSelect(e, action)}
               >
                 <cylinderGeometry
-                  args={isHarborSpot ? [0.30, 0.30, 0.42, 16] : [0.21, 0.21, 0.18, 16]}
+                  args={
+                    isHarborSpot
+                      ? [0.30, 0.30, 0.42, 16]
+                      : isCoarsePointer
+                        ? [0.30, 0.30, 0.28, 16]
+                        : [0.21, 0.21, 0.18, 16]
+                  }
                 />
                 <meshBasicMaterial transparent opacity={0} depthWrite={false} />
               </mesh>
@@ -408,8 +418,9 @@ export function InteractiveLayer(): React.JSX.Element | null {
             >
               {/* Invisible comfortable hit box */}
               <mesh
-                position={[0, 0.07, 0]}
+                position={[0, isCoarsePointer ? 0.11 : 0.07, 0]}
                 onPointerOver={(e) => {
+                  if (e.pointerType === 'touch') return;
                   e.stopPropagation();
                   setHovered({ kind: 'edge', id: edgeId });
                 }}
@@ -421,7 +432,9 @@ export function InteractiveLayer(): React.JSX.Element | null {
                 }}
                 onClick={(e) => handleSelect(e, action)}
               >
-                <boxGeometry args={[0.70, 0.20, 0.30]} />
+                <boxGeometry
+                  args={isCoarsePointer ? [0.76, 0.26, 0.42] : [0.70, 0.20, 0.30]}
+                />
                 <meshBasicMaterial transparent opacity={0} depthWrite={false} />
               </mesh>
 
@@ -497,8 +510,9 @@ export function InteractiveLayer(): React.JSX.Element | null {
               rotation={[0, -edge.angleRad, 0]}
             >
               <mesh
-                position={[0, 0.1, 0]}
+                position={[0, isCoarsePointer ? 0.13 : 0.1, 0]}
                 onPointerOver={(e) => {
+                  if (e.pointerType === 'touch') return;
                   e.stopPropagation();
                   setHovered({ kind: 'edge', id: edgeId });
                 }}
@@ -510,7 +524,9 @@ export function InteractiveLayer(): React.JSX.Element | null {
                 }}
                 onClick={(e) => handleSelect(e, action)}
               >
-                <boxGeometry args={[0.72, 0.24, 0.34]} />
+                <boxGeometry
+                  args={isCoarsePointer ? [0.78, 0.30, 0.46] : [0.72, 0.24, 0.34]}
+                />
                 <meshBasicMaterial transparent opacity={0} depthWrite={false} />
               </mesh>
               <mesh name="spot-road-pad" position={[0, 0.022, 0]}>
@@ -544,8 +560,9 @@ export function InteractiveLayer(): React.JSX.Element | null {
               rotation={[0, -edge.angleRad, 0]}
             >
               <mesh
-                position={[0, 0.16, 0]}
+                position={[0, isCoarsePointer ? 0.18 : 0.16, 0]}
                 onPointerOver={(e) => {
+                  if (e.pointerType === 'touch') return;
                   e.stopPropagation();
                   setHovered({ kind: 'edge', id: edgeId });
                 }}
@@ -557,11 +574,14 @@ export function InteractiveLayer(): React.JSX.Element | null {
                 }}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (e.delta > 8) return;
                   setHovered(null);
                   selectMoveShipSource(edgeId);
                 }}
               >
-                <boxGeometry args={[0.74, 0.34, 0.36]} />
+                <boxGeometry
+                  args={isCoarsePointer ? [0.80, 0.38, 0.48] : [0.74, 0.34, 0.36]}
+                />
                 <meshBasicMaterial transparent opacity={0} depthWrite={false} />
               </mesh>
               <mesh name="spot-marker" position={[0, 0.018, 0]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -592,6 +612,7 @@ export function InteractiveLayer(): React.JSX.Element | null {
               <mesh
                 position={[0, TILE_HEIGHT + 0.09, 0]}
                 onPointerOver={(e) => {
+                  if (e.pointerType === 'touch') return;
                   e.stopPropagation();
                   setHovered({ kind: 'hex', id: hexId });
                 }}
@@ -646,6 +667,7 @@ export function InteractiveLayer(): React.JSX.Element | null {
               <mesh
                 position={[0, 0.08, 0]}
                 onPointerOver={(e) => {
+                  if (e.pointerType === 'touch') return;
                   e.stopPropagation();
                   setHovered({ kind: 'hex', id: hexId });
                 }}
@@ -696,6 +718,7 @@ export function InteractiveLayer(): React.JSX.Element | null {
               <mesh
                 position={[0, 0.08, 0]}
                 onPointerOver={(e) => {
+                  if (e.pointerType === 'touch') return;
                   e.stopPropagation();
                   setHovered({ kind: 'hex', id: -1 });
                 }}

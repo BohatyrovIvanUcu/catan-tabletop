@@ -49,6 +49,7 @@ import {
   ResourceBadgeIcon,
   ResourceCardFace,
 } from './ResourceCardArt.tsx';
+import { useViewportProfile } from './useMobileLandscape.ts';
 import type { ResourceBundle } from '../engine/types.ts';
 
 export interface ResourceCardMeta {
@@ -217,6 +218,7 @@ export function HandAndActions({
 
   const [selectedDevCard, setSelectedDevCard] = useState<DevCardType | null>(null);
   const [buildMenuOpen, setBuildMenuOpen] = useState(false);
+  const { isPhoneLandscape } = useViewportProfile();
 
   const human = gameState?.players[localPlayerId] ?? null;
   const activePlayer = gameState
@@ -372,12 +374,31 @@ export function HandAndActions({
             : t('action.buildMenu');
 
   return (
-    <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-20 grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-2 p-3 sm:gap-3 sm:p-4">
+    <footer
+      className={`pointer-events-none fixed inset-x-0 bottom-0 z-20 grid grid-cols-[auto_minmax(0,1fr)_auto] items-end ${
+        isPhoneLandscape ? 'gap-1.5' : 'gap-2 p-3 sm:gap-3 sm:p-4'
+      }`}
+      style={
+        isPhoneLandscape
+          ? {
+              paddingBottom: 'max(0.35rem, var(--safe-bottom))',
+              paddingLeft: 'max(0.5rem, var(--safe-left))',
+              paddingRight: 'max(0.5rem, var(--safe-right))',
+            }
+          : undefined
+      }
+    >
       {/* Bottom-Left: Human Profile (Compact Cozy Artisan Double-Framed Card) */}
       <ArtisanPanel
         activeRing={isHumanTurn}
-        outerClassName="hud-layer pointer-events-auto justify-self-start w-fit min-w-[12.2rem] max-w-[17.5rem]"
-        innerClassName="relative flex flex-col gap-1.5 overflow-hidden py-2 pl-3 pr-2.5"
+        outerClassName={`hud-layer pointer-events-auto justify-self-start w-fit ${
+          isPhoneLandscape
+            ? 'min-w-[10.5rem] max-w-[16.5rem]'
+            : 'min-w-[12.2rem] max-w-[17.5rem]'
+        }`}
+        innerClassName={`relative flex flex-col overflow-hidden ${
+          isPhoneLandscape ? 'gap-0.5 py-1 pl-2 pr-1.5' : 'gap-1.5 py-2 pl-3 pr-2.5'
+        }`}
       >
         {/* Crisp left player house color accent bar */}
         <span
@@ -393,17 +414,21 @@ export function HandAndActions({
           <div className="flex min-w-0 items-center gap-1.5">
             <HeraldicShield
               color={human.color}
-              className="h-[1.35rem] w-[1.15rem]"
+              className={isPhoneLandscape ? 'h-[1.1rem] w-[0.95rem]' : 'h-[1.35rem] w-[1.15rem]'}
             />
             {localPairedMarker !== null && (
               <PairedMarkerBadge
                 marker={localPairedMarker}
                 active={isHumanTurn}
-                size="md"
+                size={isPhoneLandscape ? 'sm' : 'md'}
                 title={t(localPairedMarker === 1 ? 'paired.marker1' : 'paired.marker2')}
               />
             )}
-            <span className="truncate font-headline text-[0.944rem] font-bold leading-tight text-ink">
+            <span
+              className={`truncate font-headline font-bold leading-tight text-ink ${
+                isPhoneLandscape ? 'text-[0.82rem]' : 'text-[0.944rem]'
+              }`}
+            >
               {getPlayerDisplayName(human, locale, localPlayerId, gameMode)}
             </span>
           </div>
@@ -442,22 +467,30 @@ export function HandAndActions({
         </div>
 
         {/* Row 2: 2-Column Compact Body (Left: Knights/Road + Harbors, Right: 2x2 Piece Stock) */}
-        <div className="flex items-stretch justify-between gap-2 font-mono text-[0.611rem] font-bold tabular-nums">
-          <div className="flex min-w-0 flex-col justify-between gap-1">
+        <div
+          className={`flex items-stretch justify-between font-mono text-[0.611rem] font-bold tabular-nums ${
+            isPhoneLandscape ? 'gap-1.5' : 'gap-2'
+          }`}
+        >
+          <div className="flex min-w-0 shrink-0 flex-col justify-between gap-1">
             <div className="flex items-center gap-1">
               <span
-                className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 ${
+                className={`inline-flex items-center gap-1 rounded-sm border py-0.5 ${
+                  isPhoneLandscape ? 'px-1' : 'px-1.5'
+                } ${
                   handCount > 7
                     ? 'border-crimson/65 bg-crimson/15 text-crimson'
                     : 'border-gold/50 bg-vellum-deep/80 text-ink'
                 }`}
                 title={t('hud.cardsCount', { count: handCount })}
               >
-                <Layers className="h-3 w-3" />
+                <Layers className="h-3 w-3 shrink-0" />
                 {handCount}
               </span>
               <span
-                className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 ${
+                className={`inline-flex items-center gap-1 rounded-sm border py-0.5 ${
+                  isPhoneLandscape ? 'px-1' : 'px-1.5'
+                } ${
                   hasLargestArmy
                     ? 'border-gold bg-gold/30 text-gold-ink'
                     : 'border-gold/50 bg-vellum-deep/80 text-ink'
@@ -468,12 +501,14 @@ export function HandAndActions({
                     : t('hud.knightsCount', { count: human.playedKnights })
                 }
               >
-                <Shield className="h-3 w-3 text-crimson" />
+                <Shield className="h-3 w-3 shrink-0 text-crimson" />
                 {human.playedKnights}
                 {hasLargestArmy && <span className="text-[0.5rem] font-extrabold">+2</span>}
               </span>
               <span
-                className={`inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 ${
+                className={`inline-flex items-center gap-1 rounded-sm border py-0.5 ${
+                  isPhoneLandscape ? 'px-1' : 'px-1.5'
+                } ${
                   hasLongestRoad
                     ? 'border-gold bg-gold/30 text-gold-ink'
                     : 'border-gold/50 bg-vellum-deep/80 text-ink'
@@ -484,7 +519,7 @@ export function HandAndActions({
                     : t('hud.roadLength', { count: roadLen })
                 }
               >
-                <Route className="h-3 w-3 text-gold" />
+                <Route className="h-3 w-3 shrink-0 text-gold" />
                 {roadLen}
                 {hasLongestRoad && <span className="text-[0.5rem] font-extrabold">+2</span>}
               </span>
@@ -533,7 +568,11 @@ export function HandAndActions({
             )}
           </div>
 
-          <div className="grid shrink-0 grid-cols-2 items-center gap-x-2 gap-y-0.5 rounded-sm border border-gold/45 bg-vellum-deep/70 px-2 py-1 font-semibold text-ink-soft">
+          <div
+            className={`grid shrink-0 grid-cols-2 items-center gap-y-0.5 rounded-sm border border-gold/45 bg-vellum-deep/70 font-semibold text-ink-soft ${
+              isPhoneLandscape ? 'gap-x-1.5 px-1.5 py-0.5' : 'gap-x-2 px-2 py-1'
+            }`}
+          >
             <span
               className="inline-flex items-center gap-0.5"
               title={t('stock.settlementsLeft', {
@@ -587,10 +626,18 @@ export function HandAndActions({
         }
 
         const totalCardsShown = ownedResources.length + ownedDevGroups.length;
-        const fanOverlapClass =
-          totalCardsShown >= 7
+        const fanOverlapClass = isPhoneLandscape
+          ? totalCardsShown >= 7
+            ? '-space-x-2.5'
+            : '-space-x-1.5'
+          : totalCardsShown >= 7
             ? '-space-x-3 sm:-space-x-2'
             : '-space-x-2 sm:-space-x-1';
+        const cardSizeClass = isPhoneLandscape
+          ? totalCardsShown >= 7
+            ? 'h-[4.55rem] w-[3.3rem]'
+            : 'h-[5.1rem] w-[3.7rem]'
+          : 'h-20 w-14 sm:h-24 sm:w-18';
         const activeDevGroup =
           selectedDevCard !== null
             ? ownedDevGroups.find((g) => g.type === selectedDevCard) ?? null
@@ -610,7 +657,11 @@ export function HandAndActions({
         }
 
         return (
-          <div className="hud-layer pointer-events-auto relative mx-auto flex items-end gap-2.5 justify-self-center sm:gap-3.5">
+          <div
+            className={`hud-layer pointer-events-auto relative mx-auto flex items-end justify-self-center ${
+              isPhoneLandscape ? 'gap-1.5' : 'gap-2.5 sm:gap-3.5'
+            }`}
+          >
             {/* Main Resource Cards Fan */}
             {ownedResources.length > 0 && (
               <div className={`flex items-end ${fanOverlapClass}`}>
@@ -626,12 +677,14 @@ export function HandAndActions({
                   return (
                     <div
                       key={res}
-                      className={`group relative h-20 w-14 shrink-0 hover:z-20 sm:h-24 sm:w-18 ${
+                      className={`group relative shrink-0 hover:z-20 ${cardSizeClass} ${
                         isStealHighlighted ? 'z-10' : ''
                       }`}
                     >
                       <div
-                        className={`pointer-events-none relative h-full w-full origin-bottom overflow-hidden rounded-xl border-2 shadow-md transition-[transform,box-shadow,border-color] duration-150 ease-out group-hover:-translate-y-3 group-hover:scale-105 group-hover:rotate-0 ${getFanTransform(
+                        className={`pointer-events-none relative h-full w-full origin-bottom overflow-hidden border-2 shadow-md transition-[transform,box-shadow,border-color] duration-150 ease-out group-hover:-translate-y-3 group-hover:scale-105 group-hover:rotate-0 ${
+                          isPhoneLandscape ? 'rounded-lg' : 'rounded-xl'
+                        } ${getFanTransform(
                           index,
                           ownedResources.length,
                         )} ${
@@ -648,13 +701,27 @@ export function HandAndActions({
                         <ResourceCardFace resource={res} className="h-full w-full" />
 
                         {/* Top-right quantity badge */}
-                        <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#2C241E] px-1 text-[0.611rem] font-extrabold text-[#FCF8F0] shadow-xs">
+                        <span
+                          className={`tabular-nums absolute flex items-center justify-center rounded-full bg-[#2C241E] font-extrabold text-[#FCF8F0] shadow-xs ${
+                            isPhoneLandscape
+                              ? 'right-1 top-1 h-[1.15rem] min-w-[1.15rem] px-1 text-[0.58rem]'
+                              : 'right-1 top-1 h-5 min-w-5 px-1 text-[0.611rem]'
+                          }`}
+                        >
                           {count}
                         </span>
 
                         {/* Bottom localized label strip */}
-                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1E1712]/88 via-[#1E1712]/65 to-transparent px-1 pb-1 pt-2.5 text-center">
-                          <span className="block truncate text-[0.556rem] font-bold tracking-tight text-[#FFFBF4] sm:text-[0.611rem]">
+                        <div
+                          className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1E1712]/88 via-[#1E1712]/65 to-transparent text-center ${
+                            isPhoneLandscape ? 'px-0.5 pb-0.5 pt-2' : 'px-1 pb-1 pt-2.5'
+                          }`}
+                        >
+                          <span
+                            className={`block truncate font-bold tracking-tight text-[#FFFBF4] ${
+                              isPhoneLandscape ? 'text-[0.54rem]' : 'text-[0.556rem] sm:text-[0.611rem]'
+                            }`}
+                          >
                             {t(meta.labelKey)}
                           </span>
                         </div>
@@ -669,7 +736,9 @@ export function HandAndActions({
             {ownedResources.length > 0 && ownedDevGroups.length > 0 && (
               <div
                 aria-hidden="true"
-                className="mb-3 h-14 w-px shrink-0 rounded-full bg-[#FFF9EE]/45 shadow-xs"
+                className={`w-px shrink-0 rounded-full bg-[#FFF9EE]/45 shadow-xs ${
+                  isPhoneLandscape ? 'mb-2.5 h-12' : 'mb-3 h-14'
+                }`}
               />
             )}
 
@@ -679,8 +748,10 @@ export function HandAndActions({
                 {/* Compact single-card inspector / play popover above dev fan */}
                 {activeDevGroup && (
                   <ArtisanPanel
-                    outerClassName="animate-soft-in absolute bottom-full left-1/2 z-30 mb-3 w-64 -translate-x-1/2"
-                    innerClassName="p-3"
+                    outerClassName={`animate-soft-in absolute bottom-full left-1/2 z-30 mb-3 -translate-x-1/2 ${
+                      isPhoneLandscape ? 'w-[min(16rem,calc(100vw-2rem))]' : 'w-64'
+                    }`}
+                    innerClassName={isPhoneLandscape ? 'p-2.5' : 'p-3'}
                   >
                     <div className="flex items-start gap-2.5">
                       <div className="h-14 w-11 shrink-0 overflow-hidden rounded-sm border border-gold/75 shadow-xs">
@@ -751,12 +822,14 @@ export function HandAndActions({
                         }}
                         aria-expanded={isSelected}
                         title={t(meta.nameKey)}
-                        className={`group relative h-20 w-14 shrink-0 cursor-pointer rounded-xl text-left hover:z-20 focus-visible:z-20 sm:h-24 sm:w-18 ${
-                          isSelected ? 'z-20' : ''
-                        }`}
+                        className={`group relative shrink-0 cursor-pointer text-left hover:z-20 focus-visible:z-20 ${cardSizeClass} ${
+                          isPhoneLandscape ? 'rounded-lg' : 'rounded-xl'
+                        } ${isSelected ? 'z-20' : ''}`}
                       >
                         <div
-                          className={`pointer-events-none relative h-full w-full origin-bottom overflow-hidden rounded-xl border-2 shadow-md transition-[transform,box-shadow,border-color] duration-150 ease-out group-hover:-translate-y-3 group-hover:scale-105 group-hover:rotate-0 ${getFanTransform(
+                          className={`pointer-events-none relative h-full w-full origin-bottom overflow-hidden border-2 shadow-md transition-[transform,box-shadow,border-color] duration-150 ease-out group-hover:-translate-y-3 group-hover:scale-105 group-hover:rotate-0 ${
+                            isPhoneLandscape ? 'rounded-lg' : 'rounded-xl'
+                          } ${getFanTransform(
                             index,
                             ownedDevGroups.length,
                           )} ${
@@ -776,13 +849,27 @@ export function HandAndActions({
                           <DevCardFace type={group.type} className="h-full w-full" />
 
                           {/* Top-right golden quantity badge */}
-                          <span className="tabular-nums absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E5B749] px-1 text-[0.611rem] font-extrabold text-[#2C241E] shadow-xs">
+                          <span
+                            className={`tabular-nums absolute flex items-center justify-center rounded-full bg-[#E5B749] font-extrabold text-[#2C241E] shadow-xs ${
+                              isPhoneLandscape
+                                ? 'right-1 top-1 h-[1.15rem] min-w-[1.15rem] px-1 text-[0.58rem]'
+                                : 'right-1 top-1 h-5 min-w-5 px-1 text-[0.611rem]'
+                            }`}
+                          >
                             {group.count}
                           </span>
 
                           {/* Bottom localized label strip */}
-                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1A1412]/92 via-[#1A1412]/70 to-transparent px-1 pb-1 pt-2.5 text-center">
-                            <span className="block truncate text-[0.528rem] font-bold tracking-tight text-[#FFFBF4] sm:text-[0.583rem]">
+                          <div
+                            className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#1A1412]/92 via-[#1A1412]/70 to-transparent text-center ${
+                              isPhoneLandscape ? 'px-0.5 pb-0.5 pt-2' : 'px-1 pb-1 pt-2.5'
+                            }`}
+                          >
+                            <span
+                              className={`block truncate font-bold tracking-tight text-[#FFFBF4] ${
+                                isPhoneLandscape ? 'text-[0.51rem]' : 'text-[0.528rem] sm:text-[0.583rem]'
+                              }`}
+                            >
                               {t(meta.nameKey)}
                             </span>
                           </div>
@@ -807,11 +894,15 @@ export function HandAndActions({
               onClick={() => dispatchHumanAction({ type: 'ROLL_DICE' })}
               aria-label={t('action.rollDice')}
               title={t('action.rollDice')}
-              className="artisan-btn-crimson group flex h-16 w-16 cursor-pointer items-center justify-center rounded-sm transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
+              className={`artisan-btn-crimson group flex cursor-pointer items-center justify-center rounded-sm transition-transform hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 ${
+                isPhoneLandscape ? 'h-13 w-13' : 'h-16 w-16'
+              }`}
             >
               <svg
                 viewBox="0 0 56 56"
-                className="h-11 w-11 drop-shadow-sm transition-transform duration-200 group-hover:rotate-6"
+                className={`drop-shadow-sm transition-transform duration-200 group-hover:rotate-6 ${
+                  isPhoneLandscape ? 'h-9 w-9' : 'h-11 w-11'
+                }`}
                 aria-hidden="true"
               >
                 {/* Back Warm Gold-Cream Die */}
@@ -1017,7 +1108,11 @@ export function HandAndActions({
               aria-label={buildButtonLabel}
               title={buildButtonLabel}
               className={`relative inline-flex cursor-pointer items-center justify-center rounded-sm font-headline text-title-md font-bold transition-all ${
-                iconOnlyActions ? 'h-10 w-10 p-0' : 'gap-1.5 px-3 py-2'
+                iconOnlyActions
+                  ? isPhoneLandscape
+                    ? 'h-[2.65rem] w-[2.65rem] p-0'
+                    : 'h-10 w-10 p-0'
+                  : 'gap-1.5 px-3 py-2'
               } ${
                 isManualBuildActive || buildMenuOpen
                   ? 'artisan-btn-forest ring-1 ring-gold-bright/70'
@@ -1064,7 +1159,11 @@ export function HandAndActions({
                   isMovingShip ? 'action.cancelMoveShipTooltip' : 'action.moveShipTooltip',
                 )}
                 className={`inline-flex cursor-pointer items-center justify-center rounded-sm font-headline text-title-md font-bold transition-all ${
-                  iconOnlyActions ? 'h-10 w-10 p-0' : 'gap-1.5 px-2.5 py-2'
+                  iconOnlyActions
+                    ? isPhoneLandscape
+                      ? 'h-[2.65rem] w-[2.65rem] p-0'
+                      : 'h-10 w-10 p-0'
+                    : 'gap-1.5 px-2.5 py-2'
                 } ${
                   isMovingShip
                     ? 'artisan-btn-forest ring-1 ring-gold-bright/70'
@@ -1091,7 +1190,11 @@ export function HandAndActions({
               aria-label={t(isAdaptedTurn ? 'action.tradeBankOnly' : 'action.trade')}
               title={t(isAdaptedTurn ? 'action.tradeBankOnly' : 'action.trade')}
               className={`inline-flex items-center justify-center rounded-sm font-headline text-title-md font-bold transition-all ${
-                iconOnlyActions ? 'h-10 w-10 p-0' : 'gap-1.5 px-3 py-2'
+                iconOnlyActions
+                  ? isPhoneLandscape
+                    ? 'h-[2.65rem] w-[2.65rem] p-0'
+                    : 'h-10 w-10 p-0'
+                  : 'gap-1.5 px-3 py-2'
               } ${
                 tradeModalOpen
                   ? 'artisan-btn-forest ring-1 ring-gold-bright/70'
@@ -1123,7 +1226,11 @@ export function HandAndActions({
                   : t('action.endTurn')
               }
               className={`inline-flex items-center justify-center rounded-sm font-headline text-title-md font-bold transition-all ${
-                iconOnlyActions ? 'h-10 w-10 p-0' : 'gap-1.5 px-3.5 py-2'
+                iconOnlyActions
+                  ? isPhoneLandscape
+                    ? 'h-[2.65rem] w-[2.65rem] p-0'
+                    : 'h-10 w-10 p-0'
+                  : 'gap-1.5 px-3.5 py-2'
               } ${
                 canClickEndTurn
                   ? 'artisan-btn-crimson cursor-pointer'

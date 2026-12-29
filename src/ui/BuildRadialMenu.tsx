@@ -3,6 +3,7 @@ import { Castle, Home, Landmark, Route, Sailboat, Sparkles, X } from 'lucide-rea
 import { BUILDING_COSTS, RESOURCE_TYPES, type ResourceType } from '../engine/types.ts';
 import { ArtisanPanel } from './ArtisanPrimitives.tsx';
 import { RESOURCE_VISUAL_THEMES, ResourceEmblemSvg } from './ResourceCardArt.tsx';
+import { useViewportProfile } from './useMobileLandscape.ts';
 
 export type RadialBuildOptionId = 'road' | 'ship' | 'settlement' | 'city' | 'wonder' | 'dev_card';
 
@@ -195,10 +196,13 @@ export function BuildRadialMenu({
   onClose,
 }: BuildRadialMenuProps): React.JSX.Element | null {
   const [hoveredId, setHoveredId] = useState<RadialBuildOptionId | null>(null);
+  const [inspectedId, setInspectedId] = useState<RadialBuildOptionId | null>(null);
+  const { isPhoneLandscape } = useViewportProfile();
 
   useEffect(() => {
     if (!open) {
       setHoveredId(null);
+      setInspectedId(null);
       return;
     }
     const onKeyDown = (e: KeyboardEvent) => {
@@ -215,7 +219,8 @@ export function BuildRadialMenu({
 
   const sectors = items.wonder ? SECTORS_6 : items.ship ? SECTORS_5 : SECTORS_4;
   const isSixSlice = sectors.length === 6;
-  const hoveredItem = hoveredId ? items[hoveredId] ?? null : null;
+  const activeHintId = hoveredId ?? inspectedId;
+  const hoveredItem = activeHintId ? items[activeHintId] ?? null : null;
 
   return (
     <>
@@ -230,17 +235,31 @@ export function BuildRadialMenu({
       <div
         role="menu"
         aria-label="Build wheel"
-        className="animate-radial-pop pointer-events-auto absolute bottom-full right-0 z-30 mb-3 flex flex-col items-end"
+        className={`animate-radial-pop pointer-events-auto absolute bottom-full right-0 z-30 flex flex-col items-end ${
+          isPhoneLandscape ? 'mb-2' : 'mb-3'
+        }`}
       >
-        {/* Double-framed rectangular hovered recipe hint above the wheel */}
+        {/* Double-framed rectangular hovered/inspected recipe hint above the wheel */}
         <div
-          className={`mb-2 min-h-7 w-max max-w-[min(32rem,calc(100vw-2rem))] transition-opacity duration-150 ${
-            hoveredItem ? 'opacity-100' : 'pointer-events-none opacity-0'
-          }`}
+          className={`transition-opacity duration-150 ${
+            isPhoneLandscape
+              ? 'mb-1.5 w-max max-w-[calc(100vw-1.5rem)]'
+              : 'mb-2 min-h-7 w-max max-w-[min(32rem,calc(100vw-2rem))]'
+          } ${hoveredItem ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
         >
           {hoveredItem && (
-            <ArtisanPanel innerClassName="flex flex-wrap items-center justify-end gap-1.5 px-2.5 py-1.5 font-body text-[0.611rem]">
-              <span className="font-headline text-[0.75rem] font-bold text-ink">
+            <ArtisanPanel
+              innerClassName={`flex flex-wrap items-center justify-end font-body ${
+                isPhoneLandscape
+                  ? 'gap-1 px-2 py-0.5 text-[0.58rem]'
+                  : 'gap-1.5 px-2.5 py-1.5 text-[0.611rem]'
+              }`}
+            >
+              <span
+                className={`font-headline font-bold text-ink ${
+                  isPhoneLandscape ? 'text-[0.68rem]' : 'text-[0.75rem]'
+                }`}
+              >
                 {hoveredItem.label}:
               </span>
               {hoveredItem.limitHint && !hoveredItem.active ? (
@@ -255,8 +274,12 @@ export function BuildRadialMenu({
         </div>
 
         <div
-          className={`relative select-none drop-shadow-[0_14px_26px_rgba(18,12,8,0.48)] ${
-            isSixSlice ? 'h-[21.4rem] w-[21.4rem]' : 'h-[20.4rem] w-[20.4rem]'
+          className={`relative shrink-0 select-none drop-shadow-[0_14px_26px_rgba(18,12,8,0.48)] ${
+            isPhoneLandscape
+              ? 'h-[min(14.6rem,calc(100dvh-8.2rem))] w-[min(14.6rem,calc(100dvh-8.2rem))]'
+              : isSixSlice
+                ? 'h-[21.4rem] w-[21.4rem]'
+                : 'h-[20.4rem] w-[20.4rem]'
           }`}
         >
           {/* Interactive SVG radial sectors */}
@@ -286,7 +309,7 @@ export function BuildRadialMenu({
 
             {sectors.map((sec) => {
               const item = items[sec.id]!;
-              const isHovered = hoveredId === sec.id;
+              const isHovered = hoveredId === sec.id || inspectedId === sec.id;
               const isInteractive = item.available || item.active;
               const pathD = describeWedge(sec.startDeg, sec.endDeg);
 
@@ -298,6 +321,9 @@ export function BuildRadialMenu({
               } else if (item.limitBadge) {
                 fill = '#DDD0B8';
                 stroke = 'rgba(140, 35, 29, 0.35)';
+              } else if (inspectedId === sec.id && !isInteractive) {
+                fill = '#EDE0C8';
+                stroke = '#8C231D';
               } else if (item.available && isHovered) {
                 fill = '#EFE0C4';
                 stroke = sec.id === 'dev_card' ? '#8C231D' : '#E8BE6B';
@@ -320,7 +346,11 @@ export function BuildRadialMenu({
                   }
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (!isInteractive) return;
+                    if (!isInteractive) {
+                      setInspectedId((cur) => (cur === sec.id ? null : sec.id));
+                      return;
+                    }
+                    setInspectedId(null);
                     item.onSelect();
                     onClose();
                   }}
@@ -330,7 +360,11 @@ export function BuildRadialMenu({
                     d={pathD}
                     fill={fill}
                     stroke={stroke}
-                    strokeWidth={item.active || (item.available && isHovered) ? 2.4 : 1.5}
+                    strokeWidth={
+                      item.active || (item.available && isHovered) || inspectedId === sec.id
+                        ? 2.4
+                        : 1.5
+                    }
                     strokeLinejoin="round"
                   />
                 </g>
@@ -357,7 +391,7 @@ export function BuildRadialMenu({
                   transition: 'transform 140ms ease-out',
                 }}
                 className={`pointer-events-none absolute flex flex-col items-center text-center ${
-                  isSixSlice ? 'w-[5.2rem]' : 'w-[6.2rem]'
+                  isPhoneLandscape ? 'w-[4.6rem]' : isSixSlice ? 'w-[5.2rem]' : 'w-[6.2rem]'
                 } ${
                   item.active
                     ? 'text-vellum'
@@ -368,7 +402,13 @@ export function BuildRadialMenu({
               >
                 <SectorIcon
                   id={sec.id}
-                  className={`${isSixSlice ? 'h-4.5 w-4.5' : 'h-5.5 w-5.5'} ${
+                  className={`${
+                    isPhoneLandscape
+                      ? 'h-3.5 w-3.5'
+                      : isSixSlice
+                        ? 'h-4.5 w-4.5'
+                        : 'h-5.5 w-5.5'
+                  } ${
                     item.active
                       ? 'text-gold-bright'
                       : item.available
@@ -381,24 +421,44 @@ export function BuildRadialMenu({
                   }`}
                 />
                 <span
-                  className={`mt-1 w-full truncate font-headline font-bold leading-tight tracking-tight ${
-                    isSixSlice ? 'text-[0.69rem]' : 'text-[0.76rem]'
+                  className={`w-full truncate font-headline font-bold leading-tight tracking-tight ${
+                    isPhoneLandscape
+                      ? 'mt-0.5 text-[0.60rem]'
+                      : isSixSlice
+                        ? 'mt-1 text-[0.69rem]'
+                        : 'mt-1 text-[0.76rem]'
                   }`}
                 >
                   {item.label}
                 </span>
                 {item.limitBadge && !item.active ? (
-                  <span className="mt-1 rounded-sm border border-crimson/55 bg-crimson/14 px-1.5 py-[1px] font-body text-[0.556rem] font-extrabold leading-tight tracking-[0.03em] text-crimson uppercase">
+                  <span
+                    className={`rounded-sm border border-crimson/55 bg-crimson/14 font-body font-extrabold leading-tight tracking-[0.03em] text-crimson uppercase ${
+                      isPhoneLandscape
+                        ? 'mt-0.5 px-1 py-[0.5px] text-[0.48rem]'
+                        : 'mt-1 px-1.5 py-[1px] text-[0.556rem]'
+                    }`}
+                  >
                     {item.limitBadge}
                   </span>
                 ) : item.actionBadge && costDots.length === 0 ? (
-                  <span className="mt-1 rounded-sm border border-gold bg-forest px-1.5 py-[1px] font-body text-[0.556rem] font-extrabold leading-tight tracking-[0.03em] text-gold-bright uppercase">
+                  <span
+                    className={`rounded-sm border border-gold bg-forest font-body font-extrabold leading-tight tracking-[0.03em] text-gold-bright uppercase ${
+                      isPhoneLandscape
+                        ? 'mt-0.5 px-1 py-[0.5px] text-[0.48rem]'
+                        : 'mt-1 px-1.5 py-[1px] text-[0.556rem]'
+                    }`}
+                  >
                     {item.actionBadge}
                   </span>
                 ) : (
                   <div
-                    className={`mt-1 flex items-center justify-center ${
-                      isSixSlice ? 'gap-[0.1rem]' : 'gap-[0.14rem]'
+                    className={`flex items-center justify-center ${
+                      isPhoneLandscape
+                        ? 'mt-0.5 gap-[0.06rem]'
+                        : isSixSlice
+                          ? 'mt-1 gap-[0.06rem]'
+                          : 'mt-1 gap-[0.14rem]'
                     }`}
                   >
                     {costDots.map((res, idx) => {
@@ -407,7 +467,11 @@ export function BuildRadialMenu({
                         <span
                           key={`${res}-${idx}`}
                           className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[2px] border shadow-2xs ${
-                            isSixSlice ? 'h-[0.76rem] w-[0.76rem]' : 'h-[0.9rem] w-[0.9rem]'
+                            isPhoneLandscape
+                              ? 'h-[0.60rem] w-[0.60rem]'
+                              : isSixSlice
+                                ? 'h-[0.68rem] w-[0.68rem]'
+                                : 'h-[0.9rem] w-[0.9rem]'
                           } ${
                             item.active
                               ? 'border-gold-bright/90'
@@ -438,9 +502,11 @@ export function BuildRadialMenu({
             }}
             aria-label={closeLabel}
             title={closeLabel}
-            className="bg-forest-tapestry bevel-gold absolute left-1/2 top-1/2 flex h-[4.65rem] w-[4.65rem] -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-gold text-vellum transition-all hover:scale-105 hover:border-gold-bright hover:text-gold-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
+            className={`bg-forest-tapestry bevel-gold absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-gold text-vellum transition-all hover:scale-105 hover:border-gold-bright hover:text-gold-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright ${
+              isPhoneLandscape ? 'h-[2.85rem] w-[2.85rem]' : 'h-[4.65rem] w-[4.65rem]'
+            }`}
           >
-            <X className="h-5 w-5" />
+            <X className={isPhoneLandscape ? 'h-4 w-4' : 'h-5 w-5'} />
           </button>
         </div>
       </div>

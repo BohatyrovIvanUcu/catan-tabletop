@@ -8,6 +8,8 @@ import {
   KeyRound,
   LogOut,
   Map as MapIcon,
+  Maximize2,
+  Minimize2,
   Play,
   Plus,
   Settings,
@@ -40,7 +42,7 @@ import {
 import { translate, type I18nKey, type Locale } from '../i18n/index.ts';
 import { isValidRoomCode, normalizeRoomCode } from '../multiplayer/protocol.ts';
 import { useGameStore, type GameMode } from '../store/gameStore.ts';
-import { exitApp, isTauriRuntime } from './fullscreen.ts';
+import { exitApp, isFullscreenSupported, isTauriRuntime } from './fullscreen.ts';
 import {
   ArtisanPanel,
   ArtisanSelect,
@@ -52,6 +54,7 @@ import {
   type PlayerColorStyle,
 } from './ArtisanPrimitives.tsx';
 import { SettingsPanel } from './SettingsPanel.tsx';
+import { useViewportProfile } from './useMobileLandscape.ts';
 
 export { PLAYER_COLOR_STYLES, type PlayerColorStyle };
 
@@ -192,6 +195,7 @@ export function MainMenu({
   );
   const [playerColor, setPlayerColor] = useState<PlayerColor>('red');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const { isPhone, isPhoneLandscape } = useViewportProfile();
 
   const edition: 'base' | 'seafarers' = isSeafarersBoardMode(boardMode) ? 'seafarers' : 'base';
   const isExpanded56 = isExpansion56BoardMode(boardMode);
@@ -273,13 +277,39 @@ export function MainMenu({
     );
   };
 
+  const showMobileFullscreenBtn =
+    (isPhone || isPhoneLandscape) &&
+    Boolean(onToggleFullscreen) &&
+    isFullscreenSupported() &&
+    !settingsOpen;
+
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center p-3 md:justify-start md:pl-12 lg:pl-16">
+    <div
+      className={`pointer-events-none fixed inset-0 z-20 flex items-center justify-center ${
+        isPhoneLandscape ? 'gap-2.5 p-2' : 'p-3 md:justify-start md:pl-12 lg:pl-16'
+      }`}
+      style={
+        isPhoneLandscape
+          ? {
+              paddingTop: 'max(0.45rem, var(--safe-top))',
+              paddingRight: 'max(0.5rem, var(--safe-right))',
+              paddingBottom: 'max(0.45rem, var(--safe-bottom))',
+              paddingLeft: 'max(0.5rem, var(--safe-left))',
+            }
+          : undefined
+      }
+    >
       <ArtisanPanel
         as="section"
         aria-label={settingsOpen ? t('controls.settings') : t('app.title')}
-        outerClassName="pointer-events-auto animate-soft-in w-full max-w-[23.5rem]"
-        innerClassName="artisan-scroll max-h-[calc(100dvh-1.6rem)] overflow-y-auto px-5 py-3.5"
+        outerClassName={`pointer-events-auto animate-soft-in ${
+          isPhoneLandscape
+            ? 'min-w-0 flex-1 max-w-[34rem]'
+            : 'w-full max-w-[23.5rem]'
+        }`}
+        innerClassName={`artisan-scroll overflow-y-auto px-5 py-3.5 ${
+          isPhoneLandscape ? 'max-h-[calc(100dvh-1rem)]' : 'max-h-[calc(100dvh-1.6rem)]'
+        }`}
       >
         {settingsOpen ? (
           <div className="animate-soft-in">
@@ -381,8 +411,9 @@ export function MainMenu({
                     <span>{t('menu.newGame')}</span>
                   </div>
 
+                  <div className={isPhoneLandscape ? 'grid grid-cols-2 gap-x-3 gap-y-2' : 'space-y-2'}>
                   {/* Edition: Base Game vs Seafarers (5–6 activates automatically from player count) */}
-                  <div>
+                  <div className={isPhoneLandscape && edition === 'seafarers' ? 'order-1' : ''}>
                     <div className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
                       <Sparkles className="h-3.5 w-3.5 text-ink-soft" />
                       <span>{t('menu.gameMode')}</span>
@@ -415,7 +446,11 @@ export function MainMenu({
                         : `seafarers.scenario.${scenarioId}.desc`
                     ) as I18nKey;
                     return (
-                      <div className="space-y-1.5 rounded-sm border border-gold/60 bg-vellum-deep/70 p-2">
+                      <div
+                        className={`space-y-1.5 rounded-sm border border-gold/60 bg-vellum-deep/70 p-2 ${
+                          isPhoneLandscape ? 'order-3 col-span-2' : ''
+                        }`}
+                      >
                         <div className="flex items-center justify-between gap-2">
                           <label
                             htmlFor="sf-scenario-select"
@@ -463,7 +498,7 @@ export function MainMenu({
                   })()}
 
                   {/* Player Count (3–4 standard / 5–6 auto-activates extension) */}
-                  <div>
+                  <div className={isPhoneLandscape && edition === 'seafarers' ? 'order-4' : ''}>
                     <div className="mb-1 flex items-center justify-between gap-2 font-body text-label-sm font-bold text-ink-soft">
                       <span className="inline-flex items-center gap-1.5">
                         <Users className="h-3.5 w-3.5 text-ink-soft" />
@@ -489,7 +524,7 @@ export function MainMenu({
                   </div>
 
                   {/* Bot Difficulty */}
-                  <div>
+                  <div className={isPhoneLandscape && edition === 'seafarers' ? 'order-5' : ''}>
                     <div className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
                       <Gauge className="h-3.5 w-3.5 text-ink-soft" />
                       <span>{t('menu.botDifficulty')}</span>
@@ -508,7 +543,7 @@ export function MainMenu({
                   </div>
 
                   {/* Map Preset */}
-                  <div>
+                  <div className={isPhoneLandscape && edition === 'seafarers' ? 'order-2' : ''}>
                     <div className="mb-1 flex items-center gap-1.5 font-body text-label-sm font-bold text-ink-soft">
                       <MapIcon className="h-3.5 w-3.5 text-ink-soft" />
                       <span>{t('menu.mapPreset')}</span>
@@ -522,12 +557,16 @@ export function MainMenu({
                         value: preset,
                         label: t(preset === 'classic' ? 'map.classic' : 'map.randomBalanced'),
                       }))}
-                      buttonClassName="py-1"
+                      buttonClassName={
+                        isPhoneLandscape
+                          ? 'py-1 px-1 text-[0.61rem] whitespace-nowrap'
+                          : 'py-1'
+                      }
                     />
                   </div>
 
                   {/* Player House Color — 4 Shields (Base) or 6 Shields (5–6 Extension) */}
-                  <div>
+                  <div className={isPhoneLandscape ? 'order-6 col-span-2' : ''}>
                     <div className="mb-1 font-body text-label-sm font-bold text-ink-soft">
                       {t('menu.playerColor')}
                     </div>
@@ -544,7 +583,9 @@ export function MainMenu({
                             aria-pressed={selected}
                             title={label}
                             onClick={() => setPlayerColor(c)}
-                            className={`relative flex cursor-pointer flex-col items-center justify-center rounded-sm border-2 py-1.5 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson ${
+                        className={`relative flex cursor-pointer flex-col items-center justify-center rounded-sm border-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson ${
+                          isPhoneLandscape ? 'py-2' : 'py-1.5'
+                        } ${
                               selected
                                 ? 'bg-forest-tapestry bevel-gold border-gold-bright'
                                 : 'border-gold/50 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'
@@ -560,6 +601,7 @@ export function MainMenu({
                         );
                       })}
                     </div>
+                  </div>
                   </div>
 
                   {/* Start Match Primary Crimson CTA */}
@@ -741,6 +783,33 @@ export function MainMenu({
           </>
         )}
       </ArtisanPanel>
+
+      {showMobileFullscreenBtn && onToggleFullscreen && (
+        isFullscreen ? (
+          <button
+            type="button"
+            onClick={onToggleFullscreen}
+            aria-label={t('controls.fullscreenMobileExit')}
+            title={t('controls.fullscreenMobileExit')}
+            className="artisan-btn-forest pointer-events-auto flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md border-2 border-gold shadow-lg"
+          >
+            <Minimize2 className="h-5 w-5" />
+          </button>
+        ) : (
+          <div className="bg-forest-tapestry bevel-gold active-turn-ring pointer-events-auto shrink-0 rounded-md border-2 border-gold p-gutter-xs">
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              className="artisan-btn-crimson flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-sm px-3 py-3 text-center"
+            >
+              <Maximize2 className="h-6 w-6 shrink-0" />
+              <span className="max-w-[5.2rem] font-headline text-[0.78rem] font-bold leading-tight">
+                {t('controls.fullscreenMobileEnter')}
+              </span>
+            </button>
+          </div>
+        )
+      )}
     </div>
   );
 }

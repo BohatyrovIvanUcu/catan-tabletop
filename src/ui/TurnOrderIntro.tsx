@@ -13,6 +13,7 @@ import {
   PairedMarkerBadge,
 } from './ArtisanPrimitives.tsx';
 import { getPlayerDisplayName } from './MainMenu.tsx';
+import { useViewportProfile } from './useMobileLandscape.ts';
 
 const REVEAL_INTERVAL_MS = 750;
 
@@ -26,6 +27,7 @@ export function TurnOrderIntro(): React.JSX.Element | null {
 
   const rolls: TurnOrderRoll[] = gameState?.turnOrderRolls ?? [];
   const [revealed, setRevealed] = useState(0);
+  const { isPhoneLandscape } = useViewportProfile();
 
   useEffect(() => {
     if (!open) {
@@ -93,7 +95,9 @@ export function TurnOrderIntro(): React.JSX.Element | null {
                     return (
                       <li
                         key={`${round}-${r.playerId}`}
-                        className={`flex items-center justify-between gap-3 rounded-sm border px-3 py-1.5 transition-colors ${
+                        className={`flex items-center justify-between gap-3 rounded-sm border px-3 transition-colors ${
+                          isPhoneLandscape ? 'py-1' : 'py-1.5'
+                        } ${
                           isLatest
                             ? 'bevel-vellum border-gold bg-vellum ring-1 ring-gold/60'
                             : 'border-gold/50 bg-vellum-deep/75'
@@ -109,12 +113,16 @@ export function TurnOrderIntro(): React.JSX.Element | null {
                           <ArtisanDie
                             value={shown ? r.d1 : null}
                             variant="crimson"
-                            className={`h-7.5 w-7.5 ${shown ? 'animate-soft-in' : ''}`}
+                            className={`${isPhoneLandscape ? 'h-6 w-6' : 'h-7.5 w-7.5'} ${
+                              shown ? 'animate-soft-in' : ''
+                            }`}
                           />
                           <ArtisanDie
                             value={shown ? r.d2 : null}
                             variant="cream"
-                            className={`h-7.5 w-7.5 ${shown ? 'animate-soft-in' : ''}`}
+                            className={`${isPhoneLandscape ? 'h-6 w-6' : 'h-7.5 w-7.5'} ${
+                              shown ? 'animate-soft-in' : ''
+                            }`}
                           />
                           <span className="w-8 text-right font-mono text-headline-md font-bold text-ink tabular-nums">
                             {shown ? r.d1 + r.d2 : '–'}

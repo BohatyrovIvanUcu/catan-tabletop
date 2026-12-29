@@ -14,11 +14,13 @@ import { HandAndActions } from './ui/HandAndActions.tsx';
 import { IncomingTradeBar } from './ui/IncomingTradeBar.tsx';
 import { MainMenu } from './ui/MainMenu.tsx';
 import { OnlineLobby } from './ui/OnlineLobby.tsx';
+import { OrientationGuard } from './ui/OrientationGuard.tsx';
 import { RulesModal } from './ui/rules/RulesModal.tsx';
 import { SeafarersHud } from './ui/SeafarersHud.tsx';
 import { TopBar } from './ui/TopBar.tsx';
 import { TradeModal } from './ui/TradeModal.tsx';
 import { TurnOrderIntro } from './ui/TurnOrderIntro.tsx';
+import { useViewportProfile } from './ui/useMobileLandscape.ts';
 
 export function App(): React.JSX.Element {
   const screen = useGameStore((s) => s.screen);
@@ -32,6 +34,15 @@ export function App(): React.JSX.Element {
   const initApp = useGameStore((s) => s.initApp);
   const setInteractionMode = useGameStore((s) => s.setInteractionMode);
   const setTradeModalOpen = useGameStore((s) => s.setTradeModalOpen);
+  const { isPhone, isPhoneLandscape, isPhonePortrait } = useViewportProfile();
+
+  useEffect(() => {
+    document.documentElement.dataset.viewport = isPhonePortrait
+      ? 'phone-portrait'
+      : isPhoneLandscape
+        ? 'phone-landscape'
+        : 'desktop';
+  }, [isPhoneLandscape, isPhonePortrait]);
 
   const [activeDevModal, setActiveDevModal] = useState<
     'year_of_plenty' | 'monopoly' | null
@@ -65,8 +76,10 @@ export function App(): React.JSX.Element {
   }, []);
 
   const handleToggleFullscreen = useCallback(() => {
-    void toggleFullscreen().then(setIsFullscreen);
-  }, []);
+    void toggleFullscreen(
+      isPhone || isPhoneLandscape ? { lockLandscape: true } : undefined,
+    ).then(setIsFullscreen);
+  }, [isPhone, isPhoneLandscape]);
 
   useEffect(() => {
     void initApp();
@@ -90,9 +103,11 @@ export function App(): React.JSX.Element {
       });
     };
     document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
     return () => {
       active = false;
       document.removeEventListener('fullscreenchange', onFullscreenChange);
+      document.removeEventListener('webkitfullscreenchange', onFullscreenChange);
     };
   }, []);
 
@@ -258,7 +273,17 @@ export function App(): React.JSX.Element {
             onOpenPauseMenu={() => setPauseMenuOpen(true)}
             onOpenRules={() => setRulesOpen(true)}
           />
-          <div className="pointer-events-none fixed right-3 top-[5.2rem] z-20 flex flex-col items-end gap-2 sm:right-4 sm:top-[5.5rem]">
+          <div
+            className="pointer-events-none fixed right-3 top-[5.2rem] z-20 flex flex-col items-end gap-2 sm:right-4 sm:top-[5.5rem]"
+            style={
+              isPhoneLandscape
+                ? {
+                    top: 'calc(max(0.35rem, var(--safe-top)) + 2.95rem)',
+                    right: 'max(0.5rem, var(--safe-right))',
+                  }
+                : undefined
+            }
+          >
             <SeafarersHud />
             <EventFeedAndCostCard />
           </div>
@@ -292,6 +317,10 @@ export function App(): React.JSX.Element {
         </>
       )}
       <RulesModal open={rulesOpen} onClose={() => setRulesOpen(false)} />
+      <OrientationGuard
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={handleToggleFullscreen}
+      />
     </main>
   );
 }

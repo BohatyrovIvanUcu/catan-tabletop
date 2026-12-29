@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Anchor,
   ChevronDown,
@@ -20,6 +20,7 @@ import { useGameStore } from '../store/gameStore.ts';
 import { ArtisanPanel, GoldDivider, RESOURCE_SQUARE_COLORS } from './ArtisanPrimitives.tsx';
 import { getPlayerDisplayName } from './MainMenu.tsx';
 import { ResourceBadgeIcon, WonderCardFace } from './ResourceCardArt.tsx';
+import { useViewportProfile } from './useMobileLandscape.ts';
 
 export function SeafarersHud(): React.JSX.Element | null {
   const gameState = useGameStore((s) => s.gameState);
@@ -29,6 +30,23 @@ export function SeafarersHud(): React.JSX.Element | null {
   const dispatchHumanAction = useGameStore((s) => s.dispatchHumanAction);
   const wondersOpen = useGameStore((s) => s.wondersDrawerOpen);
   const setWondersOpen = useGameStore((s) => s.setWondersDrawerOpen);
+  const { isPhoneLandscape } = useViewportProfile();
+  const [statusPopoverOpen, setStatusPopoverOpen] = useState(false);
+  const containerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!isPhoneLandscape || (!wondersOpen && !statusPopoverOpen)) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (target?.closest?.('[data-hud-drawer]')) return;
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setWondersOpen(false);
+        setStatusPopoverOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [isPhoneLandscape, wondersOpen, statusPopoverOpen, setWondersOpen]);
 
   const isSeafarers = isSeafarersBoardMode(gameState?.board.boardMode);
   const scenarioId = gameState?.board.scenarioId ?? null;
@@ -89,8 +107,53 @@ export function SeafarersHud(): React.JSX.Element | null {
   if (!showCompactStatus && wonders.length === 0) return null;
 
   return (
-    <aside className="pointer-events-none flex flex-col items-end gap-2">
-      {showCompactStatus && (
+    <aside
+      ref={containerRef}
+      data-hud-drawer="seafarers"
+      className="pointer-events-none flex flex-col items-end gap-2"
+    >
+      {showCompactStatus &&
+        (isPhoneLandscape && !statusPopoverOpen ? (
+          <div className="pointer-events-auto flex flex-col items-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setWondersOpen(false);
+                setStatusPopoverOpen(true);
+              }}
+              aria-expanded={false}
+              aria-label={t('hud.seafarersStatus')}
+              title={t('hud.seafarersStatus')}
+              className="bg-forest-tapestry bevel-gold relative flex h-[2.5rem] w-[2.5rem] cursor-pointer items-center justify-center rounded-md border-2 border-gold text-gold-bright transition-colors hover:border-gold-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
+            >
+              {scenarioId === 'pirate_islands' ? (
+                <Shield className="h-4.5 w-4.5 text-crimson" />
+              ) : scenarioId === 'cloth_for_catan' ? (
+                <Sparkles className="h-4.5 w-4.5 text-gold-bright" />
+              ) : (
+                <Anchor className="h-4.5 w-4.5 text-gold-bright" />
+              )}
+              <span className="absolute -left-1.5 -top-1.5 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-sm border border-gold bg-vellum px-0.5 font-mono text-[0.55rem] font-bold leading-none text-ink tabular-nums shadow-xs">
+                {scenarioId === 'pirate_islands'
+                  ? myFortress?.strengthRemaining ?? 0
+                  : scenarioId === 'cloth_for_catan'
+                    ? clothCount
+                    : pendingHarborCount}
+              </span>
+            </button>
+            {canAttackFortress && (
+              <button
+                type="button"
+                onClick={() => dispatchHumanAction({ type: 'ATTACK_PIRATE_FORTRESS' })}
+                aria-label={t('action.attackFortress')}
+                title={t('action.attackFortress')}
+                className="artisan-btn-crimson flex h-[2.5rem] w-[2.5rem] cursor-pointer items-center justify-center rounded-md"
+              >
+                <Swords className="h-4.5 w-4.5" />
+              </button>
+            )}
+          </div>
+        ) : (
         <ArtisanPanel
           outerClassName="pointer-events-auto max-w-[16rem]"
           innerClassName="space-y-1.5 px-3 py-2 font-body text-[0.667rem] text-ink"
@@ -174,13 +237,35 @@ export function SeafarersHud(): React.JSX.Element | null {
             </div>
           )}
         </ArtisanPanel>
-      )}
+      ))}
 
-      {wonders.length > 0 && (
+      {wonders.length > 0 &&
+        (!wondersOpen ? (
+          <button
+            type="button"
+            onClick={() => {
+              setStatusPopoverOpen(false);
+              setWondersOpen(true);
+            }}
+            aria-expanded={false}
+            aria-label={t('wonder.drawerTitle')}
+            title={t('wonder.drawerTitle')}
+            className="bg-forest-tapestry bevel-gold pointer-events-auto relative flex h-[2.35rem] w-[2.35rem] cursor-pointer items-center justify-center rounded-md border-2 border-gold text-gold-bright transition-colors hover:border-gold-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
+          >
+            <Landmark className="h-4.5 w-4.5" />
+            {wonderActionCount > 0 && (
+              <span className="absolute -left-1.5 -top-1.5 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-sm border border-gold-bright bg-crimson px-0.5 font-mono text-[0.55rem] font-bold leading-none text-vellum tabular-nums shadow-xs">
+                {wonderActionCount}
+              </span>
+            )}
+          </button>
+        ) : (
         <ArtisanPanel
           outerClassName={`pointer-events-auto transition-all ${
             wondersOpen
-              ? 'w-[15.25rem] max-w-[calc(100vw-1.5rem)] sm:w-[16.25rem]'
+              ? isPhoneLandscape
+                ? 'w-[min(18.5rem,calc(100vw-4rem))]'
+                : 'w-[15.25rem] max-w-[calc(100vw-1.5rem)] sm:w-[16.25rem]'
               : 'w-[14.5rem]'
           }`}
           innerClassName={
@@ -214,7 +299,11 @@ export function SeafarersHud(): React.JSX.Element | null {
           </button>
 
           {wondersOpen && (
-            <div className="artisan-scroll max-h-[56vh] overflow-y-auto px-2.5 pb-2.5">
+            <div
+              className={`artisan-scroll overflow-y-auto px-2.5 pb-2.5 ${
+                isPhoneLandscape ? 'max-h-[calc(100dvh-14.2rem)]' : 'max-h-[56vh]'
+              }`}
+            >
               <GoldDivider className="mb-2" />
               <div className="space-y-2">
                 {wonders.map((w) => {
@@ -338,7 +427,7 @@ export function SeafarersHud(): React.JSX.Element | null {
             </div>
           )}
         </ArtisanPanel>
-      )}
+      ))}
     </aside>
   );
 }

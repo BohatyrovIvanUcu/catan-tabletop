@@ -550,4 +550,11 @@ export const ua: I18nDictionary = {
   'log.action.wonderClaimed': 'почав чудо «{wonder}»',
   'log.action.wonderStageBuilt': 'збудував ярус {stage}/4 чуда «{wonder}»',
   'rules.chapter.seafarers': 'Мореплавці',
+  'orientation.rotateTitle': 'Поверніть телефон горизонтально',
+  'orientation.rotateHint':
+    'Острів Катан найкраще відкривається в альбомній орієнтації — просто поверніть пристрій.',
+  'controls.resetCameraTooltip': 'Повернути камеру до центру острова',
+  'controls.fullscreenMobileEnter': 'На весь екран',
+  'controls.fullscreenMobileExit': 'Звичайний екран',
+  'hud.seafarersStatus': 'Статус сценарію',
 };

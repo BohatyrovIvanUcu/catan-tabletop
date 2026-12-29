@@ -3,6 +3,7 @@ import {
   BookOpen,
   Bot,
   Layers,
+  LocateFixed,
   Menu,
   Route,
   Shield,
@@ -30,6 +31,7 @@ import {
   VpBadge,
 } from './ArtisanPrimitives.tsx';
 import { getPlayerDisplayName } from './MainMenu.tsx';
+import { useViewportProfile } from './useMobileLandscape.ts';
 
 interface TopBarProps {
   onOpenPauseMenu: () => void;
@@ -204,6 +206,9 @@ export function TopBar({
   const setInteractionMode = useGameStore((s) => s.setInteractionMode);
   const setupEdgeChoice = useGameStore((s) => s.setupEdgeChoice);
   const setSetupEdgeChoice = useGameStore((s) => s.setSetupEdgeChoice);
+  const cameraPreset = useGameStore((s) => s.cameraPreset);
+  const setCameraPreset = useGameStore((s) => s.setCameraPreset);
+  const { isPhoneLandscape } = useViewportProfile();
 
   if (!gameState) return null;
 
@@ -251,9 +256,26 @@ export function TopBar({
       gameState.phase === 'ROAD_BUILDING');
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-0 z-20 grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-start gap-2 p-3 sm:gap-3 sm:p-4">
+    <header
+      className={`pointer-events-none fixed inset-x-0 top-0 z-20 grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-start ${
+        isPhoneLandscape ? 'gap-1.5' : 'gap-2 p-3 sm:gap-3 sm:p-4'
+      }`}
+      style={
+        isPhoneLandscape
+          ? {
+              paddingTop: 'max(0.35rem, var(--safe-top))',
+              paddingLeft: 'max(0.5rem, var(--safe-left))',
+              paddingRight: 'max(0.5rem, var(--safe-right))',
+            }
+          : undefined
+      }
+    >
       {/* Top-Left: Compact Single-Column Opponent Cards (all modes) */}
-      <div className="pointer-events-auto flex w-max min-w-[8.1rem] max-w-[9.35rem] flex-col items-stretch gap-1 justify-self-start">
+      <div
+        className={`flex w-max min-w-[8.1rem] max-w-[9.35rem] flex-col items-stretch gap-1 justify-self-start pointer-events-auto ${
+          isPhoneLandscape ? 'artisan-scroll max-h-[calc(100dvh-9.6rem)] overflow-y-auto pr-0.5' : ''
+        }`}
+      >
         {opponents.map((opp) => {
           const colorStyle = PLAYER_COLOR_STYLES[opp.color];
           const isActive =
@@ -441,18 +463,24 @@ export function TopBar({
             </button>
           </div>
         )}
-        <div className="bg-forest-tapestry bevel-gold flex max-w-[18rem] items-center gap-2 rounded-md border-2 border-gold px-2.5 py-1.5 text-vellum 2xl:max-w-[24rem]">
+        <div
+          className={`bg-forest-tapestry bevel-gold flex items-center rounded-md border-2 border-gold text-vellum ${
+            isPhoneLandscape
+              ? 'max-w-[16.5rem] gap-1.5 px-2 py-0.5'
+              : 'max-w-[18rem] gap-2 px-2.5 py-1.5 2xl:max-w-[24rem]'
+          }`}
+        >
           {showDicePill && gameState.diceRoll ? (
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className={`flex shrink-0 items-center ${isPhoneLandscape ? 'gap-1' : 'gap-1.5'}`}>
               <ArtisanDie
                 value={gameState.diceRoll[0]}
                 variant="crimson"
-                className="h-[1.65rem] w-[1.65rem]"
+                className={isPhoneLandscape ? 'h-[1.2rem] w-[1.2rem]' : 'h-[1.65rem] w-[1.65rem]'}
               />
               <ArtisanDie
                 value={gameState.diceRoll[1]}
                 variant="cream"
-                className="h-[1.65rem] w-[1.65rem]"
+                className={isPhoneLandscape ? 'h-[1.2rem] w-[1.2rem]' : 'h-[1.65rem] w-[1.65rem]'}
               />
               <span className="rounded-sm border border-gold/50 bg-forest px-1.5 py-0.5 font-mono text-label-sm font-bold text-gold-bright tabular-nums">
                 ={gameState.diceRoll[0] + gameState.diceRoll[1]}
@@ -485,11 +513,19 @@ export function TopBar({
                     )}
                   />
                 )}
-              <span className="truncate font-headline text-title-md font-bold leading-tight text-vellum">
+              <span
+                className={`truncate font-headline font-bold leading-tight text-vellum ${
+                  isPhoneLandscape ? 'text-[0.76rem]' : 'text-title-md'
+                }`}
+              >
                 {phaseTitle}
               </span>
             </div>
-            <div className="line-clamp-2 font-body text-[0.611rem] leading-snug text-vellum-deep/85">
+            <div
+              className={`font-body leading-snug text-vellum-deep/85 ${
+                isPhoneLandscape ? 'line-clamp-1 text-[0.56rem]' : 'line-clamp-2 text-[0.611rem]'
+              }`}
+            >
               {phaseHint}
             </div>
           </div>
@@ -533,8 +569,17 @@ export function TopBar({
         </div>
       </div>
 
-      {/* Top-Right: Rules Guide + Menu & Settings Trigger */}
+      {/* Top-Right: Reset Camera + Rules Guide + Menu & Settings Trigger */}
       <div className="pointer-events-auto flex items-center gap-1.5 justify-self-end">
+        <button
+          type="button"
+          onClick={() => setCameraPreset(cameraPreset)}
+          aria-label={t('controls.resetCameraTooltip')}
+          title={t('controls.resetCameraTooltip')}
+          className="bg-forest-tapestry bevel-gold flex h-[2.35rem] w-[2.35rem] shrink-0 cursor-pointer items-center justify-center rounded-md border-2 border-gold text-vellum transition-colors hover:border-gold-bright hover:text-gold-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
+        >
+          <LocateFixed className="h-4.5 w-4.5" />
+        </button>
         <button
           type="button"
           onClick={onOpenRules}

@@ -51,6 +51,7 @@ import {
 } from './MainMenu.tsx';
 import { SettingsPanel } from './SettingsPanel.tsx';
 import { VictoryStatsPanel } from './VictoryStatsPanel.tsx';
+import { useViewportProfile } from './useMobileLandscape.ts';
 
 export const VICTORY_REVEAL_DELAY_MS = 3000;
 
@@ -115,6 +116,7 @@ export function GameOverlays({
   const [monopolyResource, setMonopolyResource] = useState<ResourceType>('lumber');
   const [pauseCostsOpen, setPauseCostsOpen] = useState(false);
   const [pauseView, setPauseView] = useState<'main' | 'settings'>('main');
+  const { isPhoneLandscape } = useViewportProfile();
 
   const human = gameState?.players[localPlayerId] ?? null;
   const isOnlineHost =
@@ -414,7 +416,11 @@ export function GameOverlays({
       {/* Animated Toast Banners (Steal, Monopoly & Pirate Fleet Raid) */}
       {!isGameOver &&
         (stealNotice !== null || monopolyNotice !== null || pirateRaidNotice !== null) && (
-        <div className="pointer-events-none fixed left-1/2 top-24 z-30 flex -translate-x-1/2 flex-col items-center gap-2">
+        <div
+          className={`pointer-events-none fixed left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2 ${
+            isPhoneLandscape ? 'top-[3.5rem]' : 'top-24'
+          }`}
+        >
           {stealNotice !== null && (() => {
             const otherPlayerId = stealNotice.isHumanThief
               ? stealNotice.victimId
@@ -661,7 +667,11 @@ export function GameOverlays({
         const isSinglePick = requiredPick === 1;
         if (goldPickCollapsed) {
           return (
-            <div className="pointer-events-none fixed left-1/2 top-[5.4rem] z-30 flex -translate-x-1/2 justify-center px-3 sm:top-[5.75rem]">
+            <div
+              className={`pointer-events-none fixed left-1/2 z-30 flex -translate-x-1/2 justify-center px-3 ${
+                isPhoneLandscape ? 'top-[3.5rem]' : 'top-[5.4rem] sm:top-[5.75rem]'
+              }`}
+            >
               <ArtisanPanel
                 as="aside"
                 activeRing
@@ -751,7 +761,11 @@ export function GameOverlays({
                               : 'cursor-pointer border-gold/55 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'
                         }`}
                       >
-                        <div className="h-20 w-14 overflow-hidden rounded-sm border border-ink/50 shadow-xs sm:h-24 sm:w-16">
+                        <div
+                          className={`overflow-hidden rounded-sm border border-ink/50 shadow-xs ${
+                            isPhoneLandscape ? 'h-12 w-9' : 'h-20 w-14 sm:h-24 sm:w-16'
+                          }`}
+                        >
                           <ResourceCardFace resource={r} className="h-full w-full" />
                         </div>
                         <span className="mt-2 truncate font-headline text-[0.76rem] font-bold text-ink">
@@ -788,7 +802,11 @@ export function GameOverlays({
                         }
                         className="flex w-full cursor-pointer flex-col items-center focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson disabled:cursor-not-allowed"
                       >
-                        <div className="h-20 w-14 overflow-hidden rounded-sm border border-ink/50 shadow-xs sm:h-24 sm:w-16">
+                        <div
+                          className={`overflow-hidden rounded-sm border border-ink/50 shadow-xs ${
+                            isPhoneLandscape ? 'h-12 w-9' : 'h-20 w-14 sm:h-24 sm:w-16'
+                          }`}
+                        >
                           <ResourceCardFace resource={r} className="h-full w-full" />
                         </div>
                         <span className="mt-2 truncate font-headline text-[0.76rem] font-bold text-ink">
@@ -806,7 +824,9 @@ export function GameOverlays({
                             setGoldBundle((b) => ({ ...b, [r]: Math.max(0, b[r] - 1) }))
                           }
                           aria-label={`- ${t(meta.labelKey)}`}
-                          className="artisan-btn-vellum flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson disabled:cursor-not-allowed disabled:opacity-35"
+                          className={`artisan-btn-vellum flex cursor-pointer items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson disabled:cursor-not-allowed disabled:opacity-35 ${
+                            isPhoneLandscape ? 'h-8 w-8' : 'h-6 w-6'
+                          }`}
                         >
                           <Minus className="h-3 w-3" />
                         </button>
@@ -820,7 +840,9 @@ export function GameOverlays({
                             setGoldBundle((b) => ({ ...b, [r]: b[r] + 1 }))
                           }
                           aria-label={`+ ${t(meta.labelKey)}`}
-                          className="artisan-btn-vellum flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson disabled:cursor-not-allowed disabled:opacity-35"
+                          className={`artisan-btn-vellum flex cursor-pointer items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson disabled:cursor-not-allowed disabled:opacity-35 ${
+                            isPhoneLandscape ? 'h-8 w-8' : 'h-6 w-6'
+                          }`}
                         >
                           <Plus className="h-3 w-3" />
                         </button>
@@ -851,7 +873,11 @@ export function GameOverlays({
       })()}
 
       {waitingForGoldPick && (
-        <div className="pointer-events-none fixed left-1/2 top-[5.4rem] z-30 -translate-x-1/2 px-3">
+        <div
+          className={`pointer-events-none fixed left-1/2 z-30 -translate-x-1/2 px-3 ${
+            isPhoneLandscape ? 'top-[3.5rem]' : 'top-[5.4rem]'
+          }`}
+        >
           <ArtisanPanel innerClassName="px-3.5 py-2 font-body text-label-sm font-bold text-ink">
             {t('goldPick.waiting')}
           </ArtisanPanel>
@@ -957,7 +983,9 @@ export function GameOverlays({
                               [res]: Math.max(0, prev[res] - 1),
                             }))
                           }
-                          className="artisan-btn-vellum flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-40"
+                          className={`artisan-btn-vellum flex cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-40 ${
+                            isPhoneLandscape ? 'h-8 w-8' : 'h-7 w-7'
+                          }`}
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>
@@ -975,7 +1003,9 @@ export function GameOverlays({
                               [res]: Math.min(maxOwned, prev[res] + 1),
                             }))
                           }
-                          className="artisan-btn-vellum flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-40"
+                          className={`artisan-btn-vellum flex cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-40 ${
+                            isPhoneLandscape ? 'h-8 w-8' : 'h-7 w-7'
+                          }`}
                         >
                           <Plus className="h-3.5 w-3.5" />
                         </button>

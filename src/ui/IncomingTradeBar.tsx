@@ -7,6 +7,7 @@ import { useGameStore } from '../store/gameStore.ts';
 import { ArtisanPanel, HeraldicShield } from './ArtisanPrimitives.tsx';
 import { ResourceBundlePills } from './HandAndActions.tsx';
 import { getPlayerDisplayName } from './MainMenu.tsx';
+import { useViewportProfile } from './useMobileLandscape.ts';
 
 interface IncomingTradeBarProps {
   hidden?: boolean;
@@ -26,6 +27,7 @@ export function IncomingTradeBar({
   const expiresAt =
     gameMode === 'online' ? activeOnlineTrade?.expiresAt ?? null : null;
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const { isPhoneLandscape } = useViewportProfile();
 
   useEffect(() => {
     if (expiresAt === null) {
@@ -89,8 +91,12 @@ export function IncomingTradeBar({
     <ArtisanPanel
       as="aside"
       aria-label={t('trade.incomingTitle')}
-      outerClassName="animate-soft-in pointer-events-auto fixed bottom-22 right-3 z-30 w-72 sm:bottom-24 sm:right-4"
-      innerClassName="p-3"
+      outerClassName={`animate-soft-in pointer-events-auto fixed z-30 ${
+        isPhoneLandscape
+          ? 'bottom-[4.3rem] right-[max(0.5rem,var(--safe-right))] w-[min(16.5rem,calc(100vw-2rem))]'
+          : 'bottom-22 right-3 w-72 sm:bottom-24 sm:right-4'
+      }`}
+      innerClassName={isPhoneLandscape ? 'p-2.5' : 'p-3'}
     >
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
@@ -151,7 +157,9 @@ export function IncomingTradeBar({
             <button
               type="button"
               onClick={() => respondToIncomingTrade(false)}
-              className="artisan-btn-vellum cursor-pointer rounded-sm px-2.5 py-1.5 font-headline text-title-md font-bold"
+              className={`artisan-btn-vellum cursor-pointer rounded-sm px-2.5 py-1.5 font-headline text-title-md font-bold ${
+                isPhoneLandscape ? 'min-h-[2.4rem]' : ''
+              }`}
             >
               {t('trade.rejectOffer')}
             </button>
@@ -160,7 +168,9 @@ export function IncomingTradeBar({
               disabled={!localCanAfford}
               title={!localCanAfford ? t('trade.cannotAfford') : undefined}
               onClick={() => respondToIncomingTrade(true)}
-              className="artisan-btn-forest cursor-pointer rounded-sm px-2.5 py-1.5 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45"
+              className={`artisan-btn-forest cursor-pointer rounded-sm px-2.5 py-1.5 font-headline text-title-md font-bold disabled:cursor-not-allowed disabled:opacity-45 ${
+                isPhoneLandscape ? 'min-h-[2.4rem]' : ''
+              }`}
             >
               {t('trade.acceptOffer')}
             </button>

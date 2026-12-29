@@ -549,6 +549,12 @@ export type I18nKey =
   | 'pirateRaid.tieSafe'
   | 'log.action.wonderClaimed'
   | 'log.action.wonderStageBuilt'
-  | 'rules.chapter.seafarers';
+  | 'rules.chapter.seafarers'
+  | 'orientation.rotateTitle'
+  | 'orientation.rotateHint'
+  | 'controls.resetCameraTooltip'
+  | 'controls.fullscreenMobileEnter'
+  | 'controls.fullscreenMobileExit'
+  | 'hud.seafarersStatus';
 
 export type I18nDictionary = Record<I18nKey, string>;

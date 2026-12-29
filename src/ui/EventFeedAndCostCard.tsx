@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Crown } from 'lucide-react';
 import { sanitizeEvent } from '../engine/publicView.ts';
 import {
@@ -20,6 +20,7 @@ import {
   type ChronicleTurnItem,
 } from './chronicleGrouping.ts';
 import { getPlayerDisplayName } from './MainMenu.tsx';
+import { useViewportProfile } from './useMobileLandscape.ts';
 
 function formatPartialBundleInline(
   bundle: Partial<Record<keyof ResourceBundle, number>>,
@@ -322,6 +323,21 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
   const collapsed = !chronicleDrawerOpen;
   const [isScrolledDown, setIsScrolledDown] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLElement | null>(null);
+  const { isPhoneLandscape } = useViewportProfile();
+
+  useEffect(() => {
+    if (!isPhoneLandscape || collapsed) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (target?.closest?.('[data-hud-drawer]')) return;
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setChronicleDrawerOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [isPhoneLandscape, collapsed, setChronicleDrawerOpen]);
 
   const t = (key: I18nKey, params?: Record<string, string | number>) =>
     translate(locale, key, params);
@@ -354,10 +370,37 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
   };
 
   return (
-    <aside className="pointer-events-none flex w-[15.25rem] flex-col items-end gap-2 sm:w-[16.25rem]">
+    <aside
+      ref={containerRef}
+      data-hud-drawer="chronicle"
+      className={`pointer-events-none flex flex-col items-end gap-2 ${
+        isPhoneLandscape ? 'w-auto' : 'w-[15.25rem] sm:w-[16.25rem]'
+      }`}
+    >
+      {collapsed ? (
+        <button
+          type="button"
+          onClick={() => setChronicleDrawerOpen(true)}
+          aria-expanded={false}
+          aria-label={t('log.title')}
+          title={t('log.title')}
+          className="bg-forest-tapestry bevel-gold pointer-events-auto relative flex h-[2.35rem] w-[2.35rem] cursor-pointer items-center justify-center rounded-md border-2 border-gold text-vellum transition-colors hover:border-gold-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-bright"
+        >
+          <CrimsonBookmarkIcon className="h-[1.15rem] w-[0.95rem]" />
+          {turnCount > 0 && (
+            <span className="absolute -left-1.5 -top-1.5 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-sm border border-gold bg-vellum px-0.5 font-mono text-[0.55rem] font-bold leading-none text-ink tabular-nums shadow-xs">
+              {turnCount}
+            </span>
+          )}
+        </button>
+      ) : (
       <ArtisanPanel
         outerClassName={`pointer-events-auto transition-all ${
-          collapsed ? 'w-[14.5rem]' : 'w-full'
+          isPhoneLandscape
+            ? 'w-[min(16.5rem,calc(100vw-4rem))]'
+            : collapsed
+              ? 'w-[14.5rem]'
+              : 'w-full'
         }`}
         innerClassName={
           collapsed ? 'px-[0.75rem] py-[0.38rem]' : 'px-[0.65rem] py-[0.55rem]'
@@ -400,7 +443,9 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
                 ref={listRef}
                 onScroll={handleScroll}
                 onWheel={(e) => e.stopPropagation()}
-                className="artisan-scroll max-h-[40vh] space-y-1.5 overflow-y-auto overscroll-contain pr-1"
+                className={`artisan-scroll space-y-1.5 overflow-y-auto overscroll-contain pr-1 ${
+                  isPhoneLandscape ? 'max-h-[calc(100dvh-9.5rem)]' : 'max-h-[40vh]'
+                }`}
               >
                 {blocks.map((block, idx) => {
                   if (block.kind === 'system') {
@@ -558,6 +603,7 @@ export function EventFeedAndCostCard(): React.JSX.Element | null {
             </div>
           ))}
       </ArtisanPanel>
+      )}
     </aside>
   );
 }

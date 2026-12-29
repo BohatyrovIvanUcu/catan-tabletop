@@ -24,6 +24,7 @@ import {
 import { RESOURCE_CARD_META, ResourceBundlePills } from './HandAndActions.tsx';
 import { ResourceCardFace } from './ResourceCardArt.tsx';
 import { getPlayerDisplayName } from './MainMenu.tsx';
+import { useViewportProfile } from './useMobileLandscape.ts';
 
 function createZeroBundle(): ResourceBundle {
   return { lumber: 0, brick: 0, wool: 0, grain: 0, ore: 0 };
@@ -51,6 +52,7 @@ export function TradeModal(): React.JSX.Element | null {
 
   const [giveBundle, setGiveBundle] = useState<ResourceBundle>(createZeroBundle);
   const [wantBundle, setWantBundle] = useState<ResourceBundle>(createZeroBundle);
+  const { isPhoneLandscape } = useViewportProfile();
 
   const isAdaptedTurn = gameState?.pairedTurnStage === 'SECOND';
   useEffect(() => {
@@ -135,15 +137,21 @@ export function TradeModal(): React.JSX.Element | null {
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center bg-walnut/65 p-4 backdrop-blur-[2px]"
+      className={`fixed inset-0 z-30 flex items-center justify-center bg-walnut/65 backdrop-blur-[2px] ${
+        isPhoneLandscape ? 'p-2' : 'p-4'
+      }`}
       onClick={() => setTradeModalOpen(false)}
     >
       <ArtisanPanel
         as="section"
         aria-label={t('trade.title')}
         onClick={(e) => e.stopPropagation()}
-        outerClassName="animate-soft-in w-full max-w-xl"
-        innerClassName="artisan-scroll max-h-[88vh] overflow-y-auto p-5 sm:p-6"
+        outerClassName={`animate-soft-in w-full ${
+          isPhoneLandscape ? 'max-w-2xl' : 'max-w-xl'
+        }`}
+        innerClassName={`artisan-scroll overflow-y-auto ${
+          isPhoneLandscape ? 'max-h-[94dvh] p-2.5' : 'max-h-[88vh] p-5 sm:p-6'
+        }`}
       >
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -196,7 +204,7 @@ export function TradeModal(): React.JSX.Element | null {
           </div>
         </div>
 
-        <GoldDivider className="my-3.5" />
+        <GoldDivider className={isPhoneLandscape ? 'my-1.5' : 'my-3.5'} />
 
         {isAdaptedTurn && (
           <div className="mb-3 rounded-sm border border-gold/70 bg-vellum-deep/85 px-3 py-2 font-body text-label-sm font-bold text-ink">
@@ -206,15 +214,19 @@ export function TradeModal(): React.JSX.Element | null {
 
         {/* Tab 1: Bank & Harbors */}
         {activeTab === 'bank' || isAdaptedTurn ? (
-          <div className="space-y-4">
+          <div className={isPhoneLandscape ? 'space-y-2' : 'space-y-4'}>
             <div>
-              <div className="mb-2 flex items-center justify-between font-body text-label-sm font-bold text-ink-soft">
+              <div
+                className={`flex items-center justify-between font-body text-label-sm font-bold text-ink-soft ${
+                  isPhoneLandscape ? 'mb-1' : 'mb-2'
+                }`}
+              >
                 <span>{t('trade.youGive')}</span>
                 <span className="rounded-sm border border-gold/60 bg-forest px-2 py-0.5 font-mono text-[0.611rem] font-bold text-gold-bright tabular-nums">
                   {t('trade.bestRate', { rate: bankRate })}
                 </span>
               </div>
-              <div className="grid grid-cols-5 gap-2">
+              <div className={`grid grid-cols-5 ${isPhoneLandscape ? 'gap-1.5' : 'gap-2'}`}>
                 {RESOURCE_TYPES.map((res) => {
                   const meta = RESOURCE_CARD_META[res];
                   const rate = getPlayerHarborRate(gameState, human.id, res);
@@ -227,21 +239,37 @@ export function TradeModal(): React.JSX.Element | null {
                       key={res}
                       type="button"
                       onClick={() => handleSelectBankGive(res)}
-                      className={`flex cursor-pointer flex-col items-center rounded-sm border-2 p-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson ${
+                      className={`flex cursor-pointer items-center justify-center rounded-sm border-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson ${
+                        isPhoneLandscape ? 'flex-row gap-1.5 p-1.5' : 'flex-col p-2'
+                      } ${
                         selected
                           ? 'bevel-vellum border-crimson bg-vellum ring-1 ring-crimson/40'
                           : 'border-gold/55 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'
                       } ${!affordable ? 'opacity-60' : ''}`}
                     >
-                      <div className="h-12 w-10 overflow-hidden rounded-sm border border-ink/50 shadow-xs">
+                      <div
+                        className={`shrink-0 overflow-hidden rounded-sm border border-ink/50 shadow-xs ${
+                          isPhoneLandscape ? 'h-8 w-6' : 'h-12 w-10'
+                        }`}
+                      >
                         <ResourceCardFace resource={res} className="h-full w-full" />
                       </div>
-                      <span className="mt-1.5 truncate font-headline text-[0.722rem] font-bold text-ink">
-                        {t(meta.labelKey)}
-                      </span>
-                      <span className="font-mono text-[0.556rem] font-bold text-ink-soft tabular-nums">
-                        {owned} ({rate}:1)
-                      </span>
+                      <div
+                        className={`flex min-w-0 flex-col ${
+                          isPhoneLandscape ? 'items-start leading-tight' : 'items-center'
+                        }`}
+                      >
+                        <span
+                          className={`truncate font-headline font-bold text-ink ${
+                            isPhoneLandscape ? 'text-[0.68rem]' : 'mt-1.5 text-[0.722rem]'
+                          }`}
+                        >
+                          {t(meta.labelKey)}
+                        </span>
+                        <span className="font-mono text-[0.556rem] font-bold text-ink-soft tabular-nums">
+                          {owned} ({rate}:1)
+                        </span>
+                      </div>
                     </button>
                   );
                 })}
@@ -249,10 +277,14 @@ export function TradeModal(): React.JSX.Element | null {
             </div>
 
             <div>
-              <div className="mb-2 font-body text-label-sm font-bold text-ink-soft">
+              <div
+                className={`font-body text-label-sm font-bold text-ink-soft ${
+                  isPhoneLandscape ? 'mb-1' : 'mb-2'
+                }`}
+              >
                 {t('trade.youWant')}
               </div>
-              <div className="grid grid-cols-5 gap-2">
+              <div className={`grid grid-cols-5 ${isPhoneLandscape ? 'gap-1.5' : 'gap-2'}`}>
                 {RESOURCE_TYPES.map((res) => {
                   const meta = RESOURCE_CARD_META[res];
                   const stock = gameState.bank[res];
@@ -265,7 +297,9 @@ export function TradeModal(): React.JSX.Element | null {
                       type="button"
                       disabled={disabled}
                       onClick={() => setBankWant(res)}
-                      className={`flex flex-col items-center rounded-sm border-2 p-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson ${
+                      className={`flex items-center justify-center rounded-sm border-2 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson ${
+                        isPhoneLandscape ? 'flex-row gap-1.5 p-1.5' : 'flex-col p-2'
+                      } ${
                         disabled
                           ? 'cursor-not-allowed border-gold/30 bg-vellum-deep/45 opacity-45'
                           : selected
@@ -273,22 +307,40 @@ export function TradeModal(): React.JSX.Element | null {
                             : 'cursor-pointer border-gold/55 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'
                       }`}
                     >
-                      <div className="h-12 w-10 overflow-hidden rounded-sm border border-ink/50 shadow-xs">
+                      <div
+                        className={`shrink-0 overflow-hidden rounded-sm border border-ink/50 shadow-xs ${
+                          isPhoneLandscape ? 'h-8 w-6' : 'h-12 w-10'
+                        }`}
+                      >
                         <ResourceCardFace resource={res} className="h-full w-full" />
                       </div>
-                      <span className="mt-1.5 truncate font-headline text-[0.722rem] font-bold text-ink">
-                        {t(meta.labelKey)}
-                      </span>
-                      <span className="font-mono text-[0.556rem] font-bold text-ink-soft tabular-nums">
-                        {t('hud.bank')}: {stock}
-                      </span>
+                      <div
+                        className={`flex min-w-0 flex-col ${
+                          isPhoneLandscape ? 'items-start leading-tight' : 'items-center'
+                        }`}
+                      >
+                        <span
+                          className={`truncate font-headline font-bold text-ink ${
+                            isPhoneLandscape ? 'text-[0.68rem]' : 'mt-1.5 text-[0.722rem]'
+                          }`}
+                        >
+                          {t(meta.labelKey)}
+                        </span>
+                        <span className="font-mono text-[0.556rem] font-bold text-ink-soft tabular-nums">
+                          {t('hud.bank')}: {stock}
+                        </span>
+                      </div>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-gold/65 bg-vellum-deep/80 px-4 py-3">
+            <div
+              className={`flex flex-wrap items-center justify-between gap-3 rounded-sm border border-gold/65 bg-vellum-deep/80 ${
+                isPhoneLandscape ? 'px-3 py-1.5' : 'px-4 py-3'
+              }`}
+            >
               <div className="font-mono text-label-sm font-bold text-ink tabular-nums">
                 {bankRate} × {t(RESOURCE_CARD_META[bankGive].labelKey)} → 1 ×{' '}
                 {t(RESOURCE_CARD_META[bankWant].labelKey)}
@@ -312,13 +364,17 @@ export function TradeModal(): React.JSX.Element | null {
           </div>
         ) : (
           /* Tab 2: Bots (matching 5-card layout with square steppers) */
-          <div className="space-y-4">
+          <div className={isPhoneLandscape ? 'space-y-2' : 'space-y-4'}>
             {/* You Give */}
             <div>
-              <div className="mb-2 font-body text-label-sm font-bold text-ink-soft">
+              <div
+                className={`font-body text-label-sm font-bold text-ink-soft ${
+                  isPhoneLandscape ? 'mb-1' : 'mb-2'
+                }`}
+              >
                 {t('trade.youGive')}
               </div>
-              <div className="grid grid-cols-5 gap-2">
+              <div className={`grid grid-cols-5 ${isPhoneLandscape ? 'gap-1.5' : 'gap-2'}`}>
                 {RESOURCE_TYPES.map((res) => {
                   const meta = RESOURCE_CARD_META[res];
                   const owned = human.resources[res];
@@ -329,7 +385,9 @@ export function TradeModal(): React.JSX.Element | null {
                   return (
                     <div
                       key={res}
-                      className={`flex flex-col items-center rounded-sm border-2 p-2 transition-all ${
+                      className={`flex flex-col items-center rounded-sm border-2 transition-all ${
+                        isPhoneLandscape ? 'p-1' : 'p-2'
+                      } ${
                         selected
                           ? 'bevel-vellum border-crimson bg-vellum'
                           : 'border-gold/55 bg-vellum-deep/75'
@@ -339,26 +397,48 @@ export function TradeModal(): React.JSX.Element | null {
                         type="button"
                         disabled={!canInc}
                         onClick={() => updateGive(res, 1)}
-                        className="flex w-full cursor-pointer flex-col items-center disabled:cursor-not-allowed"
+                        className={`flex w-full cursor-pointer items-center justify-center disabled:cursor-not-allowed ${
+                          isPhoneLandscape ? 'flex-row gap-1' : 'flex-col'
+                        }`}
                       >
-                        <div className="h-12 w-10 overflow-hidden rounded-sm border border-ink/50 shadow-xs">
+                        <div
+                          className={`shrink-0 overflow-hidden rounded-sm border border-ink/50 shadow-xs ${
+                            isPhoneLandscape ? 'h-7 w-5.5' : 'h-12 w-10'
+                          }`}
+                        >
                           <ResourceCardFace resource={res} className="h-full w-full" />
                         </div>
-                        <span className="mt-1.5 truncate font-headline text-[0.722rem] font-bold text-ink">
-                          {t(meta.labelKey)}
-                        </span>
-                        <span className="font-mono text-[0.556rem] font-bold text-ink-soft tabular-nums">
-                          ({owned})
-                        </span>
+                        <div
+                          className={`flex min-w-0 flex-col ${
+                            isPhoneLandscape ? 'items-start leading-tight' : 'items-center'
+                          }`}
+                        >
+                          <span
+                            className={`truncate font-headline font-bold text-ink ${
+                              isPhoneLandscape ? 'text-[0.68rem]' : 'mt-1.5 text-[0.722rem]'
+                            }`}
+                          >
+                            {t(meta.labelKey)}
+                          </span>
+                          <span className="font-mono text-[0.556rem] font-bold text-ink-soft tabular-nums">
+                            ({owned})
+                          </span>
+                        </div>
                       </button>
 
-                      <div className="mt-1.5 flex items-center gap-1">
+                      <div
+                        className={`flex items-center gap-1 ${
+                          isPhoneLandscape ? 'mt-1' : 'mt-1.5'
+                        }`}
+                      >
                         <button
                           type="button"
                           disabled={val <= 0}
                           onClick={() => updateGive(res, -1)}
                           aria-label={`- ${t(meta.labelKey)}`}
-                          className="artisan-btn-vellum flex h-5 w-5 cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-35"
+                          className={`artisan-btn-vellum flex cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-35 ${
+                            isPhoneLandscape ? 'h-7 w-7' : 'h-5 w-5'
+                          }`}
                         >
                           <Minus className="h-3 w-3" />
                         </button>
@@ -370,7 +450,9 @@ export function TradeModal(): React.JSX.Element | null {
                           disabled={!canInc}
                           onClick={() => updateGive(res, 1)}
                           aria-label={`+ ${t(meta.labelKey)}`}
-                          className="artisan-btn-vellum flex h-5 w-5 cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-35"
+                          className={`artisan-btn-vellum flex cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-35 ${
+                            isPhoneLandscape ? 'h-7 w-7' : 'h-5 w-5'
+                          }`}
                         >
                           <Plus className="h-3 w-3" />
                         </button>
@@ -383,10 +465,14 @@ export function TradeModal(): React.JSX.Element | null {
 
             {/* You Want */}
             <div>
-              <div className="mb-2 font-body text-label-sm font-bold text-ink-soft">
+              <div
+                className={`font-body text-label-sm font-bold text-ink-soft ${
+                  isPhoneLandscape ? 'mb-1' : 'mb-2'
+                }`}
+              >
                 {t('trade.youWant')}
               </div>
-              <div className="grid grid-cols-5 gap-2">
+              <div className={`grid grid-cols-5 ${isPhoneLandscape ? 'gap-1.5' : 'gap-2'}`}>
                 {RESOURCE_TYPES.map((res) => {
                   const meta = RESOURCE_CARD_META[res];
                   const val = wantBundle[res];
@@ -396,7 +482,9 @@ export function TradeModal(): React.JSX.Element | null {
                   return (
                     <div
                       key={res}
-                      className={`flex flex-col items-center rounded-sm border-2 p-2 transition-all ${
+                      className={`flex flex-col items-center rounded-sm border-2 transition-all ${
+                        isPhoneLandscape ? 'p-1' : 'p-2'
+                      } ${
                         selected
                           ? 'bevel-vellum border-forest bg-vellum'
                           : 'border-gold/55 bg-vellum-deep/75'
@@ -406,23 +494,39 @@ export function TradeModal(): React.JSX.Element | null {
                         type="button"
                         disabled={!canInc}
                         onClick={() => updateWant(res, 1)}
-                        className="flex w-full cursor-pointer flex-col items-center disabled:cursor-not-allowed"
+                        className={`flex w-full cursor-pointer items-center justify-center disabled:cursor-not-allowed ${
+                          isPhoneLandscape ? 'flex-row gap-1' : 'flex-col'
+                        }`}
                       >
-                        <div className="h-12 w-10 overflow-hidden rounded-sm border border-ink/50 shadow-xs">
+                        <div
+                          className={`shrink-0 overflow-hidden rounded-sm border border-ink/50 shadow-xs ${
+                            isPhoneLandscape ? 'h-7 w-5.5' : 'h-12 w-10'
+                          }`}
+                        >
                           <ResourceCardFace resource={res} className="h-full w-full" />
                         </div>
-                        <span className="mt-1.5 truncate font-headline text-[0.722rem] font-bold text-ink">
+                        <span
+                          className={`truncate font-headline font-bold text-ink ${
+                            isPhoneLandscape ? 'text-[0.68rem]' : 'mt-1.5 text-[0.722rem]'
+                          }`}
+                        >
                           {t(meta.labelKey)}
                         </span>
                       </button>
 
-                      <div className="mt-1.5 flex items-center gap-1">
+                      <div
+                        className={`flex items-center gap-1 ${
+                          isPhoneLandscape ? 'mt-1' : 'mt-1.5'
+                        }`}
+                      >
                         <button
                           type="button"
                           disabled={val <= 0}
                           onClick={() => updateWant(res, -1)}
                           aria-label={`- ${t(meta.labelKey)}`}
-                          className="artisan-btn-vellum flex h-5 w-5 cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-35"
+                          className={`artisan-btn-vellum flex cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-35 ${
+                            isPhoneLandscape ? 'h-7 w-7' : 'h-5 w-5'
+                          }`}
                         >
                           <Minus className="h-3 w-3" />
                         </button>
@@ -434,7 +538,9 @@ export function TradeModal(): React.JSX.Element | null {
                           disabled={!canInc}
                           onClick={() => updateWant(res, 1)}
                           aria-label={`+ ${t(meta.labelKey)}`}
-                          className="artisan-btn-vellum flex h-5 w-5 cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-35"
+                          className={`artisan-btn-vellum flex cursor-pointer items-center justify-center rounded-sm disabled:cursor-not-allowed disabled:opacity-35 ${
+                            isPhoneLandscape ? 'h-7 w-7' : 'h-5 w-5'
+                          }`}
                         >
                           <Plus className="h-3 w-3" />
                         </button>

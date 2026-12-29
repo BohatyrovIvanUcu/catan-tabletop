@@ -53,6 +53,7 @@ import {
   type RulesBuildEntry,
   type RulesChapterId,
 } from './rulesContent.ts';
+import { useViewportProfile } from '../useMobileLandscape.ts';
 
 interface RulesModalProps {
   open: boolean;
@@ -200,6 +201,7 @@ export function RulesModal({
   const [seafarersMapPlayers, setSeafarersMapPlayers] = useState<3 | 4 | 6>(4);
   const [selectedTerrain, setSelectedTerrain] = useState<TerrainType>('lumber');
   const [selectedDevCard, setSelectedDevCard] = useState<DevCardType>('knight');
+  const { isPhoneLandscape } = useViewportProfile();
 
   useEffect(() => {
     if (open) {
@@ -356,6 +358,16 @@ export function RulesModal({
       ref={dialogRef}
       aria-labelledby={titleId}
       className="artisan-rules-dialog"
+      style={
+        isPhoneLandscape
+          ? {
+              paddingTop: 'max(0.25rem, var(--safe-top))',
+              paddingRight: 'max(0.25rem, var(--safe-right))',
+              paddingBottom: 'max(0.25rem, var(--safe-bottom))',
+              paddingLeft: 'max(0.25rem, var(--safe-left))',
+            }
+          : undefined
+      }
       {...({ closedby: 'any' } as Record<string, string>)}
     >
       <ArtisanPanel
@@ -647,7 +659,7 @@ export function RulesModal({
                       <div className="flex flex-col gap-2 rounded-sm border border-gold/65 bg-vellum p-3 shadow-xs">
                         <RulesModelViewer
                           modelId={activeTerrain.modelId}
-                          className="h-48 w-full"
+                          className={`w-full ${isPhoneLandscape ? 'h-32' : 'h-48'}`}
                           label={activeTerrain.name}
                         />
                         <div className="flex items-center justify-between gap-2">

@@ -72,6 +72,10 @@
   color: var(--color-ink);
   background-color: var(--color-walnut);
   --artisan-focus-ring: #8C231D;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 }
 
 @media (max-width: 1180px) {
@@ -93,6 +97,38 @@
 @media (max-width: 1180px) {
   :root[data-ui-scale='large'] {
     font-size: 20.5px;
+  }
+}
+
+:root[data-viewport='phone-landscape'] {
+  font-size: 12px;
+}
+
+:root[data-viewport='phone-landscape'][data-ui-scale='large'] {
+  font-size: 15.5px;
+}
+
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 1300px),
+  (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  :root {
+    font-size: 12px;
+  }
+
+  :root[data-ui-scale='large'] {
+    font-size: 15.5px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 395px) and (max-width: 1300px),
+  (pointer: coarse) and (orientation: landscape) and (max-height: 395px) {
+  :root,
+  :root[data-viewport='phone-landscape'] {
+    font-size: 11px;
+  }
+
+  :root[data-ui-scale='large'],
+  :root[data-viewport='phone-landscape'][data-ui-scale='large'] {
+    font-size: 14px;
   }
 }
 
@@ -147,6 +183,12 @@ body,
   }
 
   /* --- Cozy Artisan Action Buttons --- */
+
+  .artisan-btn-crimson,
+  .artisan-btn-vellum,
+  .artisan-btn-forest {
+    touch-action: manipulation;
+  }
 
   .artisan-btn-crimson {
     background: linear-gradient(180deg, #9A2922 0%, #8C231D 100%);

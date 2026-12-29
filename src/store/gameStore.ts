@@ -61,6 +61,7 @@ import {
   type ServerMessage,
 } from '../multiplayer/protocol.ts';
 import { saveStore, type SaveStore } from '../persistence/saveStore.ts';
+import { isPhoneViewport } from '../ui/useMobileLandscape.ts';
 
 export type ScreenMode = 'menu' | 'lobby' | 'playing';
 export type GameMode = 'offline' | 'online';
@@ -464,7 +465,7 @@ function readPersistedActionButtonLabels(): ActionButtonLabels {
   } catch {
     // Ignore restricted localStorage access
   }
-  return 'text';
+  return isPhoneViewport() ? 'icons' : 'text';
 }
 
 function persistActionButtonLabels(mode: ActionButtonLabels): void {

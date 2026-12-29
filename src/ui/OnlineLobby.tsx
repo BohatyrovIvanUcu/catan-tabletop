@@ -42,6 +42,7 @@ import {
   HeraldicShield,
   PLAYER_COLOR_STYLES,
 } from './ArtisanPrimitives.tsx';
+import { useViewportProfile } from './useMobileLandscape.ts';
 
 interface OnlineLobbyProps {
   onOpenRules?: () => void;
@@ -61,6 +62,7 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
   const leaveOnlineRoom = useGameStore((s) => s.leaveOnlineRoom);
 
   const [copiedTarget, setCopiedTarget] = useState<'code' | 'link' | null>(null);
+  const { isPhoneLandscape } = useViewportProfile();
 
   useEffect(() => {
     if (!copiedTarget) return;
@@ -140,12 +142,30 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
   };
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center p-3 md:justify-start md:pl-10 lg:pl-14">
+    <div
+      className={`pointer-events-none fixed inset-0 z-20 flex items-center justify-center ${
+        isPhoneLandscape ? 'p-2' : 'p-3 md:justify-start md:pl-10 lg:pl-14'
+      }`}
+      style={
+        isPhoneLandscape
+          ? {
+              paddingTop: 'max(0.45rem, var(--safe-top))',
+              paddingRight: 'max(0.5rem, var(--safe-right))',
+              paddingBottom: 'max(0.45rem, var(--safe-bottom))',
+              paddingLeft: 'max(0.5rem, var(--safe-left))',
+            }
+          : undefined
+      }
+    >
       <ArtisanPanel
         as="section"
         aria-label={t('lobby.title')}
-        outerClassName="pointer-events-auto animate-soft-in w-full max-w-[30.5rem]"
-        innerClassName="artisan-scroll max-h-[calc(100dvh-1.6rem)] overflow-y-auto px-4 py-3"
+        outerClassName={`pointer-events-auto animate-soft-in w-full ${
+          isPhoneLandscape ? 'max-w-[40rem]' : 'max-w-[30.5rem]'
+        }`}
+        innerClassName={`artisan-scroll overflow-y-auto px-4 py-3 ${
+          isPhoneLandscape ? 'max-h-[calc(100dvh-1rem)]' : 'max-h-[calc(100dvh-1.6rem)]'
+        }`}
       >
         {/* Header & Shareable Room Code (single compact row) */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -275,7 +295,9 @@ export function OnlineLobby({ onOpenRules }: OnlineLobbyProps = {}): React.JSX.E
                             aria-pressed={selected}
                             title={label}
                             onClick={() => selectLobbyColor(c)}
-                            className={`flex h-5.5 w-6 cursor-pointer items-center justify-center rounded-sm border transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson disabled:cursor-not-allowed disabled:opacity-35 ${
+                            className={`flex cursor-pointer items-center justify-center rounded-sm border transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-crimson disabled:cursor-not-allowed disabled:opacity-35 ${
+                              isPhoneLandscape ? 'h-7 w-7.5' : 'h-5.5 w-6'
+                            } ${
                               selected
                                 ? 'bg-forest-tapestry border-gold-bright'
                                 : 'border-gold/50 bg-vellum-deep/75 hover:border-gold hover:bg-vellum'

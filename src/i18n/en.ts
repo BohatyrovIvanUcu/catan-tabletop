@@ -550,4 +550,11 @@ export const en: I18nDictionary = {
   'log.action.wonderClaimed': 'claimed "{wonder}"',
   'log.action.wonderStageBuilt': 'built stage {stage}/4 of "{wonder}"',
   'rules.chapter.seafarers': 'Seafarers',
+  'orientation.rotateTitle': 'Rotate your phone to landscape',
+  'orientation.rotateHint':
+    'Catan Tabletop is designed for landscape play — rotate your device to continue.',
+  'controls.resetCameraTooltip': 'Reset camera to board center',
+  'controls.fullscreenMobileEnter': 'Fullscreen',
+  'controls.fullscreenMobileExit': 'Exit fullscreen',
+  'hud.seafarersStatus': 'Scenario status',
 };
